@@ -8,12 +8,31 @@
 // `fromFragment` counts elements that were created from markup the server sent
 // (a fragment's first part or a later one) and are still in the page: a
 // re-created element is a new object. `status` is Angular's dev-mode hydration
-// status per element.
+// status per element. `network` says how each request ended: a response the
+// browser gave up is `cancelled`, and one whose body the developer tools cannot
+// show is `unreadable`. Both are a `FAIL` unless the step left the page on purpose,
+// and so is data that the browser fetched after the server had sent it.
 import { openChrome } from './cdp.mjs';
 const ORIGIN = process.env.ORIGIN ?? 'http://localhost:4310';
 const DEV = process.env.DEV !== '0';
 const chrome = await openChrome(9354);
-const { evaluate, sleep, requests } = chrome;
+const { evaluate, sleep } = chrome;
+let failures = 0;
+const fail = (what) => {
+  failures++;
+  console.log(`   FAIL ${what}`);
+};
+// Every request for a fragment or to the API, with how it ended.
+const requests = new Map();
+chrome.listeners.add(({ method, params }) => {
+  if (method === 'Network.requestWillBeSent' && /_fragment|\/api\//.test(params.request.url)) {
+    requests.set(params.requestId, { url: params.request.url.replace(ORIGIN, ''), ended: 'open' });
+  } else if (method === 'Network.loadingFinished' && requests.has(params.requestId)) {
+    requests.get(params.requestId).ended = 'finished';
+  } else if (method === 'Network.loadingFailed' && requests.has(params.requestId)) {
+    requests.get(params.requestId).ended = params.canceled ? 'cancelled' : params.errorText;
+  }
+});
 await chrome.send('Page.addScriptToEvaluateOnNewDocument', {
   source: `
   const set = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
@@ -65,17 +84,29 @@ const click = (selector, text) =>
   evaluate(
     `(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => ${text ? `e.textContent.includes(${JSON.stringify(text)})` : 'true'}); if (!el) return 'not found: ${selector}'; window.__watch(); el.click(); return el.textContent.trim().slice(0, 40); })()`,
   );
-const net = () =>
-  requests
-    .splice(0)
-    .filter((url) => /_fragment|\/api\//.test(url))
-    .map((url) => url.replace(ORIGIN, ''));
-const show = async (label, wait = 1700) => {
+/** The requests since the last call. `left`: URLs of fragments whose page was left while they arrived. */
+const net = async (left = []) => {
+  const seen = [];
+  for (const [requestId, { url, ended }] of requests) {
+    const body = await chrome.send('Network.getResponseBody', { requestId });
+    const readable = body.result?.body !== undefined;
+    seen.push(`${url} ${ended}${readable ? '' : ', unreadable'}`);
+    if (!left.includes(url) && (ended !== 'finished' || !readable)) {
+      fail(`${url}: the response ${ended === 'finished' ? 'cannot be read back' : `is ${ended}`}`);
+    }
+  }
+  requests.clear();
+  return seen;
+};
+const show = async (label, wait = 1700, left = []) => {
   await sleep(wait);
   console.log(`\n-- ${label}`);
-  for (const moment of await evaluate('window.__timeline'))
-    console.log('   ', JSON.stringify(moment));
-  console.log('  ', JSON.stringify(await page()), '\n   network', net());
+  const timeline = await evaluate('window.__timeline');
+  for (const moment of timeline) console.log('   ', JSON.stringify(moment));
+  if (timeline.some(({ tags }) => tags.some((tag) => tag.includes('browser')))) {
+    fail('the browser fetched data that the fragment brought');
+  }
+  console.log('  ', JSON.stringify(await page()), '\n   network', await net(left));
 };
 const save = async () =>
   console.log(
@@ -93,7 +124,7 @@ for (const round of [1, 2]) {
   console.log(`\n===== round ${round}: a fragment in three parts =====`);
   await chrome.goto(`${ORIGIN}/`, 2500);
   chrome.console.length = 0;
-  net();
+  requests.clear();
   console.log('click:', await click('main a', 'Three Tarns'));
   await show('/trail/2: two requests, 250 and 600 ms');
   await save();
@@ -112,7 +143,9 @@ for (const round of [1, 2]) {
   await sleep(350);
   console.log('   350 ms in:', JSON.stringify(await evaluate('window.__timeline.at(-1)')));
   console.log('click:', await click('.top-nav a', 'How it works'));
-  await show('/how, after leaving /trail/4 with its reports still out');
+  await show('/how, after leaving /trail/4 with its reports still out', 1700, [
+    '/_fragment/trail/4',
+  ]);
   await evaluate('history.back()');
   await evaluate('window.__watch()');
   await show('back to /trail/4');
@@ -130,7 +163,7 @@ for (const round of [1, 2]) {
     `new Promise((resolve) => { const look = () => { if (document.querySelector('demo-navigation-log li') && window.__ngs) resolve(); else setTimeout(look, 5); }; look(); })`,
   );
   chrome.console.length = 0;
-  net();
+  requests.clear();
   console.log(
     'stream when clicked:',
     JSON.stringify(await evaluate('({ done: window.__ngs.done, n: window.__ngs.n })')),
@@ -141,5 +174,36 @@ for (const round of [1, 2]) {
   await show('/trail/3');
   await save();
   console.log('console:', chrome.console.length === 0 ? 'empty' : chrome.console);
+
+  console.log(
+    `\n===== round ${round}: the page's own stream ends while a fragment's parts arrive =====`,
+  );
+  await chrome.send('Page.navigate', { url: `${ORIGIN}/trail/2` });
+  // The page's stream ends when its reports are in, 600 ms after the render
+  // began. The catalog's fragment needs 150 ms for its one request, so a click
+  // 100 ms before that end has its first part here and its second still out
+  // when the page's stream closes.
+  await evaluate(
+    `new Promise((resolve) => { const look = () => { if (document.querySelector('demo-navigation-log li') && window.__ngs && document.querySelector('main h1')) setTimeout(resolve, 250); else setTimeout(look, 5); }; look(); })`,
+  );
+  chrome.console.length = 0;
+  requests.clear();
+  const open = await evaluate('({ done: window.__ngs.done, n: window.__ngs.n })');
+  console.log('stream when clicked:', JSON.stringify(open));
+  console.log('click:', await click('.top-nav a', 'Trails'));
+  await sleep(140);
+  const between = await evaluate(
+    `({ done: window.__ngs.done, placeholders: document.querySelectorAll('main .placeholder').length, host: document.querySelector('main > :not(platform-router-outlet)')?.localName })`,
+  );
+  console.log('140 ms later:', JSON.stringify(between));
+  if (open.done || !between.done || between.placeholders !== 1 || between.host !== 'demo-catalog') {
+    // Not what this step is for: the click has to come before the page's
+    // stream ends, and that end before the fragment's second part.
+    fail("the page stream did not end between the fragment's two parts; adjust the wait");
+  }
+  await show('/ as a fragment in parts, the page stream of /trail/2 ended in between');
+  console.log('console:', chrome.console.length === 0 ? 'empty' : chrome.console);
 }
 chrome.close();
+console.log(failures === 0 ? '\nno FAIL' : `\n${failures} FAIL`);
+process.exit(failures === 0 ? 0 : 1);

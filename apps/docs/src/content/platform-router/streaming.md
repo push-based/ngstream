@@ -119,6 +119,11 @@ Without that header the same URL answers with the whole fragment as one JSON
 value, which is what a browser tab gets.
 [What is sent](how-it-works.md#what-is-sent) describes both.
 
+The browser's developer tools show the same lines: after a click, the request to
+`/_fragment/trail/2` is in the Network panel, and its response holds a line for
+each part once the last one has arrived. A request that is listed as cancelled
+is one whose page was left before that.
+
 In the app, the report on the latest navigation says whether its fragment came
 in parts:
 

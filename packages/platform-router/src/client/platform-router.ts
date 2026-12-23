@@ -455,12 +455,13 @@ export class PlatformRouter {
   private viewsChecked = 0;
   private countedTemplates = false;
   private nextBlock = FIRST_FRAGMENT_BLOCK;
-  /** Fragments whose answers are held: the transfer cache answers while there is one. */
+  /**
+   * Fragments whose answers are held: the transfer cache answers while there
+   * is one, and so does the cache of resources with an `id`.
+   */
   private holds = 0;
-  /** Whether the transfer cache is on because of that, and not of Angular's accord. */
-  private cacheKeptOn = false;
-  /** The same for the cache of resources with an `id`. */
-  private resourceCacheKeptOn = false;
+  /** Whether those two caches have been told to go by `holds`: see `keepOn`. */
+  private cachesKept = false;
   /** Transfer state a fragment brought, to drop once nothing can ask for it. */
   private readonly broughtState = new Set<string>();
   /** The root outlet's `renderOn`, while there is a root outlet. */
@@ -931,6 +932,8 @@ export class PlatformRouter {
         sink?.apply({ chunk: ENDED_EARLY, swapped: {} });
       }
     };
+    // The component is gone, and nothing of the fragment is wanted any more.
+    let left = false;
 
     return {
       host,
@@ -948,20 +951,35 @@ export class PlatformRouter {
           return;
         }
 
+        // The transfer cache has answered until here, for the requests each
+        // part let through. Once: with the last part, or when the response
+        // ends without one.
+        let released = false;
+        const finish = (): void => {
+          end();
+          if (!released) {
+            released = true;
+            this.release();
+          }
+        };
         const apply = (part: FragmentChunk): void => {
           if (!ended) {
             ended = part.chunk.done === true;
             this.applyChunk(part, sink, host, rename);
+            if (ended) {
+              finish();
+            }
           }
         };
-        void follow(chunks, apply, () => ended).then(() => {
-          end();
-          // The transfer cache has answered until here, for the requests each
-          // part let through.
-          this.release();
-        });
+        void follow(
+          chunks,
+          apply,
+          () => left,
+          () => ended,
+        ).then(finish);
       },
       stop: () => {
+        left = true;
         staged?.fetching.abort();
         if (!ended) {
           ended = true;
@@ -1217,10 +1235,13 @@ export class PlatformRouter {
   /**
    * Puts what the fragment's render left in its transfer state, apart from
    * hydration data, into the application's: the responses to its HTTP
-   * requests, mostly. Then turns Angular's HTTP transfer cache back on, so
+   * requests, mostly. Then keeps Angular's HTTP transfer cache on, so
    * whoever asks for one of them gets it from there and not from the network:
-   * a resolver, a route's resource, the fragment's component. Angular turned
-   * the cache off when the page was first stable.
+   * a resolver, a route's resource, the fragment's component. Angular turns
+   * the cache off when the page is first stable, and the core's client when
+   * the page's own stream ends; either can happen while a fragment's parts
+   * are still arriving, so the cache goes by `holds` from the first fragment
+   * on, whatever it is set to meanwhile.
    *
    * What was not here before is dropped again by `release`. A key the page
    * already had gets the fragment's value and stays: it is the page's own (the
@@ -1236,27 +1257,28 @@ export class PlatformRouter {
         this.transferState.set(stateKey, value);
       }
     }
-    const cache = this.transferCache;
-    if (cache !== null && !cache.isCacheActive) {
-      cache.isCacheActive = true;
-      this.cacheKeptOn = true;
-    }
-    // A resource with an `id` reads its value from the transfer state while
-    // this is on, as it does when the page loads.
-    const resourceCache = this.resourceCache;
-    if (resourceCache !== null && !resourceCache.isActive) {
-      resourceCache.isActive = true;
-      this.resourceCacheKeptOn = true;
+    if (!this.cachesKept) {
+      this.cachesKept = true;
+      const held = (): boolean => this.holds > 0;
+      if (this.transferCache !== null) {
+        keepOn(this.transferCache, 'isCacheActive', held);
+      }
+      // A resource with an `id` reads its value from the transfer state while
+      // this is on, as it does when the page loads.
+      if (this.resourceCache !== null) {
+        keepOn(this.resourceCache, 'isActive', held);
+      }
     }
     this.holds++;
   }
 
   /**
-   * Turns it off again once the application is next stable, which is when the
+   * Lets go of them once the application is next stable, which is when the
    * navigation is over and the component has made the requests it starts
-   * with, and drops the fragment's responses. The cache would otherwise answer
-   * from them again the next time it is on, however old they are by then.
-   * Once for every `hold`.
+   * with: the caches are left to whoever else keeps them on, and the
+   * fragment's responses are dropped. A cache would otherwise answer from them
+   * again the next time it is on, however old they are by then. Once for every
+   * `hold`.
    */
   private release(): void {
     void this.appRef.whenStable().then(() => {
@@ -1267,16 +1289,6 @@ export class PlatformRouter {
         this.transferState.remove(makeStateKey<unknown>(key));
       }
       this.broughtState.clear();
-      const cache = this.transferCache;
-      if (cache !== null && this.cacheKeptOn) {
-        cache.isCacheActive = false;
-        this.cacheKeptOn = false;
-      }
-      const resourceCache = this.resourceCache;
-      if (resourceCache !== null && this.resourceCacheKeptOn) {
-        resourceCache.isActive = false;
-        this.resourceCacheKeptOn = false;
-      }
     });
   }
 }
@@ -1288,33 +1300,68 @@ export const PLATFORM_ROUTER = new InjectionToken<PlatformRouter>('PLATFORM_ROUT
 });
 
 /**
- * Hands each part of a fragment to `apply` as it arrives, until the last one,
- * until `stopped`, or until the response breaks off. The browser then makes
- * the requests that were still out itself.
+ * Hands each part of a fragment to `apply` as it arrives, until the response
+ * ends or breaks off, or until `left` says its page has gone. When it breaks
+ * off before the last part, the browser makes the requests that were still
+ * out itself.
+ *
+ * It does not stop at the last part: the response is read to its end, which
+ * the server sends right after. A response that is given up before that is
+ * one the browser cancels, even with every part read. It is then listed as
+ * cancelled in the developer tools, which no longer show its body, and the
+ * server hears of a reader that went away.
  */
 async function follow(
   chunks: AsyncIterable<FragmentChunk>,
   apply: (part: FragmentChunk) => void,
-  stopped: () => boolean,
+  left: () => boolean,
+  ended: () => boolean,
 ): Promise<void> {
   try {
     for await (const part of chunks) {
-      if (stopped()) {
+      if (left()) {
         break;
       }
       apply(part);
-      if (stopped()) {
-        break;
-      }
     }
   } catch (error) {
-    if (!stopped()) {
+    // Nothing is missing when the last part has been taken in.
+    if (!left() && !ended()) {
       console.warn(
         '[platform-router] the fragment stopped arriving, the browser fetches the rest',
         error,
       );
     }
   }
+}
+
+/**
+ * Makes a flag of Angular's read as true for as long as `on` says so, whatever
+ * it is set to meanwhile, and as what it was last set to otherwise. Setting
+ * it once is not enough: Angular turns its caches off when the application is
+ * first stable, and the core's client lets go of the HTTP one when the page's
+ * stream ends, and both can come while a fragment still needs them.
+ *
+ * The flag may already be an accessor, as the core's client makes
+ * `isCacheActive` on a page that streams: that one goes on being asked.
+ */
+function keepOn<T extends object>(target: T, flag: keyof T, on: () => boolean): void {
+  const before = Object.getOwnPropertyDescriptor(target, flag);
+  let value = Boolean(before?.value);
+  Object.defineProperty(target, flag, {
+    configurable: true,
+    // Angular spreads these options; the flag has to stay among them.
+    enumerable: true,
+    get: (): boolean =>
+      on() || (before?.get === undefined ? value : Boolean(before.get.call(target))),
+    set: (next: boolean): void => {
+      if (before?.set === undefined) {
+        value = next;
+      } else {
+        before.set.call(target, next);
+      }
+    },
+  });
 }
 
 /** Whether a server of another build rendered it: its components are not this page's. */

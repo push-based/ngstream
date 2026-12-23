@@ -37,9 +37,9 @@ again without.
 
 A fragment that [comes in parts](../platform-router/streaming.md) resolves with its
 first part. The rest is its `chunks`, an `AsyncIterable` that `fetchFragment` fills
-from the response as it arrives and the platform router reads. The ten seconds are for
-the first part; what follows has the server's own limit. `signal` then also aborts
-when the page is left before its last part.
+from the response as it arrives and the platform router reads to its end. The ten
+seconds are for the first part; what follows has the server's own limit. `signal`
+then also aborts when the page is left before its last part.
 
 ## Usage
 
