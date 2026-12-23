@@ -1390,6 +1390,61 @@ Not run: a deployed Worker, a proxy or compression between the two, and two
 fragments in parts open at once (the router aborts the first when the second
 navigation starts, which is the case that was run).
 
+### 14.5 What was wrong after it merged
+
+Found on 2026-12-23, six days after the merge, on the deployed demo, on
+deployed movies and in dev. Both are in `platform-router.ts`, and
+`streamed-fragment-check.mjs` now fails on either.
+
+**Every fragment in parts ended as a cancelled request.** `follow()` left its
+loop at the part with `done`, which returned the generators under it, and
+`readLines()` cancels the response's reader when it is returned. The server
+closes the response right after that part, but the browser had given it up
+first: `net::ERR_ABORTED`. Nothing was lost on the page, 39 of 39 elements from
+the server as before. In the developer tools the request was listed as
+`(canceled)` and its response could not be opened
+(`Network.getResponseBody`: "No data found for resource with given
+identifier"), so a fragment looked as if the server had sent nothing. The
+server's handler also took it for a reader that had gone, and returned the
+render's iterator. Now the response is read to its end, and the last part
+does what the end of the loop did before: it releases the transfer state. The
+loop is left early only when the page is.
+
+**The browser fetched again what a part had brought**, when the page's own
+stream ended between a fragment's first part and a later one. `hold()` turned
+the HTTP transfer cache on only where it read as off, and remembered having
+done so. While the page's stream is open the core's client makes
+`isCacheActive` read as true, so `hold()` did nothing, and when that stream
+ended the cache was off with a fragment still arriving. The request the next
+part let through missed the response that came with it and went to the
+network: in the demo the catalog showed "data from the server" and, 150 ms
+later, "data from the browser". Angular's own switch, at the first stable
+moment, can land in the same gap. `hold()` now makes both caches' flags read
+as true for as long as a fragment is held, whatever they are set to meanwhile
+(`keepOn()`), and leaves what they say otherwise to whoever set it.
+
+| `/trail/2` loaded, then "Trails" clicked            | Before                          | After                |
+| --------------------------------------------------- | ------------------------------- | -------------------- |
+| 300 ms in: both parts before the page's stream ends | from the server                 | from the server      |
+| 450 to 550 ms in: the stream ends between the parts | from the server, then refetched | from the server      |
+| The fragment's request, any click                   | cancelled, body unreadable      | finished, body shown |
+
+Dev and the production build (`vp preview`, `DEV=0`), two rounds each: no
+`FAIL`, console empty; against the code before, 16. `stream-open-check.mjs`
+and `demo-check.mjs` on the build print what they did before. The example app,
+which has no streaming: its fragments whole, no API request from the browser
+on a fragment navigation, as before.
+
+The request of a page that was left while its parts arrived is still
+cancelled, on purpose: `/_fragment/trail/4` in the check.
+
+Movies, dev, `movies-check.mjs`, two rounds: 415/415 and 246/246 hydrated as
+in 14.2, only `/_fragment/…` requests, console empty; its two fragment
+requests finished, three and four lines readable. Deployed movies, before:
+both cancelled.
+
+Not run: the compatibility matrix locally; CI runs it.
+
 ## 15. Route resources that load on the server only
 
 _2026-12-17, issue 188._
@@ -1637,7 +1692,7 @@ each step left on the page; each file's first lines say what to start.
 | `render-on-check.mjs`          | The demo: `renderOn` on links, and back. Dev or a build; `DEFAULT=browser`                                   | 9       |
 | `transfer-resources-check.mjs` | The example app with its patch: route resources to the browser and the server, and loaded on the server only | 12, 15  |
 | `prerender-check.mjs`          | A build of the example with its patch: fragments cut out of prerendered pages                                | 13      |
-| `streamed-fragment-check.mjs`  | The demo: a fragment in parts, leaving mid-stream, with the page stream open                                 | 14      |
+| `streamed-fragment-check.mjs`  | The demo: a fragment in parts, leaving mid-stream, the page stream open or ending meanwhile; fails by itself | 14      |
 | `server-only-stream-check.mjs` | The demo with its patch: a server-only resource that is loading when a streamed part is written              | 15      |
 
 Judge hydration in dev mode: only there does Angular validate node matches and
