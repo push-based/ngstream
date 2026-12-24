@@ -85,7 +85,7 @@ together; the short version:
   the docs site is `apps/docs`. The folder says the kind, so the name in it does
   not repeat it. The project name (`name` in `package.json`) keeps it, because
   Nx and pnpm need it unique: `demo-<name>`, `example-<runtime>`
-  (`pnpm nx build example-node`). A Worker's `name` in `wrangler.jsonc` is its
+  (`pnpm nx build example-node`). A Worker's `name` in `cloudflare.config.ts` is its
   public URL; do not change it to match.
 - **Platform router (experimental)**: `packages/platform-router`
   (`@push-based/ngstream-platform-router`) renders the routed component alone on a
@@ -305,9 +305,11 @@ together; the short version:
   `User-Agent`) and its `public/robots.txt` disallows everything: a crawl
   costs a render per page. A check that sends a crawler's `User-Agent` gets
   that `403`, not the page.
-- **Angular version is pinned to exactly `22.3.0-rc.0`** in every project.
+- **Angular version is pinned to exactly `22.3.4`** in every project (`22.3.2`
+  for `@angular/build`, `cli` and `ssr`, which are released on their own).
   Do not bump any `@angular/*` package on its own; ngp imports private
-  `@angular/compiler-cli` APIs and only works against that exact release.
+  `@angular/compiler-cli` APIs, and its version says which Angular minor it
+  builds (22.3.x builds 22.3). TypeScript stays on 6.0 until both allow 7.
   The packages themselves support more (19.2.22+, 20.3.21+, 21.2.13+, 22):
   `compat/` is an Angular CLI app outside the workspace that
   `node compat/run.mjs --angular <minor> --mode <zoneless|zone>` installs,

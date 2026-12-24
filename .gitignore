@@ -12,7 +12,8 @@ npm-debug.log
 yarn-error.log
 pnpm-debug.log*
 
-# Cloudflare / Wrangler
+# Cloudflare: the build output and local state, and what Wrangler left
+.cloudflare/
 .wrangler/
 
 # Vercel (vercel link / vercel build)

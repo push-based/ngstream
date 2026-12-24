@@ -8,7 +8,7 @@
       "!{projectRoot}/**/README.md",
       "!{projectRoot}/CHANGELOG.md",
       "!{projectRoot}/dist/**/*",
-      "!{projectRoot}/.wrangler/**/*"
+      "!{projectRoot}/.cloudflare/**/*"
     ],
     "sharedGlobals": ["{workspaceRoot}/tsconfig.base.json", "{workspaceRoot}/pnpm-lock.yaml"]
   },
@@ -16,7 +16,7 @@
     "build": {
       "cache": true,
       "inputs": ["production", "^production"],
-      "outputs": ["{projectRoot}/dist", "{projectRoot}/.wrangler/deploy"]
+      "outputs": ["{projectRoot}/dist", "{projectRoot}/.cloudflare/output"]
     },
     "typecheck": {
       "cache": true,

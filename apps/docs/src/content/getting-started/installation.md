@@ -21,8 +21,8 @@ Three questions decide what to install:
     [Angular CLI](angular-cli.md).
   - **Vite with [`@push-based/vite-plugin-ngp`](https://github.com/push-based/vite-plugin-ngp)**,
     which every other runtime page uses, building the server bundle for that
-    runtime. ngp needs Node 26 to build, and every `@angular/*` package pinned
-    to exactly `22.3.0-rc.0`. `@angular/ssr` is not used on this path, so its
+    runtime. ngp needs Node 26 to build, and every `@angular/*` package
+    on `22.3`, all at the same patch. `@angular/ssr` is not used on this path, so its
     `AngularAppEngine`, server routes and render modes are not available; see
     [Caveats and limitations](../reference/limitations.md).
 - **To run, Node 20 or later** where the server is Node: the Node, Fastify,
@@ -64,8 +64,8 @@ With incremental hydration off, the server renders no `@defer` block with a
 `hydrate` trigger, so nothing streams. In development the server says so in a
 warning.
 
-Two exceptions. The ngp setups: ngp builds exactly `22.3.0-rc.0`, and no other
-version. And [the platform router](../platform-router/overview.md), which needs
+Two exceptions. The ngp setups: ngp 22.3 builds Angular `22.3`, and no other
+minor. And [the platform router](../platform-router/overview.md), which needs
 21.2.13 or later, or 22: a server on an older version can't start an app without
 a root component. The matrix checks a navigation with it on every row from
 21.2.13 on.
@@ -80,9 +80,8 @@ joins the peer ranges once it passes.
 
 No release is out yet: until the first one, the packages are only available as
 source in [the repository](https://github.com/push-based/ngstream),
-where the apps use them. Releases will go to npm's `next` dist-tag while ngp
-pins Angular to a release candidate, which is why every command on these pages
-installs `@next`:
+where the apps use them. Releases will go to npm's `next` dist-tag at
+first, which is why every command on these pages installs `@next`:
 
 ```bash
 npm install @push-based/ngstream-core@next

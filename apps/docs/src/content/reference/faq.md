@@ -34,7 +34,7 @@ runtimes, and gives up `@angular/ssr`'s server routes and status codes. See
 
 19.2, 20.3, 21.2 and 22, each from the patch the
 [compatibility table](../getting-started/installation.md#compatibility) names,
-zoneless and with Zone.js. The ngp setups build Angular `22.3.0-rc.0` only.
+zoneless and with Zone.js. The ngp setups build Angular `22.3` only.
 
 ## Is it ready for production?
 
@@ -44,7 +44,7 @@ Judge it on what has been checked:
 - **The hosted platforms were checked locally**, with each platform's own
   tooling or a stand-in for it, not on a real deployment. Each runtime's page
   says what was checked.
-- **ngp is a prototype**, pinned to an Angular release candidate. The Angular
+- **ngp is a prototype**, and each version builds one Angular minor. The Angular
   CLI setup doesn't use it.
 - **It uses private Angular APIs**, and supports only the versions CI checks.
 - **The platform router is experimental**, and its API may change.

@@ -16,7 +16,7 @@ export default defineConfig({
     {
       entry: entry('.d.ts'),
       platform: 'neutral',
-      dts: { dtsInput: true, emitDtsOnly: true },
+      dts: { dtsOnly: true },
       clean: false,
     },
   ],

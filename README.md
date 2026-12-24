@@ -159,10 +159,10 @@ toolchain more than a normal Angular app:
 - **Node 26.**
 - **pnpm.** `packageManager` in `package.json` names the version; Vite+ and
   Corepack both pick it up.
-- **Every `@angular/*` package pinned to exactly `22.3.0-rc.0`.** ngp imports
-  private APIs from `@angular/compiler-cli`, so no other version works. pnpm
-  warns about, but accepts, the Angular libraries' peer ranges, which never
-  match a prerelease.
+- **Every `@angular/*` package pinned to exactly `22.3.4`** (`22.3.2` for
+  `@angular/build`, `cli` and `ssr`). ngp imports private APIs from
+  `@angular/compiler-cli`, so ngp 22.3 works with Angular 22.3 only.
+- **TypeScript 6.0.** Angular 22.3 and ngp don't accept 7 yet.
 
 ## Getting started
 
@@ -199,13 +199,13 @@ workspace with `pnpm nx run-many -t <target>` and `pnpm nx affected -t <target>`
 
 In each app:
 
-| Target       | What it does                                         |
-| ------------ | ---------------------------------------------------- |
-| `dev`        | `vp dev`: Vite dev server, Worker in workerd         |
-| `build`      | Client bundle to `dist/client`, Worker to `dist/ssr` |
-| `preview`    | Builds, then serves the output in workerd            |
-| `deploy`     | Builds, then `wrangler deploy`                       |
-| `cf-typegen` | Regenerates `worker-configuration.d.ts`              |
+| Target       | What it does                                     |
+| ------------ | ------------------------------------------------ |
+| `dev`        | `vp dev`: Vite dev server, Worker in workerd     |
+| `build`      | Client bundle and Worker to `.cloudflare/output` |
+| `preview`    | Builds, then serves the output in workerd        |
+| `deploy`     | Builds, then `cf deploy --prebuilt`              |
+| `cf-typegen` | Regenerates `worker-configuration.d.ts`          |
 
 In each package:
 
@@ -244,9 +244,8 @@ Two repository secrets are required for the deploy steps:
 Until they are set, pull requests still build; only the deploy steps fail.
 
 Deploying by hand is `pnpm nx deploy demo-movies` (or `demo-streaming`). Either way
-`wrangler` reads the config that `vp build` generated (`dist/ssr/wrangler.json`,
-reached through the app's `.wrangler/deploy/config.json`) rather than the app's
-`wrangler.jsonc`, whose `main` points at TypeScript source.
+`cf` uploads what `vp build` wrote to the app's `.cloudflare/output`: the Worker,
+its assets, and its settings from `cloudflare.config.ts`.
 
 ### The docs
 
@@ -280,8 +279,8 @@ a row in that matrix first, and joins the peer ranges once it passes.
 
 The two Worker apps are wired the same way; paths below are relative to an app.
 
-**`index.html` is the template, not the page.** `wrangler.jsonc` sets
-`assets.html_handling: "none"`, so the asset server matches only exact file
+**`index.html` is the template, not the page.** `cloudflare.config.ts` sets
+`assets.htmlHandling: 'none'`, so the asset server matches only exact file
 paths. `/assets/*` and `/favicon.ico` are served directly; every navigation
 falls through to the Worker.
 

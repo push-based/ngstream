@@ -11,24 +11,24 @@
   },
   "dependencies": {
     "@ngstream/stream-example": "workspace:*",
-    "@angular/common": "22.3.0-rc.0",
-    "@angular/compiler": "22.3.0-rc.0",
-    "@angular/core": "22.3.0-rc.0",
-    "@angular/platform-browser": "22.3.0-rc.0",
-    "@angular/platform-server": "22.3.0-rc.0",
-    "@fastly/compute-js-static-publish": "^8.0.2",
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@angular/platform-server": "22.3.4",
+    "@fastly/compute-js-static-publish": "^8.1.1",
     "@push-based/ngstream-core": "workspace:*",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
-    "@angular/compiler-cli": "22.3.0-rc.0",
-    "@fastly/js-compute": "^4.4.0",
-    "@push-based/vite-plugin-ngp": "^0.4.7",
-    "@types/node": "^20.19.43",
+    "@angular/compiler-cli": "22.3.4",
+    "@fastly/js-compute": "^4.4.2",
+    "@push-based/vite-plugin-ngp": "^22.3.3",
+    "@types/node": "^26.6.12",
     "typescript": "~6.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vite-plus": "1.8.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite-plus": "1.11.1"
   },
   "nx": {
     "tags": [

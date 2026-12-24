@@ -9,7 +9,7 @@ packages:
 
 # Vite+ ships its own Vite build; every package that asks for `vite` gets it.
 overrides:
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
 
 # Nitro's types add a `nitro` option to Vite's, but Nitro does not declare that
 # it needs `vite`. Undeclared, it gets whichever copy pnpm hoists, which depends
@@ -19,18 +19,11 @@ packageExtensions:
     peerDependencies:
       vite: '*'
 
-peerDependencyRules:
-  allowedVersions:
-    # ngp also depends on TypeScript 7 under the alias `typescript7`, and pnpm
-    # counts that as its `typescript` peer. ngp loads TypeScript through
-    # @angular/compiler-cli, which gets 6.0, so the mismatch is only reported.
-    '@push-based/vite-plugin-ngp>typescript': '7'
-    # Vite+ bundles Vitest, which asks for newer Node types than the apps use.
-    'vitest>@types/node': '20'
-
 # Native postinstalls pnpm blocks by default. Without them workerd has no
 # binary and Nx has no native task hasher.
 allowBuilds:
+  # Downloads the Wasmtime that `pnpm compile` in example-fastly runs, by checksum.
+  '@fastly/js-compute': true
   '@parcel/watcher': true
   esbuild: true
   fsevents: true
@@ -41,18 +34,8 @@ allowBuilds:
   lmdb: false
   msgpackr-extract: false
 
+# Newer than pnpm's one-day minimum when it was taken in, and from this
+# organisation. Drop the line with the next update.
 minimumReleaseAgeExclude:
-  - '@nx/devkit@24.1.0'
-  - '@nx/js@24.1.0'
-  - '@nx/nx-darwin-arm64@24.1.0'
-  - '@nx/nx-darwin-x64@24.1.0'
-  - '@nx/nx-freebsd-x64@24.1.0'
-  - '@nx/nx-linux-arm-gnueabihf@24.1.0'
-  - '@nx/nx-linux-arm64-gnu@24.1.0'
-  - '@nx/nx-linux-arm64-musl@24.1.0'
-  - '@nx/nx-linux-x64-gnu@24.1.0'
-  - '@nx/nx-linux-x64-musl@24.1.0'
-  - '@nx/nx-win32-arm64-msvc@24.1.0'
-  - '@nx/nx-win32-x64-msvc@24.1.0'
-  - '@nx/workspace@24.1.0'
-  - nx@24.1.0
+  - '@push-based/vite-plugin-ngp@22.3.3'
+  - cf@1.4.0

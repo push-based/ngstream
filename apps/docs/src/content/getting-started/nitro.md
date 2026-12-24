@@ -5,7 +5,7 @@ the setup `apps/examples/nitro` uses: Angular compiled by ngp through Vite,
 Nitro's Vite plugin building the server, static files served by Nitro or the
 host's CDN, and every other request rendered by the streaming handler.
 
-It needs Nitro 3, whose Vite plugin is what builds the server here. Nitro 3 is a release candidate. Nitro numbers its release candidates by date (`3.0.261103-rc`), and no version range can follow them, so the package asks for exactly the one it was checked with, and moves with each new one. `unstorage` 2, which Nitro's storage needs, is still a beta. For a
+It needs Nitro 3, whose Vite plugin is what builds the server here. Nitro 3 is a release candidate. Nitro numbers its release candidates by date (`3.0.261221-rc`), and no version range can follow them, so the package asks for exactly the one it was checked with, and moves with each new one. `unstorage` 2, which Nitro's storage needs, is still a beta. For a
 single host that has its own adapter, such as
 [Cloudflare Workers](cloudflare-workers.md), that adapter is lighter.
 
@@ -17,7 +17,7 @@ single host that has its own adapter, such as
 
 ```bash
 npm install @push-based/ngstream-core@next @push-based/ngstream-nitro@next unstorage
-npm install -D nitro@3.0.261103-rc
+npm install -D nitro@3.0.261221-rc
 ```
 
 <!-- include ../_shared/not-released.md app=nitro task=dev -->

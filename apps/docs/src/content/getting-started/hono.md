@@ -260,9 +260,9 @@ app.get('*', (c) => angular.fetch(c.req.raw, c.env));
 export default app satisfies ExportedHandler<Env>;
 ```
 
-There is no `serveStatic` here: with `assets.html_handling` set to `"none"`,
+There is no `serveStatic` here: with `assets.htmlHandling` set to `'none'`,
 Cloudflare serves the browser build's files before a request reaches the
-Worker. Everything else, from `wrangler.jsonc` and the Vite config to the
+Worker. Everything else, from `cloudflare.config.ts` and the Vite config to the
 deploy, is as in [Cloudflare Workers](cloudflare-workers.md); only
 `npm install hono` is new.
 

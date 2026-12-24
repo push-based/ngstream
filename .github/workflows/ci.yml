@@ -58,10 +58,9 @@ jobs:
       # budgets, so a type error or an oversized bundle fails CI.
       - run: pnpm exec nx affected -t build typecheck
 
-      # Each app's `deploy` target runs `wrangler deploy` after its build.
-      # `vp build` writes dist/ssr/wrangler.json and points wrangler at it
-      # through .wrangler/deploy/config.json, so this deploys the built Worker
-      # rather than the app's wrangler.jsonc, whose `main` is TypeScript source.
+      # Each app's `deploy` target runs `cf deploy --prebuilt` after its build:
+      # it uploads what `vp build` wrote to .cloudflare/output, the Worker, its
+      # assets and its settings from cloudflare.config.ts.
       - name: Deploy affected apps to Cloudflare Workers
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: pnpm exec nx affected -t deploy --parallel=1

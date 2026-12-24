@@ -15,10 +15,8 @@ patch, a `feat:` a minor version, and a breaking change, marked with `!` or a
 
 ## The `next` dist-tag
 
-The setups that build with ngp pin every `@angular/*` package to an Angular
-release candidate, `22.3.0-rc.0`. Until the packages work with a stable
-Angular there, every release goes to npm's `next` dist-tag, not `latest`, which
-is why every install command in these docs ends in `@next`:
+At first, every release goes to npm's `next` dist-tag, not `latest`, which is
+why every install command in these docs ends in `@next`:
 
 ```bash
 npm install @push-based/ngstream-core@next
@@ -53,8 +51,8 @@ Angular:
 The check also runs every week against Angular's `next`, so a change in Angular
 that breaks streaming is usually known before the release that ships it.
 
-On the ngp setups, Angular moves only when ngp does: it compiles against one
-exact release. Upgrade `@push-based/vite-plugin-ngp` and every `@angular/*`
+On the ngp setups, Angular's minor moves only when ngp does: ngp 22.3 builds
+Angular 22.3. Upgrade `@push-based/vite-plugin-ngp` and every `@angular/*`
 package together, to the versions ngp asks for.
 
 ## Upgrading the packages

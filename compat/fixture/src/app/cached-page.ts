@@ -7,8 +7,7 @@ import type { WidgetData } from './backend';
 /** A part inside a part: kept by itself, and with the one around it. */
 @Component({
   selector: 'app-inner-part',
-  template: `<em>{{ text() }}</em
-    >{{ empty }}{{ text() }}`,
+  template: `<em>{{ text() }}</em>{{ empty }}{{ text() }}`,
 })
 export class InnerPart {
   readonly text = input.required<string>();
