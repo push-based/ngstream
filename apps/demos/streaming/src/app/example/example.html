@@ -42,19 +42,17 @@
       Everything outside the widget was rendered and sent at once, before the widget's data existed.
     </div>
     <div class="slot" data-box="Widget">
-      @defer (on immediate; hydrate when hydrateNow()) {
+      @defer (when widgetReady(); hydrate when widgetReady()) {
         <div data-block="Widget">
-          @if (widget.value(); as data) {
-            <demo-widget [delayMs]="data.delayMs" />
-          } @else {
-            <div class="placeholder">
-              <span class="loader" aria-hidden="true"></span>
-              <p>
-                <strong>Placeholder.</strong> This came with the shell. The server is still fetching
-                the widget's data; the response stays open until it can send the widget.
-              </p>
-            </div>
-          }
+          <demo-widget [delayMs]="widget.value()!.delayMs" />
+        </div>
+      } @placeholder {
+        <div class="placeholder">
+          <span class="loader" aria-hidden="true"></span>
+          <p>
+            <strong>Placeholder.</strong> This came with the shell. The server is still fetching the
+            widget's data; the response stays open until it can send the widget.
+          </p>
         </div>
       }
     </div>
