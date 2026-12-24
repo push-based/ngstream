@@ -69,7 +69,9 @@ jobs:
     needs: pack
     runs-on: ubuntu-latest
     # `next` is Angular's upcoming release: a failure there is a warning about
-    # what is coming, not a broken build.
+    # what is coming, not a broken build. No peer range admits a prerelease, so
+    # compat/run.mjs installs it past the packages' ranges: a red row is a check
+    # that failed, never the install.
     continue-on-error: ${{ matrix.angular == 'next' }}
     strategy:
       fail-fast: false
