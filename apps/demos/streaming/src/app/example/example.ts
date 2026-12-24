@@ -44,8 +44,18 @@ export class Example {
     params: { delay: this.delayMs },
   }));
 
-  /** The widget block's hydrate trigger: false on the server, and until the pause is over. */
-  protected readonly hydrateNow = signal(false);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly pauseOver = signal(false);
+
+  /**
+   * The widget block's condition. On the server it is true once the widget's
+   * data is there, and the server then sends the widget in place of the
+   * `@placeholder`. In the browser it stays false until the pause is over as
+   * well, so the widget's HTML sits unhydrated for that long.
+   */
+  protected readonly widgetReady = computed(
+    () => this.widget.hasValue() && (!this.browser || this.pauseOver()),
+  );
 
   private readonly events = inject(DemoEvents).events;
   protected readonly shellAt = this.firstEvent((e) => e.kind === 'shell');
@@ -58,14 +68,14 @@ export class Example {
   protected readonly elapsed = signal<string | null>(null);
 
   constructor() {
-    if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+    if (!this.browser) {
       return;
     }
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     effect(() => {
       if (this.widget.hasValue() && timer === undefined) {
-        timer = setTimeout(() => this.hydrateNow.set(true), HYDRATION_PAUSE_MS);
+        timer = setTimeout(() => this.pauseOver.set(true), HYDRATION_PAUSE_MS);
       }
     });
 
