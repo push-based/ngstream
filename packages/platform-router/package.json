@@ -60,11 +60,11 @@
     "@push-based/ngstream-core": "workspace:*"
   },
   "peerDependencies": {
-    "@angular/common": "^21.2.13 || ^22.0.0 || ~22.3.0-rc.0",
-    "@angular/core": "^21.2.13 || ^22.0.0 || ~22.3.0-rc.0",
-    "@angular/platform-browser": "^21.2.13 || ^22.0.0 || ~22.3.0-rc.0",
-    "@angular/platform-server": "^21.2.13 || ^22.0.0 || ~22.3.0-rc.0",
-    "@angular/router": "^21.2.13 || ^22.0.0 || ~22.3.0-rc.0",
+    "@angular/common": "^21.2.13 || ^22.0.0",
+    "@angular/core": "^21.2.13 || ^22.0.0",
+    "@angular/platform-browser": "^21.2.13 || ^22.0.0",
+    "@angular/platform-server": "^21.2.13 || ^22.0.0",
+    "@angular/router": "^21.2.13 || ^22.0.0",
     "vite": ">=7"
   },
   "peerDependenciesMeta": {

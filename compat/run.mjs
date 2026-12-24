@@ -167,6 +167,22 @@ for (const tarball of tarballs) {
   const [name] = /ngstream-[a-z-]+(?=-\d)/.exec(tarball.slice(packs.length));
   pkg.dependencies[`@push-based/${name}`] = `file:${tarball}`;
 }
+// A prerelease is in no range: `^22.0.0` admits 22.4.0 on the day it is
+// released, and none of the `next` versions before it. So for one, the
+// packages' Angular peers are the version installed here, and the row checks
+// what it is there for: whether the code works with what Angular releases next.
+if (angular.includes('-')) {
+  const installed = Object.fromEntries(
+    Object.keys(pkg.dependencies)
+      .filter((name) => name.startsWith('@angular/'))
+      .map((name) => [name, `$${name}`]),
+  );
+  pkg.overrides = Object.fromEntries(
+    Object.keys(pkg.dependencies)
+      .filter((name) => name.startsWith('@push-based/'))
+      .map((name) => [name, installed]),
+  );
+}
 writeFileSync(join(work, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
 
 writeFileSync(join(work, 'src/app/change-detection.ts'), changeDetection(major, args.mode));
@@ -187,6 +203,7 @@ if (args.mode === 'zone') {
 
 // 2. Install. No --legacy-peer-deps: the packages' peer ranges must admit
 // this version, or the install fails, which is what it should do for users.
+// A prerelease is the exception, by the overrides written above.
 run('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], work);
 
 const outcome = { angular, mode: args.mode, build, typescript, zoneJs, results };
