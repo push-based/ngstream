@@ -12,6 +12,7 @@ export default defineConfig({
         { type: 'anyComponentStyle', maximumWarning: '4kB', maximumError: '8kB' },
       ],
     }),
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    // Its types are in worker-configuration.d.ts: `pnpm cf-typegen`.
+    cloudflare({ types: { generate: false } }),
   ]),
 });

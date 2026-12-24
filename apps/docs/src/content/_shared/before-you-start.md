@@ -5,14 +5,14 @@ not the Angular CLI. For an app made by `ng new --ssr` that keeps
 instead.
 
 ngp needs Node 26 to build, Vite 8.3 or later, TypeScript 6.0, and every
-`@angular/*` package at exactly `22.3.0-rc.0`, the release it compiles
-against:
+`@angular/*` package at the same `22.3` patch, the Angular minor its own
+version follows:
 
 ```bash
-npm install @angular/core@22.3.0-rc.0 @angular/common@22.3.0-rc.0 @angular/compiler@22.3.0-rc.0 \
-  @angular/platform-browser@22.3.0-rc.0 @angular/platform-server@22.3.0-rc.0 \
-  @angular/router@22.3.0-rc.0 rxjs tslib
-npm install -D @angular/compiler-cli@22.3.0-rc.0 @push-based/vite-plugin-ngp vite typescript@~6.0
+npm install @angular/core@22.3.4 @angular/common@22.3.4 @angular/compiler@22.3.4 \
+  @angular/platform-browser@22.3.4 @angular/platform-server@22.3.4 \
+  @angular/router@22.3.4 rxjs tslib
+npm install -D @angular/compiler-cli@22.3.4 @push-based/vite-plugin-ngp vite typescript@~6.0
 ```
 
 The app is an ES module (`"type": "module"` in `package.json`), with

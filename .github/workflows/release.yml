@@ -59,8 +59,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # Angular is pinned to a release candidate, so everything goes out on
-      # the `next` dist-tag until the packages support a stable Angular.
+      # Everything goes out on the `next` dist-tag for now; the docs' install
+      # commands ask for it.
       - run: >-
           pnpm exec nx release publish --tag next
           ${{ inputs.first-release && '--first-release' || '' }}

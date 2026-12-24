@@ -44,15 +44,17 @@ export default createStreamingWorker({
 }) satisfies ExportedHandler<Env>;
 ```
 
-It reads the template through a binding that has to be named `ASSETS`. Set `html_handling` to
-`"none"`, or Cloudflare answers `/` with the unrendered template:
+It reads the template through a binding that has to be named `ASSETS`. Set `htmlHandling` to
+`'none'`, or Cloudflare answers `/` with the unrendered template:
 
-```jsonc title="wrangler.jsonc"
-"assets": {
-  "binding": "ASSETS",
-  "html_handling": "none",
-},
+```ts title="cloudflare.config.ts"
+assets: { htmlHandling: 'none' },
+env: { ASSETS: bindings.assets() },
 ```
+
+In a `wrangler.jsonc`, for a Worker that isn't built with version 2 of
+`@cloudflare/vite-plugin`, the same is
+`"assets": { "binding": "ASSETS", "html_handling": "none" }`.
 
 ### Good to know
 

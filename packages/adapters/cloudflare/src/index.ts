@@ -15,8 +15,8 @@ export interface StreamingWorkerEnv {
 /**
  * A Cloudflare Worker `fetch` handler that streams the application.
  *
- * Set `assets.html_handling` to `"none"` in `wrangler.jsonc`: static assets are
- * then served by the asset worker before a request reaches here, and every
+ * Set `assets.htmlHandling` to `'none'` in `cloudflare.config.ts`
+ * (`html_handling` in a `wrangler.jsonc`): static assets are then served by the asset worker before a request reaches here, and every
  * navigation falls through to it. The built `index.html` is fetched through
  * the `ASSETS` binding and the route is rendered into it.
  *

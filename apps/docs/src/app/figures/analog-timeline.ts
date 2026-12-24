@@ -57,9 +57,7 @@ const ROWS = MOMENTS.map((moment) => ({
     <ul class="rows">
       @for (row of rows; track row.what) {
         <li class="row">
-          <p class="what">
-            {{ row.what }} <span class="row-note">{{ row.note }}</span>
-          </p>
+          <p class="what">{{ row.what }} <span class="row-note">{{ row.note }}</span></p>
           <dl class="bars">
             @for (bar of row.bars; track bar.id) {
               <div class="bar" [class]="'bar bar--' + bar.id">

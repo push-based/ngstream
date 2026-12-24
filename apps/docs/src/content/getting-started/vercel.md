@@ -168,7 +168,7 @@ The plugin's `buildApp` hook builds both, then writes `.vercel/output`:
 | `functions/index.func/.vc-config.json`   | A Node.js function, with response streaming on.                                                        |
 
 `index.html` stays out of `static/` for the same reason the Cloudflare setup
-sets `html_handling: "none"`: it is the template, not a page. If it were there,
+sets `htmlHandling: 'none'`: it is the template, not a page. If it were there,
 Vercel would serve it for `/` before the function ever saw the request.
 
 Add `.vercel/` to `.gitignore`.

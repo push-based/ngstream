@@ -11,8 +11,11 @@ to the rendering Worker.
 
 ```bash
 npm install @push-based/ngstream-core@next @push-based/ngstream-cloudflare@next
-npm install -D @cloudflare/vite-plugin wrangler
+npm install -D @cloudflare/vite-plugin@2 cf
 ```
+
+`cf` is Cloudflare's command line, and has the types of the Worker's
+configuration.
 
 <!-- include ../_shared/not-released.md app=cloudflare task=dev -->
 
@@ -50,21 +53,26 @@ export default createStreamingWorker({
 
 The Worker fetches that `index.html` through the `ASSETS` binding.
 
-## 6. Wrangler
+## 6. The Worker's configuration
 
-```jsonc title="wrangler.jsonc"
-{
-  "name": "my-app",
-  "main": "./src/worker.ts",
-  "compatibility_date": "2026-09-07",
-  "assets": {
-    "binding": "ASSETS",
-    "html_handling": "none",
+```ts title="cloudflare.config.ts"
+import { bindings, defineConfig } from 'cf/config';
+
+export default defineConfig({
+  worker: {
+    name: 'my-app',
+    entrypoint: './src/worker.ts',
+    compatibilityDate: '2026-09-07',
+    assets: { htmlHandling: 'none' },
+    env: { ASSETS: bindings.assets() },
   },
-}
+});
 ```
 
-`html_handling: "none"` makes the asset server match exact file paths only.
+It goes next to `vite.config.ts`. An app with a `wrangler.jsonc` gets this file
+from `npx cf migrate`: version 2 of the Vite plugin doesn't read the old one.
+
+`htmlHandling: 'none'` makes the asset server match exact file paths only.
 `/assets/*` and `/favicon.ico` are served directly, and every navigation falls
 through to the Worker, which fetches `/index.html` through `ASSETS` and renders
 the route into it. `index.html` is the template, not the page.
@@ -78,16 +86,22 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   optimizeDeps: { entries: ['index.html'] },
-  plugins: [
-    ngp({ entries: ['src/main.ts', 'src/worker.ts'] }),
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
-  ],
+  plugins: [ngp({ entries: ['src/main.ts', 'src/worker.ts'] }), cloudflare()],
 });
 ```
 
 The Cloudflare plugin owns the `ssr` environment and runs it in workerd, so
 ngp's own `ssr` option stays off. ngp still compiles the Worker with its server
 compiler.
+
+The plugin also writes the Worker's types, `Env` and `ExportedHandler` among
+them, to `.cloudflare/types/`, from the configuration and at each `vite dev` or
+`vite build`. Add them to the TypeScript config, and `.cloudflare/` to
+`.gitignore`:
+
+```json title="tsconfig.json"
+"include": ["src", "cloudflare.config.ts", ".cloudflare/types"]
+```
 
 ## 8. Develop
 
@@ -102,14 +116,13 @@ they do in production.
 ## 9. Build and deploy
 
 ```bash
-vite build       # client to dist/client, Worker to dist/ssr
-vite preview     # the built Worker in workerd, http://localhost:4173
-wrangler deploy  # deploys the built Worker
+vite build            # client and Worker to .cloudflare/output
+vite preview          # the built Worker in workerd, http://localhost:4173
+cf deploy --prebuilt  # deploys the built Worker
 ```
 
-`vite build` writes `dist/ssr/wrangler.json` and points wrangler at it through
-`.wrangler/deploy/config.json`, so `wrangler deploy` ships the built Worker
-rather than `wrangler.jsonc`, whose `main` is TypeScript source.
+`--prebuilt` uploads what `vite build` wrote. Without it, `cf deploy` builds
+first.
 
 ## 10. Check that it streams
 

@@ -1,6 +1,6 @@
 ```bash
 npm install @push-based/ngstream-core@next @push-based/ngstream-nitro@next unstorage
-npm install -D nitro@3.0.261103-rc
+npm install -D nitro@3.0.261221-rc
 ```
 
 The adapter for Nitro 3 with its Vite plugin. The app also needs the browser providers of
@@ -15,7 +15,7 @@ The adapter for Nitro 3 with its Vite plugin. The app also needs the browser pro
 You need both: without the plugin, every page is a `404`.
 
 Nitro 3 is a release candidate. Nitro numbers its release candidates by date
-(`3.0.261103-rc`), and no version range can follow them, so the package asks for exactly the
+(`3.0.261221-rc`), and no version range can follow them, so the package asks for exactly the
 one it was checked with, and moves with each new one. `unstorage` 2, which Nitro's storage
 needs, is still a beta.
 

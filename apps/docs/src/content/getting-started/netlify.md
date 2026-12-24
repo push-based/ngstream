@@ -420,7 +420,7 @@ What changes:
   command = "vite build --mode edge"
   publish = "dist/edge/client"
   edge_functions = "dist/edge/netlify/edge-functions"
-  
+
   [build.environment]
   NODE_VERSION = "26"
   ```

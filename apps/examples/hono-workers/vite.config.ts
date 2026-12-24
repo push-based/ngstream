@@ -6,6 +6,7 @@ export default defineConfig({
   optimizeDeps: { entries: ['index.html'] },
   plugins: lazyPlugins(() => [
     ngp({ entries: ['src/main.ts', 'src/worker.ts'] }),
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    // Its types are in worker-configuration.d.ts: `pnpm cf-typegen`.
+    cloudflare({ types: { generate: false } }),
   ]),
 });

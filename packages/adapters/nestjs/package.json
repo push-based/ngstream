@@ -66,22 +66,22 @@
     "vite": ">=7"
   },
   "devDependencies": {
-    "@angular/common": "22.3.0-rc.0",
-    "@angular/core": "22.3.0-rc.0",
-    "@angular/platform-browser": "22.3.0-rc.0",
-    "@angular/platform-server": "22.3.0-rc.0",
-    "@nestjs/common": "^12.6.0",
-    "@nestjs/core": "^12.6.0",
-    "@nestjs/platform-express": "^12.6.0",
-    "@nestjs/platform-fastify": "^12.6.0",
+    "@angular/common": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@angular/platform-server": "22.3.4",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/platform-express": "^12.7.6",
+    "@nestjs/platform-fastify": "^12.7.6",
     "@push-based/ngstream-fastify": "workspace:*",
-    "@types/node": "^20.19.43",
-    "fastify": "5.12.8",
+    "@types/node": "^26.6.12",
+    "fastify": "5.12.10",
     "reflect-metadata": "^0.2.2",
     "rxjs": "~7.8.0",
     "typescript": "~6.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vite-plus": "1.8.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite-plus": "1.11.1"
   },
   "nx": {
     "tags": [
