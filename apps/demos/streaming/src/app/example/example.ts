@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { httpResource } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
@@ -9,7 +9,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { STEP_DELAYS, type StepData } from '../demo-backend';
 import { DemoEvents } from '../event-log';
 import { DOCS_PAGES, MOVIES } from '../links';
@@ -40,11 +39,10 @@ export class Example {
   protected readonly delayMs = STEP_DELAYS.widget;
   protected readonly pauseMs = HYDRATION_PAUSE_MS;
 
-  protected readonly widget = toSignal(
-    inject(HttpClient).get<StepData>('/api/steps/widget', {
-      params: { delay: this.delayMs },
-    }),
-  );
+  protected readonly widget = httpResource<StepData>(() => ({
+    url: '/api/steps/widget',
+    params: { delay: this.delayMs },
+  }));
 
   /** The widget block's hydrate trigger: false on the server, and until the pause is over. */
   protected readonly hydrateNow = signal(false);
@@ -66,7 +64,7 @@ export class Example {
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     effect(() => {
-      if (this.widget() !== undefined && timer === undefined) {
+      if (this.widget.hasValue() && timer === undefined) {
         timer = setTimeout(() => this.hydrateNow.set(true), HYDRATION_PAUSE_MS);
       }
     });

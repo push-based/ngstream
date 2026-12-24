@@ -65,20 +65,20 @@
 
 <section class="box" data-box="Block A">
   <header class="box-head">
-    <span class="tag tag--block">&#64;defer · hydrate when a()</span>
+    <span class="tag tag--block">&#64;defer · hydrate when a.hasValue()</span>
     <h2 class="text-title">2 · Block A hydrates as soon as its own data is there</h2>
   </header>
   <p>
     The frame of this box is shell. Its contents are a <code>&#64;defer</code> block: when data A is
     ready, after {{ delay.a }} ms, the server renders the block again and streams it as a chunk, a
     <code>&lt;template&gt;</code> plus a script. The script swaps the new markup in and hands data A
-    to the app. That makes <code>a()</code> true, so Angular hydrates the block right away, while B,
-    C and D are still loading.
+    to the app. That makes <code>a.hasValue()</code> true, so Angular hydrates the block right away,
+    while B, C and D are still loading.
   </p>
   <div class="box-body">
-    @defer (on immediate; hydrate when a()) {
+    @defer (on immediate; hydrate when a.hasValue()) {
       <div class="stage" data-block="Block A">
-        @if (a(); as data) {
+        @if (a.value(); as data) {
           <demo-hydration-status name="Block A" />
           <p class="data">
             Data A: answered by the {{ data.answeredBy }} after {{ data.delayMs }} ms. This markup
@@ -100,7 +100,7 @@
 
 <section class="box" data-box="Block B">
   <header class="box-head">
-    <span class="tag tag--block">&#64;defer · hydrate when b()</span>
+    <span class="tag tag--block">&#64;defer · hydrate when b.hasValue()</span>
     <h2 class="text-title">3 · Block B, with block C nested inside</h2>
   </header>
   <p>
@@ -110,21 +110,21 @@
     Angular has already hydrated block B around it.
   </p>
   <div class="box-body">
-    @defer (on immediate; hydrate when b()) {
+    @defer (on immediate; hydrate when b.hasValue()) {
       <div class="stage" data-block="Block B">
-        @if (b(); as data) {
+        @if (b.value(); as data) {
           <demo-hydration-status name="Block B" />
           <p class="data">
             Data B: answered by the {{ data.answeredBy }} after {{ data.delayMs }} ms.
           </p>
           <div class="box box--nested" data-box="Block C">
             <header class="box-head">
-              <span class="tag tag--block">&#64;defer · hydrate when c()</span>
+              <span class="tag tag--block">&#64;defer · hydrate when c.hasValue()</span>
               <h3 class="text-card-title">Block C, nested</h3>
             </header>
-            @defer (on immediate; hydrate when c()) {
+            @defer (on immediate; hydrate when c.hasValue()) {
               <div class="stage" data-block="Block C">
-                @if (c(); as nested) {
+                @if (c.value(); as nested) {
                   <demo-hydration-status name="Block C" />
                   <p class="data">
                     Data C: answered by the {{ nested.answeredBy }} after {{ nested.delayMs }} ms.
@@ -171,7 +171,7 @@
   <div class="box-body">
     @defer (on immediate; hydrate on idle) {
       <div class="stage" data-block="Block D">
-        @if (d(); as data) {
+        @if (d.value(); as data) {
           <demo-hydration-status
             name="Block D"
             waiting="Its content is here, but its trigger is hydrate on idle, so the client holds it until the stream is done."

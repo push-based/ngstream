@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { type HttpResourceRef, httpResource } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
@@ -9,7 +9,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { STEP_DELAYS, type Step, type StepData } from '../demo-backend';
 import { Counter } from './counter';
@@ -39,7 +38,6 @@ export function readBoot(value: string | null): number {
   imports: [Counter],
 })
 export class Replay {
-  private readonly http = inject(HttpClient);
   private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly destroyRef = inject(DestroyRef);
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
@@ -58,14 +56,15 @@ export class Replay {
   protected readonly hydrateRecommendations = this.afterPause(this.recommendations);
   protected readonly hydrateReviews = this.afterPause(this.reviews);
 
-  private load(step: Step): Signal<StepData | undefined> {
-    return toSignal(
-      this.http.get<StepData>(`/api/steps/${step}`, { params: { delay: STEP_DELAYS[step] } }),
-    );
+  private load(step: Step): HttpResourceRef<StepData | undefined> {
+    return httpResource<StepData>(() => ({
+      url: `/api/steps/${step}`,
+      params: { delay: STEP_DELAYS[step] },
+    }));
   }
 
   /** True once `data` has been there for the pause. */
-  private afterPause(data: Signal<StepData | undefined>): Signal<boolean> {
+  private afterPause(data: HttpResourceRef<StepData | undefined>): Signal<boolean> {
     const over = signal(false);
     if (!this.inBrowser) {
       return over;
@@ -73,7 +72,7 @@ export class Replay {
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     effect(() => {
-      if (data() !== undefined && timer === undefined) {
+      if (data.hasValue() && timer === undefined) {
         timer = setTimeout(() => over.set(true), this.pauseMs);
       }
     });
