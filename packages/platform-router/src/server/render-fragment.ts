@@ -195,7 +195,7 @@ export async function renderFragment(
     doc.body.appendChild(host);
     appRef.attachView(ref.hostView);
 
-    const deferBlocks = new ServerDeferBlocks(appRef);
+    const deferBlocks = new ServerDeferBlocks(appRef, () => tracker === null || tracker.idle);
     appRef.tick();
     await appRef.whenStable();
     await deferBlocks.render();

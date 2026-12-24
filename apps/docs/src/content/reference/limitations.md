@@ -6,7 +6,8 @@ on top of that.
 
 - **It leans on Angular internals**: the layout of serialized hydration data,
   `ɵannotateForHydration`, the dehydrated block registry,
-  `DeferBlockFixture`'s way of rendering a block, and for event replay the
+  `DeferBlockFixture`'s way of rendering a block, where a view keeps the last
+  value of a `hydrate when` condition, and for event replay the
   early event dispatch contract (`window._ejsas`), the event contract Angular
   replaces it with, and the switch that turns the HTTP transfer cache off. This
   is why the supported
@@ -17,6 +18,16 @@ on top of that.
   component has signal queries. The buffered fallback cannot work around that, so
   it renders without incremental hydration and leaves `@defer` blocks to the
   client.
+- **A `@placeholder` is only followed for `hydrate when`.** A block with
+  another `hydrate` trigger has no condition that says when its data is
+  there, so its content is rendered at once; it renders its own loading state.
+- **Some `hydrate when` conditions cannot be read**, mostly the last one of a
+  template that also uses a pure pipe. The content then follows the condition's
+  first change, and a condition that is true from the first render leaves the
+  placeholder for the browser. See
+  [Where the server cannot read the condition](../guides/making-something-stream.md#where-the-server-cannot-read-the-condition).
+- **A page Angular renders itself ignores the condition.** A prerendered route
+  gets a block's content at once, as Angular renders it.
 - **`hydrate on viewport`** blocks only take streamed markup that arrives before
   Angular starts, or after the trigger has fired; its observer cannot follow
   replaced elements.

@@ -17,6 +17,8 @@ export const HOST = 0;
 export const TVIEW = 1;
 /** In an `LView`: its flags. */
 export const FLAGS = 2;
+/** The flag an `LView` carries while its creation pass runs. */
+export const CREATION_MODE = 4;
 /** The flag an `LView` carries until its first update pass has finished. */
 export const FIRST_LVIEW_PASS = 8;
 /** In an `LContainer`: the views the server rendered and the browser has not hydrated yet. */

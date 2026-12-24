@@ -21,7 +21,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { checkCached, checkInBrowser, checkNavigation } from './browser.mjs';
+import { checkCached, checkInBrowser, checkNavigation, checkPlaceholders } from './browser.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -79,6 +79,39 @@ const work = join(here, '.work', label);
  * with `httpResource()`.
  */
 const PAGES = ['/', '/resource'];
+/**
+ * The pages of `@defer` blocks with a `@placeholder`
+ * (`fixture/src/app/placeholder-pages.ts`): for each block, by the id of its
+ * section, how long its data takes, which is when its content has to follow
+ * its placeholder. `0` is a block whose condition is true from the start, so
+ * its content is in the shell. `'browser'` is one the server never sends the
+ * content of: the browser renders it.
+ */
+const PLACEHOLDER_PAGES = {
+  '/placeholders': {
+    only: 1000,
+    slow: 3000,
+    fast: 1500,
+    last: 1200,
+    nested: 2500,
+    ready: 0,
+    loading: 1300,
+    'class-input': 1100,
+    pipe: 2000,
+    literal: 900,
+    'pipe-condition': 1400,
+    'trailing-for': 1800,
+    quick: 700,
+    late: 2600,
+    'repeat-a': 2200,
+    'repeat-b': 800,
+    steps: 2100,
+    'steps-pipe': 2300,
+  },
+  '/placeholders/browser': { client: 'browser', unread: 'browser', sent: 1200 },
+};
+/** What the server logs for the block of `/placeholders/browser` whose condition it cannot tell. */
+const UNREAD_WARNING = 'was left as its @placeholder';
 const results = [];
 const check = (name, ok, detail = '') => {
   results.push({ name, ok, detail });
@@ -160,13 +193,15 @@ const outcome = { angular, mode: args.mode, build, typescript, zoneJs, results }
 try {
   // 3. A production build: what the server sends, and what Chrome makes of it.
   run('npx', ['ng', 'build'], work);
-  await withServer(work, async (origin) => {
+  await withServer(work, async (origin, serverLog) => {
     await checkResponses(origin);
+    await checkPlaceholderResponses(origin, serverLog);
     for (const path of PAGES) {
       for (const attempt of [1, 2]) {
         await browserCheck(`production, ${path} load ${attempt}`, origin + path, false);
       }
     }
+    await placeholderCheck('production', origin, false);
     await navigationCheck('production, navigation', origin, false);
     if (withPlatformRouter) {
       await navigationCheck(
@@ -190,12 +225,14 @@ try {
 
   // 4. A development build, where Angular checks every node it hydrates.
   run('npx', ['ng', 'build', '--configuration', 'development'], work);
-  await withServer(work, async (origin) => {
+  await withServer(work, async (origin, serverLog) => {
     for (const path of PAGES) {
       for (const attempt of [1, 2]) {
         await browserCheck(`development, ${path} load ${attempt}`, origin + path, true);
       }
     }
+    await checkPlaceholderResponses(origin, serverLog);
+    await placeholderCheck('development', origin, true);
     await navigationCheck('development, navigation', origin, true);
     await cacheCheck('development', origin, true);
   });
@@ -329,9 +366,11 @@ async function withServer(dir, body, env = {}) {
         await new Promise((r) => setTimeout(r, 100));
       }
     }
-    await body(origin);
+    await body(origin, () => log);
     const fellBack = log.includes('falling back');
     check('the server never fell back to a buffered render', !fellBack, fellBack ? log : '');
+    const broke = log.includes('failed after commit');
+    check('no streamed render failed half way', !broke, broke ? log : '');
   } finally {
     server.kill();
   }
@@ -429,6 +468,107 @@ async function checkResponses(origin) {
     client.response.status === 200 && !client.text.includes('data-shell'),
     String(client.response.status),
   );
+}
+
+/**
+ * What the server sends for the placeholder pages: every placeholder in the
+ * shell, and each block's content in a chunk when its data is there, not
+ * before and not much after.
+ */
+async function checkPlaceholderResponses(origin, serverLog) {
+  for (const [path, blocks] of Object.entries(PLACEHOLDER_PAGES)) {
+    // Twice, for the same reason as the pages.
+    for (const attempt of [1, 2]) {
+      const { response, chunks } = await timedFetch(origin + path);
+      const [shell, ...later] = chunks;
+      const problems = [];
+      if (response.status !== 200) problems.push(`status ${response.status}`);
+      for (const [name, ms] of Object.entries(blocks)) {
+        const content = `${name}: first.`;
+        const placeholder = `Loading ${name}…`;
+        if (ms === 0) {
+          if (!shell?.text.includes(content)) problems.push(`${name}: not in the shell`);
+          if (shell?.text.includes(placeholder)) problems.push(`${name}: a placeholder as well`);
+          continue;
+        }
+        if (!shell?.text.includes(placeholder)) problems.push(`${name}: no placeholder`);
+        if (shell?.text.includes(content)) problems.push(`${name}: its content is in the shell`);
+        const chunk = later.find((candidate) => candidate.text.includes(content));
+        if (ms === 'browser') {
+          if (chunk !== undefined) problems.push(`${name}: sent at ${Math.round(chunk.at)} ms`);
+        } else if (chunk === undefined) {
+          problems.push(`${name}: never sent`);
+        } else if (chunk.at < ms - 50 || chunk.at > ms + 1500) {
+          problems.push(`${name}: sent at ${Math.round(chunk.at)} ms, its data took ${ms}`);
+        } else if (!chunk.text.includes('<template data-ngs')) {
+          problems.push(`${name}: not in a chunk`);
+        }
+      }
+      check(
+        `GET ${path} ${attempt}: placeholders first, each block when its data is there`,
+        problems.length === 0,
+        problems.join('; '),
+      );
+    }
+  }
+  // Once, for the one block of `/placeholders/browser` it is true of.
+  const warnings = serverLog()
+    .split('\n')
+    .filter((line) => line.includes('[ssr] A @defer block'));
+  check(
+    'the server says which condition it could not tell, and only that',
+    warnings.length === 1 && warnings[0].includes(UNREAD_WARNING),
+    warnings.join(' | '),
+  );
+}
+
+/**
+ * The placeholder pages in a browser: each block shows its placeholder and then
+ * its content, never both and never its `@loading`, and what the server sent is
+ * hydrated, not rendered again.
+ */
+async function placeholderCheck(name, origin, devMode) {
+  for (const [path, blocks] of Object.entries(PLACEHOLDER_PAGES)) {
+    for (const attempt of [1, 2]) {
+      const report = await checkPlaceholders(origin + path, { waitMs: 6000 });
+      const problems = [];
+      if (!report.done) problems.push('the stream never ended');
+      for (const [id, ms] of Object.entries(blocks)) {
+        const section = report.sections?.[id];
+        if (section === undefined) {
+          problems.push(`${id}: not on the page`);
+          continue;
+        }
+        const seen = section.seen.join(' > ');
+        // A block the browser renders has, between two tasks of the page,
+        // neither or both: the placeholder goes when the content is there.
+        const expected =
+          ms === 0
+            ? ['content']
+            : ms === 'browser'
+              ? [
+                  'placeholder > content',
+                  'placeholder > empty > content',
+                  'placeholder > placeholder+content > content',
+                ]
+              : ['placeholder > content'];
+        if (!expected.includes(seen)) problems.push(`${id}: showed ${seen}`);
+        if (section.placeholders !== 0) problems.push(`${id}: its placeholder is still there`);
+        if (section.click !== 'Thanks (0) -> Thanks (1)')
+          problems.push(`${id}: click: ${section.click}`);
+        if (ms === 'browser') continue;
+        if (!section.kept) problems.push(`${id}: rendered again, not hydrated`);
+        if (devMode && section.statuses.join() !== 'hydrated')
+          problems.push(`${id}: Angular's hydration status: ${section.statuses.join()}`);
+      }
+      if (report.errors.length > 0) problems.push(...report.errors);
+      check(
+        `browser, ${name}, ${path} load ${attempt}`,
+        problems.length === 0,
+        problems.join('; '),
+      );
+    }
+  }
 }
 
 /** What the server sends for a page the platform router navigates to. */

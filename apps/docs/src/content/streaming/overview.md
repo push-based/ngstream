@@ -37,14 +37,10 @@ export class Product {
 
 ```angular-html title="product.html"
 <section>
-  @defer (on immediate; hydrate when reviews()) {
-    <div>
-      @if (reviews(); as list) {
-        <app-reviews [reviews]="list" />
-      } @else {
-        <p>Loading the reviews…</p>
-      }
-    </div>
+  @defer (when reviews(); hydrate when reviews()) {
+    <app-reviews [reviews]="reviews()!" />
+  } @placeholder {
+    <p>Loading the reviews…</p>
   }
 </section>
 ```
@@ -60,7 +56,7 @@ the rules, and [Data and failures](data.md) what counts as data.
 ## What changes for the reader
 
 - **The first paint no longer waits for data.** The shell holds every part that
-  needs none, and a loading state for each part that does.
+  needs none, and the placeholder of each part that does.
 - **The page can be used early.** The shell is hydrated while the slow parts
   load, so its links and buttons work.
 - **Parts arrive in the order their data does.** A slow part at the top does

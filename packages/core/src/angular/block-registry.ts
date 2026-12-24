@@ -20,7 +20,7 @@ export interface DehydratedBlock {
 const SSR_BLOCK_STATE = 7;
 
 /**
- * PROTOTYPE. Tells a block Angular has already created which state its server
+ * Tells a block Angular has already created which state its server
  * markup is in now.
  *
  * Angular reads that state from the block's serialized view once, when it

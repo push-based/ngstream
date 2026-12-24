@@ -209,7 +209,10 @@ together; the short version:
   the app's `main.server.ts`, whose bundle has its own copy of Angular.
 - **Streaming**: content that depends on HTTP data belongs in a `@defer` block
   with a `hydrate` trigger, placed directly inside an element; prefer
-  `hydrate when <its data is there>`. Read the docs' "How it works" and
+  `when <its data is there>; hydrate when <its data is there>` with a
+  `@placeholder`, which the server sends first. It follows the condition by
+  reading Angular's binding slots (`packages/core/src/angular/hydrate-when.ts`).
+  Read the docs' "How it works" and
   "Making something stream" pages (`apps/docs/src/content/`) before changing
   `packages/core/`, and verify such changes the way the README's "Verifying a
   change to the packages" describes, in both Worker apps. `docs/out-of-order-streaming/` is the

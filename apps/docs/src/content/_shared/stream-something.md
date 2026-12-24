@@ -4,11 +4,14 @@ the API has answered:
 
 <!-- code ../../../../examples/node/src/app/product-page.ts -->
 
-Three things in it matter:
+Four things in it matter:
 
 - **`hydrate when reviews.hasValue()`** tells the server that this block can be sent
   later, and what it waits for.
-- **The `@else` branch** is what the visitor sees until then.
+- **The `@placeholder`** is what the visitor sees until then. The server sends it with
+  the rest of the page, and the block's content in its place once the reviews are there.
+- **`when reviews.hasValue()`** says the same for a page the browser renders by itself,
+  after a click on a link.
 - **The block is directly inside an element**, the `<section>`. The server finds its
   place in the page by that.
 

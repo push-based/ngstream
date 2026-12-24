@@ -5,21 +5,20 @@ import {
   renderDeferBlock,
   renderDeferBlockPlaceholder,
 } from '../angular/defer-blocks';
-import {
-  WATCHING_DEFER_BLOCK_CONFIG,
-  describeCondition,
-  hydrateWhenCondition,
-} from '../angular/hydrate-when';
+import { WATCHING_DEFER_BLOCK_CONFIG, hydrateWhenCondition } from '../angular/hydrate-when';
 import { rootViews } from '../angular/views';
 
 /**
  * Stops `@defer` blocks from rendering on their own, so `ServerDeferBlocks`
- * can do it.
+ * can do it, and lets it follow their `hydrate when` conditions.
  */
 export const MANUAL_DEFER_BLOCKS: Provider = {
   provide: ɵDEFER_BLOCK_CONFIG,
   useValue: WATCHING_DEFER_BLOCK_CONFIG,
 };
+
+/** Blocks already reported as left to the browser because their condition is not known. */
+const reported = new WeakSet<object>();
 
 /**
  * Renders `@defer` blocks with a `hydrate` trigger on the server.
@@ -36,11 +35,13 @@ export const MANUAL_DEFER_BLOCKS: Provider = {
  * are rendered from here instead, between change detection passes, the way
  * `DeferBlockFixture` renders them in tests. Requires `MANUAL_DEFER_BLOCKS`.
  *
- * PROTOTYPE: a block with a `@placeholder` and a `hydrate when` condition that
- * is false is rendered as its placeholder, and as its content once the
- * condition is true. Angular itself renders the content at once, whatever the
- * condition says. A block without a placeholder, with another trigger, or
- * whose condition cannot be read (see `hydrate-when.ts`) is rendered as before.
+ * Angular renders a block's content at once, whatever its condition says. Here
+ * a block with a `@placeholder` and a `hydrate when` is rendered as its
+ * placeholder while the condition is false, and as its content once it is
+ * true. Where the condition's value cannot be read (see `hydrate-when.ts`),
+ * the content follows the condition's first change, and a condition that
+ * never changes leaves the placeholder for the browser. A block without a
+ * placeholder, or with another trigger, gets its content at once.
  */
 export class ServerDeferBlocks {
   /** Blocks whose content has been rendered. */
@@ -48,7 +49,16 @@ export class ServerDeferBlocks {
   /** Blocks showing their placeholder, waiting for their condition. */
   private readonly waiting = new WeakSet<object>();
 
-  constructor(private readonly appRef: ApplicationRef) {}
+  /**
+   * @param idle Whether nothing the application waits for is still on its
+   *   way, so no condition will change any more. Without it, that is taken to
+   *   be so whenever the application is stable. It is when a block still
+   *   waiting for a condition that cannot be read is reported.
+   */
+  constructor(
+    private readonly appRef: ApplicationRef,
+    private readonly idle: () => boolean = () => true,
+  ) {}
 
   /**
    * Renders every block that has appeared since the last call, including the
@@ -66,23 +76,30 @@ export class ServerDeferBlocks {
         );
 
       let changed = false;
+      const unread: DeferBlockDetails[] = [];
       for (const block of blocks) {
-        if (this.waitsForCondition(block)) {
+        const condition =
+          block.tDetails.placeholderTmplIndex === null ? null : hydrateWhenCondition(block);
+        if (condition === false || condition === 'unread') {
           if (!this.waiting.has(block.lContainer)) {
             this.waiting.add(block.lContainer);
             renderDeferBlockPlaceholder(block);
             changed = true;
-            debug('placeholder', block);
+          }
+          if (condition === 'unread') {
+            unread.push(block);
           }
           continue;
         }
 
         this.rendered.add(block.lContainer);
-        debug(this.waiting.has(block.lContainer) ? 'placeholder -> content' : 'content', block);
         await renderDeferBlock(block);
         changed = true;
       }
       if (!changed) {
+        if (this.idle()) {
+          unread.forEach(reportUnread);
+        }
         return;
       }
 
@@ -91,23 +108,17 @@ export class ServerDeferBlocks {
       await this.appRef.whenStable();
     }
   }
-
-  /** Whether a block is to show its placeholder for now. */
-  private waitsForCondition(block: DeferBlockDetails): boolean {
-    return block.tDetails.placeholderTmplIndex !== null && hydrateWhenCondition(block) === false;
-  }
 }
 
-/** The prototype's log, on when `globalThis.NGSTREAM_DEBUG` is set. */
-function debug(what: string, block: DeferBlockDetails): void {
-  if ((globalThis as { NGSTREAM_DEBUG?: boolean }).NGSTREAM_DEBUG) {
-    console.log(
-      `[ngstream] @defer ${what}`,
-      JSON.stringify({
-        condition: hydrateWhenCondition(block),
-        placeholder: block.tDetails.placeholderTmplIndex !== null,
-        ...describeCondition(block),
-      }),
-    );
+function reportUnread(block: DeferBlockDetails): void {
+  if (reported.has(block.tNode)) {
+    return;
   }
+  reported.add(block.tNode);
+  console.warn(
+    '[ssr] A @defer block was left as its @placeholder: the server could not read its ' +
+      '`hydrate when` condition, and the condition did not change while the page rendered. ' +
+      "The block's content is rendered by the browser. In a component of its own, where the " +
+      "condition is the template's only binding, the server can read it.",
+  );
 }

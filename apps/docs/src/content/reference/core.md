@@ -104,7 +104,7 @@ function nameTemplates(appRef: ApplicationRef): void;
 const MANUAL_DEFER_BLOCKS: Provider;
 
 class ServerDeferBlocks {
-  constructor(appRef: ApplicationRef);
+  constructor(appRef: ApplicationRef, idle?: () => boolean);
   render(): Promise<void>;
 }
 
@@ -140,7 +140,12 @@ server itself. A page does not need them: `createStreamingHandler()` and
   by themselves on the server, and `ServerDeferBlocks.render()` then renders
   every block with a `hydrate` trigger that has appeared since its last call,
   between change detection passes. That is how the renderer avoids NG0600 from
-  a `hydrate when` block.
+  a `hydrate when` block. A block with a `@placeholder` and a `hydrate when` is
+  rendered as its placeholder until the condition is true; see
+  [The placeholder of a block](../concepts/internals.md#the-placeholder-of-a-block).
+  `idle` says whether nothing the application waits for is still on its way.
+  It decides when a block whose condition cannot be read is reported as left
+  to the browser; without it, that is whenever the application is stable.
 
 - `RequestTracker` is what the renderer provides as `SERVER_REQUEST_TRACKER`:
   it knows which requests are out, and `nextCompletion()` resolves when one of

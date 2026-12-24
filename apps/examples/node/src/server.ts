@@ -4,9 +4,6 @@ import { createNodeHandler } from '@push-based/ngstream-node';
 import { App } from './app/app';
 import { config } from './app/app.config.server';
 
-// PROTOTYPE: log what the server does with each @defer block.
-(globalThis as { NGSTREAM_DEBUG?: boolean }).NGSTREAM_DEBUG = true;
-
 /**
  * The Node server entry. Built to dist/server/server.js, next to the template
  * (dist/server/index.server.html) and one folder away from the browser build

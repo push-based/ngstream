@@ -18,14 +18,10 @@ export const EXAMPLE_RUNTIME = new InjectionToken<string>('EXAMPLE_RUNTIME');
       <h1>{{ runtime }}</h1>
       <p data-shell>This part was sent at once, before the widget's data existed.</p>
       <section>
-        @defer (on immediate; hydrate when widget.hasValue()) {
-          <div>
-            @if (widget.value(); as data) {
-              <example-widget [data]="data" />
-            } @else {
-              <p data-placeholder>Loading the widget…</p>
-            }
-          </div>
+        @defer (when widget.hasValue(); hydrate when widget.hasValue()) {
+          <example-widget [data]="widget.value()!" />
+        } @placeholder {
+          <p data-placeholder>Loading the widget…</p>
         }
       </section>
     </main>

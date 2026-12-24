@@ -25,14 +25,10 @@ has:
 
 ```angular-html
 <section>
-  @defer (on immediate; hydrate when reviews()) {
-    <div>
-      @if (reviews(); as list) {
-        <app-reviews [reviews]="list" />
-      } @else {
-        <p>Loading the reviews…</p>
-      }
-    </div>
+  @defer (when reviews(); hydrate when reviews()) {
+    <app-reviews [reviews]="reviews()!" />
+  } @placeholder {
+    <p>Loading the reviews…</p>
   }
 </section>
 ```

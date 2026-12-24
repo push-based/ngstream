@@ -171,7 +171,7 @@ export async function renderStreamingAngular(
               context,
             );
     const applicationRef = await bootstrap({ platformRef });
-    const deferBlocks = new ServerDeferBlocks(applicationRef);
+    const deferBlocks = new ServerDeferBlocks(applicationRef, () => requestTracker.idle);
     await applicationRef.whenStable();
     await deferBlocks.render();
     signal?.throwIfAborted();

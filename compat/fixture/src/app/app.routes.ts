@@ -3,6 +3,7 @@ import { CachedPage, LeakPage } from './cached-page';
 import { NextPage } from './next-page';
 import { NotFound } from './not-found';
 import { Page } from './page';
+import { BrowserPlaceholdersPage, PlaceholdersPage } from './placeholder-pages';
 import { ResourcePage } from './resource-page';
 
 export const routes: Routes = [
@@ -11,6 +12,8 @@ export const routes: Routes = [
   { path: 'teapot', component: Page },
   { path: 'static', component: Page },
   { path: 'csr', component: Page },
+  { path: 'placeholders', component: PlaceholdersPage },
+  { path: 'placeholders/browser', component: BrowserPlaceholdersPage },
   { path: 'cached', component: CachedPage },
   { path: 'leak', component: LeakPage },
   { path: 'next/:id', component: NextPage, data: { heading: 'The next page' } },
