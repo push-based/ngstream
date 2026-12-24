@@ -363,6 +363,37 @@ format. Their source is Markdown under
 Changes that touch Angular's internals also go through `compat/`; see
 `AGENTS.md`.
 
+### End-to-end tests
+
+Two demos have Playwright tests, each in a project of its own next to the demo,
+run through `@nx/playwright`. CI runs the affected ones before it deploys.
+
+| Project                          | Demo                         | What it checks                                                                                                                                                          |
+| -------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/demos/streaming-e2e`       | `apps/demos/streaming`       | The response on the wire: the shell at once, a chunk when its data is there. Each block arriving and hydrating in order, event replay, and no request from the browser. |
+| `apps/demos/platform-router-e2e` | `apps/demos/platform-router` | A navigation as a fragment, whole and in parts, and its response read to the end. A fragment beside the page's own stream, `renderOn`, back and forward.                |
+
+```sh
+pnpm exec playwright install chromium   # once: the browser
+pnpm e2e                                # both
+pnpm nx e2e demo-platform-router-e2e    # one
+```
+
+A run builds its demo for production and serves it with `vp preview`, on port
+4350 (platform router) or 4351 (streaming), and stops it afterwards. The two
+never run at the same time: two previews fight over workerd's inspector port.
+Every test also fails on an error or a warning in the console.
+
+`BASE_URL` runs the tests against a server that is already up instead, such as
+the dev server, where Angular reports hydration mismatches in the console:
+
+```sh
+BASE_URL=http://localhost:5173 pnpm nx e2e demo-streaming-e2e
+```
+
+The report of the last run is in `dist/.playwright/`. In CI it is kept as an
+artifact when a test fails.
+
 ### Where things live
 
 All under `packages/core/src/`. The Cloudflare entry, `createStreamingWorker()`,
