@@ -78,6 +78,51 @@ loops: wait for the next tracked request or task to finish, wait for the app to
 settle (stable, a task, stable again, so near-simultaneous responses share a
 flush), render any new `@defer` blocks, then flush.
 
+### The placeholder of a block
+
+Angular renders the content of a block with a `hydrate` trigger the moment the
+trigger's instruction runs, whatever a `hydrate when` condition says. The
+renderer turns that off (`ɵDEFER_BLOCK_CONFIG`, with the behavior
+`DeferBlockFixture` uses in tests) and renders the blocks itself, in
+[`defer-blocks.ts`](../../../../../packages/core/src/server/defer-blocks.ts): a
+block with a `@placeholder` and a `hydrate when` as its placeholder while the
+condition is false, and as its content once it is true. From then on the block
+is like any other: the next flush finds that it changed and sends it.
+
+Angular has no API that gives a condition's value, and the renderer patches
+nothing to get it. Two things Angular does are enough:
+
+- It keeps the condition's last value in the view that declares the block, in
+  a binding slot, to tell when it changes.
+- Right after it has written that slot, it reads the `behavior` of the config
+  object the renderer provided. In
+  [`hydrate-when.ts`](../../../../../packages/core/src/angular/hydrate-when.ts)
+  that property is a getter, so the renderer learns that a condition was just
+  written, and in which view.
+
+Which slot was written is not said, so the getter works it out: binding slots
+are written in order, and the condition's is the last one written when the
+getter runs. That holds unless the template has slots that are written out of
+order, which pure pipes and literal arrays and objects use. So the slot is
+only trusted where those cannot be mistaken for it: it is the template's only
+binding, or a later block's condition follows it, or the template has no pure
+pipe and the slot has held a value a literal cannot produce.
+
+Everywhere else the renderer knows less: the getter ran again, so some
+condition in the view changed, and it was none of the ones it can read. That
+is taken as the block's condition having changed, and where the slot it found
+changed too, its value is believed. A condition that is true from the first
+render never changes, which is why such a block is left as its placeholder,
+with a warning.
+
+In the browser a streamed page has two more cases than Angular knows. A block
+Angular created while its server markup was the placeholder is told when a
+chunk brings its content, so its `@loading` is not shown over it. And when
+Angular renders a block itself that the server only sent a placeholder for,
+the placeholder is removed, since Angular only removes what it created.
+
+### Building a flush
+
 [`chunk-renderer.ts`](../../../../../packages/core/src/server/chunk-renderer.ts) builds
 the flush. Angular's hydration annotation only works on a whole app, so every
 flush:

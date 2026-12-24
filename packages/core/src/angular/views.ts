@@ -15,6 +15,12 @@ export type LContainer = unknown[];
 export const HOST = 0;
 // In an `LView`: its `TView`. An `LContainer` has `true` there.
 export const TVIEW = 1;
+/** In an `LView`: its flags. */
+export const FLAGS = 2;
+/** The flag an `LView` carries while its creation pass runs. */
+export const CREATION_MODE = 4;
+/** The flag an `LView` carries until its first update pass has finished. */
+export const FIRST_LVIEW_PASS = 8;
 /** In an `LContainer`: the views the server rendered and the browser has not hydrated yet. */
 export const DEHYDRATED_VIEWS = 6;
 /** In an `LContainer`: its anchor comment. */
@@ -34,7 +40,10 @@ export const TNODE_ELEMENT_CONTAINER = 8;
 export interface TView {
   type: number;
   data: Array<{ tView?: TView | null } | null | undefined>;
+  /** Where the slots for binding values start, after one slot per declared node. */
   bindingStartIndex: number;
+  /** Where they end. */
+  expandoStartIndex: number;
   ssrId: string | null;
 }
 

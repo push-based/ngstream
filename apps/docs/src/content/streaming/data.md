@@ -36,21 +36,22 @@ export class Page {
 
 ```angular-html title="page.html"
 <section>
-  @defer (on immediate; hydrate when result()) {
-    <div>
-      @if (result(); as result) {
-        @if (result.ok) {
-          <app-widget [data]="result.widget" />
-        } @else {
-          <p>The widget couldn't be loaded.</p>
-        }
-      } @else {
-        <p>Loading…</p>
-      }
-    </div>
+  @defer (when result(); hydrate when result()) {
+    @let outcome = result()!;
+    @if (outcome.ok) {
+      <app-widget [data]="outcome.widget" />
+    } @else {
+      <p>The widget couldn't be loaded.</p>
+    }
+  } @placeholder {
+    <p>Loading…</p>
   }
 </section>
 ```
+
+The condition is `result()`, which has a value for either outcome. With a
+condition that is only true on success, a failed request would leave the
+placeholder up.
 
 - **On the server**, a failed request ends like any other: the block is
   rendered with the error state and streamed.

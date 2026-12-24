@@ -24,14 +24,10 @@ Here they go in a `@defer` block with a `hydrate` trigger:
 <article>
   <app-product [id]="id()" />
   <section>
-    @defer (on immediate; hydrate when reviews()) {
-    <div>
-      @if (reviews(); as list) {
-      <app-reviews [reviews]="list" />
-      } @else {
-      <app-reviews-skeleton />
-      }
-    </div>
+    @defer (when reviews(); hydrate when reviews()) {
+    <app-reviews [reviews]="reviews()!" />
+    } @placeholder {
+    <app-reviews-skeleton />
     }
   </section>
 </article>
@@ -50,7 +46,7 @@ data is there.
 | In React                                               | Here                                                                                                          |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | A `<Suspense>` boundary                                | A `@defer` block with a `hydrate` trigger, directly inside an element                                         |
-| Its `fallback`                                         | What the block renders while it has no data: the `@else` above                                                |
+| Its `fallback`                                         | The block's `@placeholder`                                                                                    |
 | `loading.js` in Next.js                                | No file for it. A block around the route's content does the same                                              |
 | A component suspends                                   | A request or a resource the server started has not finished                                                   |
 | The content is ready                                   | The request finished and the application rendered the result                                                  |
@@ -65,12 +61,14 @@ right-hand column.
 
 ## Where it differs
 
-**The fallback is not a separate template.** A boundary has a `fallback` prop.
-A block with a `hydrate` trigger has no such slot on the server: Angular
-[renders its content][ih], not its `@placeholder`. The loading state is
-whatever that content renders with no data, so write it as a proper one, as
-the `@else` does above. A `@placeholder` still shows on a client-side
-navigation, as it does for any `@defer` block.
+**You say when the fallback ends.** A boundary shows its `fallback` for as
+long as something inside it suspends. A block shows its `@placeholder` until
+its `hydrate when` condition is true, and the condition is yours to write: the
+data is there. Angular by itself [renders such a block's content][ih] on the
+server, not its placeholder; sending the placeholder first is what the
+streaming renderer adds. [The loading state](making-something-stream.md#the-loading-state)
+has what the condition has to say, and the few templates the server cannot
+read it in.
 
 **Nothing suspends.** In React a boundary waits because something inside it
 reads a promise, and ["Suspense does not detect when data is fetched inside an

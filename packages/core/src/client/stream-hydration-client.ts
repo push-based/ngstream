@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
   InjectionToken,
+  NgZone,
   PLATFORM_ID,
   type PendingTasks,
   TransferState,
@@ -13,6 +14,7 @@ import {
   type BlockRegistry,
   type DehydratedBlock,
   asDehydratedViews,
+  noteServerState,
 } from '../angular/block-registry';
 import type { EventContractDetails } from '../angular/event-contract';
 import {
@@ -26,6 +28,7 @@ import {
   usesViewportTrigger,
 } from '../angular/hydration-data';
 import { TRANSFER_CACHE_OPTIONS } from '../angular/transfer-cache';
+import { ANCHOR } from '../angular/views';
 import type {
   StreamBlock,
   StreamLogEntry,
@@ -84,6 +87,7 @@ export class StreamHydrationClient implements StreamSink {
   private readonly runtime: StreamRuntime | null =
     (globalThis as { __ngs?: StreamRuntime }).__ngs ?? null;
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly zone = inject(NgZone);
   /** Whether the application has `provideStreamHydration()`, which is what calls `attach`. */
   private provided = false;
   /** From when this attaches until every held request has been let through. */
@@ -104,6 +108,8 @@ export class StreamHydrationClient implements StreamSink {
   /** Blocks that were hydrated or destroyed: their markup is Angular's now. */
   private readonly gone = new Set<string>();
   private readonly registered = new Set<string>();
+  /** Blocks Angular is rendering over the server's placeholder; see `replacePlaceholder`. */
+  private readonly replacing = new Map<string, { observer: MutationObserver; check: () => void }>();
   private register: ((blockId: string, info: DehydratedBlock) => void) | null = null;
   /** Blocks Angular has started hydrating, or will as soon as it can. */
   private triggered: { has(blockId: string): boolean } | null = null;
@@ -433,10 +439,18 @@ export class StreamHydrationClient implements StreamSink {
       if (info !== undefined && this.held.delete(blockId)) {
         this.register?.(blockId, info);
       }
+      if (info !== undefined) {
+        this.replacePlaceholder(blockId, info);
+      }
       return get(blockId);
     };
     target.cleanup = (blockIds) => {
       for (const blockId of blockIds) {
+        // Angular is done with the block. With zone.js it gets here before the
+        // browser has reported what it rendered, so the placeholder is looked
+        // at once more.
+        this.replacing.get(blockId)?.check();
+        this.keepPlaceholder(blockId);
         this.blocks.delete(blockId);
         this.held.delete(blockId);
         this.gone.add(blockId);
@@ -507,6 +521,11 @@ export class StreamHydrationClient implements StreamSink {
       if (target) {
         target.firstChild = swap.first;
       }
+      if (info) {
+        // The placeholder is gone, and what replaced it is Angular's to hydrate.
+        this.keepPlaceholder(block.id);
+        noteServerState(info, view);
+      }
     }
 
     for (const [key, value] of Object.entries(chunk.s)) {
@@ -518,6 +537,64 @@ export class StreamHydrationClient implements StreamSink {
       pending.add(key);
     }
     this.resumeReleased();
+  }
+
+  /**
+   * Angular is about to render a block whose server markup is still
+   * its `@placeholder`: no chunk has brought its content. Angular hydrates only
+   * markup in the state it is rendering, so it renders the content from
+   * nothing, in front of the block's anchor, and never removes a placeholder
+   * it did not create. So the placeholder is removed here, the moment Angular
+   * has put something behind it: the block's `@loading`, or its content.
+   */
+  private replacePlaceholder(blockId: string, info: DehydratedBlock): void {
+    const view = this.views.get(blockId);
+    const anchor = info.lContainer[ANCHOR] as Node | null | undefined;
+    const parent = anchor?.parentNode;
+    if (
+      view === undefined ||
+      view[NGH.blockState] !== NGH.placeholderState ||
+      this.replacing.has(blockId) ||
+      parent == null ||
+      !asDehydratedViews(info).some((candidate) => candidate.data === view)
+    ) {
+      return;
+    }
+
+    const check = (): void => {
+      const views = asDehydratedViews(info);
+      const index = views.findIndex((candidate) => candidate.data === view);
+      if (index === -1) {
+        this.keepPlaceholder(blockId);
+        return;
+      }
+
+      // Its root nodes end at the anchor until something is rendered in between.
+      const nodes: Node[] = [];
+      let node = views[index].firstChild;
+      for (let count = rootNodesOf(view); count > 0 && node !== null; count--) {
+        nodes.push(node);
+        node = node.nextSibling;
+      }
+      if (node === anchor) {
+        return;
+      }
+
+      this.keepPlaceholder(blockId);
+      views.splice(index, 1);
+      for (const left of nodes) {
+        left.parentNode?.removeChild(left);
+      }
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(parent, { childList: true });
+    this.replacing.set(blockId, { observer, check });
+  }
+
+  /** Stops watching a block's placeholder: a chunk replaced it, or the block is done. */
+  private keepPlaceholder(blockId: string): void {
+    this.replacing.get(blockId)?.observer.disconnect();
+    this.replacing.delete(blockId);
   }
 
   /** Lets through every request that no open stream's server is making any more. */
@@ -575,13 +652,19 @@ export class StreamHydrationClient implements StreamSink {
 
   /** Hands held blocks to Angular: those of them it has created a container for. */
   private letGo(blockIds: readonly string[]): void {
-    for (const blockId of blockIds) {
-      this.heldByJoined.delete(blockId);
-      const info = this.blocks.get(blockId);
-      if (this.held.delete(blockId) && info !== undefined && !this.registered.has(blockId)) {
-        this.register?.(blockId, info);
+    // In Angular's zone: this is called from timers and from a stream being
+    // read, and Angular hydrates a block right here if its trigger has fired
+    // while it was held. What it creates outside the zone, listeners
+    // included, would not be followed by change detection with zone.js.
+    this.zone.run(() => {
+      for (const blockId of blockIds) {
+        this.heldByJoined.delete(blockId);
+        const info = this.blocks.get(blockId);
+        if (this.held.delete(blockId) && info !== undefined && !this.registered.has(blockId)) {
+          this.register?.(blockId, info);
+        }
       }
-    }
+    });
     this.retireEventContractIfDone();
   }
 

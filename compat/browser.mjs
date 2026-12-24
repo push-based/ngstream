@@ -308,3 +308,72 @@ export function checkCached(url, { waitMs = 5000 } = {}) {
     early,
   );
 }
+
+/**
+ * Opens a page of `@defer` blocks with a `@placeholder`, one per
+ * `<section id>`, and follows what each section shows from the moment it is
+ * parsed: its placeholder, its `@loading`, its content, or several at once.
+ * Then clicks the button in each.
+ *
+ * @returns {Promise<{
+ *   done: boolean,
+ *   sections: Record<string, {
+ *     seen: string[], statuses: string[], placeholders: number, kept: boolean, click: string
+ *   }>,
+ *   errors: string[]
+ * }>}
+ */
+export function checkPlaceholders(url, { waitMs = 5000 } = {}) {
+  const early = `(() => {
+    const seen = (window.__seen = {});
+    const first = (window.__firstButton = {});
+    const state = (section) =>
+      [
+        section.querySelector('.placeholder') && 'placeholder',
+        section.querySelector('.loading') && 'loading',
+        section.querySelector('ul li') && 'content',
+      ]
+        .filter(Boolean)
+        .join('+') || 'empty';
+    new MutationObserver(() => {
+      for (const section of document.querySelectorAll('section[id]')) {
+        const log = (seen[section.id] ??= []);
+        const now = state(section);
+        if (log.at(-1) !== now) log.push(now);
+        // The first button a section gets: if Angular hydrates the block, it
+        // is still the one there at the end.
+        first[section.id] ??= section.querySelector('button');
+      }
+    }).observe(document, { childList: true, subtree: true });
+  })()`;
+  return onPage(
+    url,
+    waitMs,
+    (evaluate) =>
+      evaluate(`(async () => {
+        const sections = {};
+        for (const section of document.querySelectorAll('section[id]')) {
+          const button = section.querySelector('button');
+          const label = () => button?.textContent.trim() ?? 'no button';
+          const before = label();
+          button?.click();
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          sections[section.id] = {
+            seen: window.__seen[section.id] ?? [],
+            statuses: [
+              ...new Set(
+                [...section.querySelectorAll('*')].map(
+                  (element) => element.__ngDebugHydrationInfo__?.status ?? 'none',
+                ),
+              ),
+            ],
+            placeholders: section.querySelectorAll('.placeholder').length,
+            kept: button !== null && window.__firstButton[section.id] === button,
+            click: before + ' -> ' + label(),
+          };
+        }
+        return { done: Boolean(window.__ngs && window.__ngs.done), sections };
+      })()`),
+    early,
+  );
+}

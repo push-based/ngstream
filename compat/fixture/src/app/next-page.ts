@@ -15,19 +15,15 @@ import type { WidgetData } from './backend';
       <h1>{{ heading() }}</h1>
       <p>Number {{ id() }}, from {{ from() }}.</p>
       <button type="button" (click)="count.set(count() + 1)">Count: {{ count() }}</button>
-      @defer (on immediate; hydrate when answer()) {
-        <section>
-          @if (answer(); as data) {
-            <div data-answer>
-              <p>Answered by the {{ data.answeredBy }}.</p>
-              <button type="button" (click)="liked.set(true)">
-                {{ liked() ? 'Liked' : 'Like' }}
-              </button>
-            </div>
-          } @else {
-            <p data-waiting>On its way.</p>
-          }
+      @defer (when answer(); hydrate when answer()) {
+        <section data-answer>
+          <p>Answered by the {{ answer()!.answeredBy }}.</p>
+          <button type="button" (click)="liked.set(true)">
+            {{ liked() ? 'Liked' : 'Like' }}
+          </button>
         </section>
+      } @placeholder {
+        <p data-waiting>On its way.</p>
       }
     </main>
   `,

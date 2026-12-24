@@ -99,6 +99,20 @@ for good.
   `[ssr] streaming render failed after commit`. The browser keeps what it has,
   and the app fetches the rest itself, so the page completes without the stream.
 
+## A block stays as its placeholder on the server
+
+The shell has the block's `@placeholder`, no chunk brings its content, and the
+browser renders the content itself.
+
+- **The condition is never true on the server.** The server sends a block's
+  content once its `hydrate when` condition is true. One that reads something
+  only the browser sets stays false there.
+- **`[ssr] A @defer block was left as its @placeholder`** in the server's
+  output: the condition is true from the first render, in a template where the
+  server cannot read it. It saw no change, so it could not know. Put the block
+  in a component of its own; see
+  [Where the server cannot read the condition](making-something-stream.md#where-the-server-cannot-read-the-condition).
+
 ## A block isn't streamed, and the server warns
 
 `[ssr] @defer block … cannot be streamed: it sits directly inside an embedded

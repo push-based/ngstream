@@ -139,7 +139,7 @@ import { provideStreamHydration, streamHttpInterceptor } from '@push-based/ngstr
 import { expect, test } from 'vitest';
 import { App } from './app';
 
-test('shows the widget once its data is there', async () => {
+test('shows the placeholder, then the widget once its data is there', async () => {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(withInterceptors([streamHttpInterceptor])),
@@ -149,16 +149,19 @@ test('shows the widget once its data is there', async () => {
   });
   const fixture = TestBed.createComponent(App);
   const [block] = await fixture.getDeferBlocks();
-  await block.render(DeferBlockState.Complete);
+  await block.render(DeferBlockState.Placeholder);
 
   const page: HTMLElement = fixture.nativeElement;
   expect(page.querySelector('[data-placeholder]')).not.toBeNull();
+  expect(page.querySelector('[data-widget]')).toBeNull();
 
   TestBed.inject(HttpTestingController)
     .expectOne('/api/widget?delay=2000')
     .flush({ delayMs: 0, answeredBy: 'server' });
   await fixture.whenStable();
+  await block.render(DeferBlockState.Complete);
 
+  expect(page.querySelector('[data-placeholder]')).toBeNull();
   expect(page.querySelector('[data-widget]')?.textContent).toContain('Answered by the server');
 });
 ```
@@ -167,9 +170,10 @@ test('shows the widget once its data is there', async () => {
   `HttpClient` request as pending work, so `whenStable()` waits until it is
   answered, and with `HttpTestingController` that is never, unless the test
   flushes it first. The test times out.
-- **Render the `@defer` block yourself.** Its content loads asynchronously,
-  even `on immediate`, so it isn't there right after `createComponent()`.
-  `getDeferBlocks()` and `render(DeferBlockState.Complete)` put it in place.
+- **Render the `@defer` block yourself.** `getDeferBlocks()` and `render()` put
+  a block in the state the test asks for: its placeholder first, and its
+  content once the data is there. The content is only rendered after the
+  request is answered, as on a page: it reads `widget.value()!`.
 - **The `hydrate` trigger is ignored here.** Nothing in a component test came
   from a server, so there is nothing to hydrate: the block renders as it would
   in a client-side app.
