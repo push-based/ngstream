@@ -1,6 +1,5 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, type Signal, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { type HttpResourceRef, httpResource } from '@angular/common/http';
+import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { DemoBackend, STEP_DELAYS, type Step, type StepData } from '../demo-backend';
 import { DOCS_PAGES } from '../links';
@@ -22,7 +21,6 @@ export function readScale(value: string | null): number {
   imports: [HydrationStatus],
 })
 export class Walkthrough {
-  private readonly http = inject(HttpClient);
   protected readonly backend = inject(DemoBackend);
   protected readonly docs = DOCS_PAGES;
   protected readonly scale = readScale(inject(ActivatedRoute).snapshot.queryParamMap.get('scale'));
@@ -45,13 +43,14 @@ export class Walkthrough {
 
   /** Shown outside any block, so it never reaches the server HTML. See box 5. */
   protected readonly outsideQuote = computed(() => {
-    const data = this.a();
+    const data = this.a.value();
     return data ? `Data A arrived after ${data.delayMs} ms.` : '';
   });
 
-  private load(step: WalkthroughStep): Signal<StepData | undefined> {
-    return toSignal(
-      this.http.get<StepData>(`/api/steps/${step}`, { params: { delay: this.delay[step] } }),
-    );
+  private load(step: WalkthroughStep): HttpResourceRef<StepData | undefined> {
+    return httpResource<StepData>(() => ({
+      url: `/api/steps/${step}`,
+      params: { delay: this.delay[step] },
+    }));
   }
 }

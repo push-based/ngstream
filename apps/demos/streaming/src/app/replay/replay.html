@@ -60,7 +60,7 @@
     <div class="slot">
       @defer (on immediate; hydrate when hydrateRecommendations()) {
         <div data-block="Recommendations">
-          @if (recommendations()) {
+          @if (recommendations.hasValue()) {
             <demo-counter name="Recommendations" action="Save for later" />
           } @else {
             <div class="placeholder">
@@ -85,7 +85,7 @@
     <div class="slot">
       @defer (on immediate; hydrate when hydrateReviews()) {
         <div data-block="Reviews">
-          @if (reviews()) {
+          @if (reviews.hasValue()) {
             <demo-counter name="Reviews" action="Mark as helpful" />
           } @else {
             <div class="placeholder">

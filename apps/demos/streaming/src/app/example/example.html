@@ -44,7 +44,7 @@
     <div class="slot" data-box="Widget">
       @defer (on immediate; hydrate when hydrateNow()) {
         <div data-block="Widget">
-          @if (widget(); as data) {
+          @if (widget.value(); as data) {
             <demo-widget [delayMs]="data.delayMs" />
           } @else {
             <div class="placeholder">
