@@ -7,10 +7,10 @@ import {
   provideEnvironmentInitializer,
   ɵDEFER_BLOCK_CONFIG,
   ɵDEHYDRATED_BLOCK_REGISTRY,
-  ɵDeferBlockBehavior,
   ɵIS_INCREMENTAL_HYDRATION_ENABLED,
 } from '@angular/core';
 import { findRegistryFactory } from '../angular/block-registry';
+import { WATCHING_DEFER_BLOCK_CONFIG } from '../angular/hydrate-when';
 import { FOLLOWED_PENDING_TASKS } from '../shared/followed-pending-tasks';
 import { SERVER_REQUEST_TRACKER } from '../shared/server-request-tracker';
 import { STREAM_HYDRATION_CLIENT } from './stream-hydration-client';
@@ -40,7 +40,7 @@ const STREAMED_RENDER_PROVIDERS: Provider[] = [
     useFactory: () =>
       inject(SERVER_REQUEST_TRACKER, { optional: true }) === null
         ? inject(ɵDEFER_BLOCK_CONFIG, { skipSelf: true, optional: true })
-        : { behavior: ɵDeferBlockBehavior.Manual },
+        : WATCHING_DEFER_BLOCK_CONFIG,
   },
 ];
 

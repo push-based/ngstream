@@ -14,8 +14,15 @@ export interface DeferBlockDetails {
   /** The view that declares the block. */
   lView: LView;
   tNode: TNode;
-  tDetails: { hydrateTriggers: Map<number, unknown> | null };
+  tDetails: {
+    hydrateTriggers: Map<number, unknown> | null;
+    /** Where the block's `@placeholder` is declared, or null without one. */
+    placeholderTmplIndex: number | null;
+  };
 }
+
+/** `DeferBlockTrigger.When`, as a key of `hydrateTriggers`. */
+export const HYDRATE_WHEN = 6;
 
 /** The outermost `@defer` blocks under a view: the search stops at each one it finds. */
 export function deferBlocksIn(lView: LView): DeferBlockDetails[] {
@@ -41,6 +48,15 @@ export async function renderDeferBlock(block: DeferBlockDetails): Promise<void> 
   );
   (ɵrenderDeferBlockState as (...args: unknown[]) => void)(
     ɵDeferBlockState.Complete,
+    block.tNode,
+    block.lContainer,
+  );
+}
+
+/** Renders a block's `@placeholder`. Change detection is up to the caller. */
+export function renderDeferBlockPlaceholder(block: DeferBlockDetails): void {
+  (ɵrenderDeferBlockState as (...args: unknown[]) => void)(
+    ɵDeferBlockState.Placeholder,
     block.tNode,
     block.lContainer,
   );

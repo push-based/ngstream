@@ -5,11 +5,36 @@
 
 import { ɵDEHYDRATED_BLOCK_REGISTRY, ɵwithIncrementalHydration } from '@angular/core';
 import type { SerializedView } from './hydration-data';
-import { DEHYDRATED_VIEWS, type LContainer } from './views';
+import { NGH } from './hydration-data';
+import { DEHYDRATED_VIEWS, type LContainer, type LView } from './views';
 
 /** What Angular's registry keeps for a block that is still server markup. */
 export interface DehydratedBlock {
   lContainer: LContainer;
+  /** The view that declares the block, and the block's node in it. */
+  lView?: LView;
+  tNode?: { index: number };
+}
+
+/** In a block's `LDeferBlockDetails`: the state the server rendered the block in. */
+const SSR_BLOCK_STATE = 7;
+
+/**
+ * PROTOTYPE. Tells a block Angular has already created which state its server
+ * markup is in now.
+ *
+ * Angular reads that state from the block's serialized view once, when it
+ * creates the block, and goes by it later: it does not render a `@loading`
+ * over markup the server rendered as content. A block created while its
+ * markup was the placeholder would show its `@loading` next to the content a
+ * chunk has brought since.
+ */
+export function noteServerState(block: DehydratedBlock, view: SerializedView): void {
+  const details = block.tNode === undefined ? undefined : block.lView?.[block.tNode.index + 1];
+  const state = view[NGH.blockState];
+  if (Array.isArray(details) && typeof state === 'number') {
+    details[SSR_BLOCK_STATE] = state;
+  }
 }
 
 export interface DehydratedContainerView {

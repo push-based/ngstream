@@ -24,6 +24,10 @@ export const NGH = {
   blockId: 'di',
   parentBlockId: 'p',
   hydrateTriggers: 't',
+  /** In a `@defer` block's view: the `DeferBlockState` the server rendered. */
+  blockState: 's',
+  /** `DeferBlockState.Placeholder`. */
+  placeholderState: 0,
   /** `DeferBlockTrigger.Viewport`. */
   viewportTrigger: 2,
 } as const;
