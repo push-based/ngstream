@@ -1,0 +1,14 @@
+{
+  "name": "demo-streaming-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "implicitDependencies": [
+      "demo-streaming"
+    ],
+    "tags": [
+      "type:e2e"
+    ]
+  }
+}

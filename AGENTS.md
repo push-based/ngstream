@@ -298,6 +298,17 @@ together; the short version:
   holds copies of `press-kit/favicon/`'s `favicon.ico`, `favicon.svg` and
   `apple-touch-icon.png`. Do not redraw, recolour or inline the logo; add a
   file to the kit instead.
+- **End-to-end tests**: Playwright through `@nx/playwright`, in
+  `apps/demos/streaming-e2e` and `apps/demos/platform-router-e2e`
+  (`pnpm nx e2e <project>`, `pnpm e2e` for both; the README's "End-to-end
+  tests" has the rest). Each runs against its demo's production build, and CI
+  runs the affected ones before deploying. They read the demo as a user does:
+  its headings, its log, the tags that say who answered a request. When a
+  change alters what a demo shows or says, update its tests with it, and when a
+  bug gets past them, add the test that would have caught it. Every test fails
+  on a console error or warning. A test that depends on a moment (a click while
+  a stream is open) does its waiting and clicking inside the page, in one
+  `page.evaluate`, and says so when it missed the moment.
 - **Server entry**: each Worker app's `src/worker.ts`, a Workers `fetch` handler. It
   runs in workerd: no `node:fs`, no `window`, no Node globals. Check any new
   server-side dependency against that before reaching for it. The movies

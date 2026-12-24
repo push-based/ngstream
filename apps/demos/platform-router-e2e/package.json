@@ -1,0 +1,14 @@
+{
+  "name": "demo-platform-router-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "implicitDependencies": [
+      "demo-platform-router"
+    ],
+    "tags": [
+      "type:e2e"
+    ]
+  }
+}

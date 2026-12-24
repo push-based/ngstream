@@ -1681,6 +1681,11 @@ The browser checks are in [`spike/navigation/`](./spike/navigation/), on a
 small DevTools-protocol driver (`cdp.mjs`). They need Chrome, and print what
 each step left on the page; each file's first lines say what to start.
 
+What CI runs is not these but the demo's Playwright tests, in
+`apps/demos/platform-router-e2e` (`pnpm nx e2e demo-platform-router-e2e`): the
+steps of `streamed-fragment-check.mjs`, as tests that fail by themselves. The
+scripts here stay as the record of what each section measured.
+
 | Script                         | What it drives                                                                                               | Section |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------- |
 | `demo-check.mjs`               | The demo: every kind of navigation, twice. Dev, or `DEV=0` for a build.                                      | 3.3     |

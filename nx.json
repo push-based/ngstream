@@ -33,8 +33,37 @@
     "preview": {
       "dependsOn": ["build"],
       "continuous": true
+    },
+    "e2e": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "default",
+        "^production",
+        { "externalDependencies": ["@playwright/test"] },
+        { "env": "CI" },
+        { "env": "BASE_URL" }
+      ]
+    },
+    "e2e-ci--**/*": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "default",
+        "^production",
+        { "externalDependencies": ["@playwright/test"] },
+        { "env": "CI" },
+        { "env": "BASE_URL" }
+      ]
     }
   },
+  "plugins": [
+    {
+      "plugin": "@nx/playwright/plugin",
+      "options": {
+        "targetName": "e2e",
+        "ciTargetName": "e2e-ci"
+      }
+    }
+  ],
   "release": {
     "projects": ["tag:type:package"],
     "projectsRelationship": "fixed",

@@ -58,6 +58,31 @@ jobs:
       # budgets, so a type error or an oversized bundle fails CI.
       - run: pnpm exec nx affected -t build typecheck
 
+      # The demos' end-to-end tests (Playwright, `apps/demos/*-e2e`), each against
+      # its demo's production build, before anything is deployed. They are
+      # affected by their demo and by every package it uses. Chromium is only
+      # installed when there is something to run.
+      - name: Find the affected end-to-end tests
+        id: e2e
+        run: echo "projects=$(pnpm exec nx show projects --affected --withTarget e2e --json | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Install Chromium for Playwright
+        if: steps.e2e.outputs.projects != '[]'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run the affected end-to-end tests
+        if: steps.e2e.outputs.projects != '[]'
+        run: pnpm exec nx affected -t e2e
+
+      # The HTML report and, for a test that was retried, its trace.
+      - name: Keep the Playwright report of a failed run
+        if: failure() && steps.e2e.outputs.projects != '[]'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: dist/.playwright
+          retention-days: 7
+
       # Each app's `deploy` target runs `cf deploy --prebuilt` after its build:
       # it uploads what `vp build` wrote to .cloudflare/output, the Worker, its
       # assets and its settings from cloudflare.config.ts.
