@@ -3,7 +3,7 @@ import { createPlatformRouterHandler } from '@push-based/ngstream-platform-route
 import { createStreamingWorker } from '@push-based/ngstream-cloudflare';
 import { App } from './app/app';
 import { config } from './app/app.config.server';
-import { crawlerRefused, isCrawler } from './crawlers';
+import { crawlerRefused, isCrawler, isDisguisedCrawler, unrenderedPage } from './crawlers';
 
 const allowedHosts = ['localhost', 'ngstream-movies.chris-holder.workers.dev'];
 
@@ -26,11 +26,17 @@ const fragments = createPlatformRouterHandler({ config, allowedHosts });
 
 /**
  * Cloudflare Worker entry. A crawler gets a `403` instead of a page or a
- * fragment: see `./crawlers`.
+ * fragment, and one that passes for a browser gets the page unrendered: see
+ * `./crawlers`.
  */
 export default {
-  fetch: (request, env) =>
-    isCrawler(request.headers.get('user-agent'))
-      ? crawlerRefused()
-      : (fragments(request) ?? page.fetch(request, env)),
+  fetch(request, env) {
+    if (isCrawler(request.headers.get('user-agent'))) {
+      return crawlerRefused();
+    }
+    return (
+      fragments(request) ??
+      (isDisguisedCrawler(request) ? unrenderedPage(request, env.ASSETS) : page.fetch(request, env))
+    );
+  },
 } satisfies ExportedHandler<Env>;

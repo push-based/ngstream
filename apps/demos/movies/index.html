@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <title>NgStream movie browser</title>
     <base href="/" />
+    <!-- Tells a visitor from a crawler: see src/crawlers.ts. -->
+    <script>
+      document.cookie = 'ran-a-page=1; path=/; samesite=lax';
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="NgStream movie browser" />

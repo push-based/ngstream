@@ -318,7 +318,10 @@ together; the short version:
   Worker answers crawlers with `403` before rendering (`src/crawlers.ts`, by
   `User-Agent`) and its `public/robots.txt` disallows everything: a crawl
   costs a render per page. A check that sends a crawler's `User-Agent` gets
-  that `403`, not the page.
+  that `403`, not the page. A scraper with a browser's headers is told by its
+  `Referer`: a page load that says it comes from a page of the app, without the
+  cookie that `index.html` sets there, gets the bare `index.html`. A check that
+  sends such a `Referer` has to send `Cookie: ran-a-page=1` too.
 - **Angular version is pinned to exactly `22.3.4`** in every project (`22.3.2`
   for `@angular/build`, `cli` and `ssr`, which are released on their own).
   Do not bump any `@angular/*` package on its own; ngp imports private
