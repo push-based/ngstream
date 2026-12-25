@@ -4,6 +4,9 @@
  * endless number of them, so one crawler can spend the Worker's whole CPU
  * allowance. `public/robots.txt` asks them not to come; this is for the ones
  * that come anyway.
+ *
+ * They are told by name (`isCrawler`), and the ones that pass for a browser by
+ * what no browser does (`isDisguisedCrawler`).
  */
 
 /**
@@ -36,4 +39,38 @@ export function crawlerRefused(): Response {
       'x-robots-tag': 'noindex, nofollow',
     },
   });
+}
+
+/**
+ * Set by a script in `index.html`, so whoever has it ran a page of this app. It
+ * says nothing else, and ends with the browser's session.
+ */
+const RAN_A_PAGE = /(?:^|;\s*)ran-a-page=1(?:;|$)/;
+
+/**
+ * Whether a page load comes from a crawler that sends a browser's headers from
+ * a new address each time. It follows the links in the HTML, so it says it
+ * comes from a page of this app, and yet it never ran one: a browser that was
+ * on that page has its cookie. A first visit, a shared link and a search result
+ * have no page of this app as their `Referer`, and are not in question.
+ */
+export function isDisguisedCrawler(request: Request): boolean {
+  const referer = request.headers.get('referer');
+  return (
+    !!referer &&
+    URL.parse(referer)?.host === new URL(request.url).host &&
+    !RAN_A_PAGE.test(request.headers.get('cookie') ?? '')
+  );
+}
+
+/**
+ * The answer it gets: the page before anything is rendered into it, which has
+ * no links to follow. A visitor who refuses cookies looks the same from here,
+ * and for them the app starts from it and renders the page in the browser.
+ */
+export async function unrenderedPage(request: Request, assets: Fetcher): Promise<Response> {
+  const page = await assets.fetch(new URL('/index.html', request.url));
+  const headers = new Headers(page.headers);
+  headers.set('cache-control', 'no-store');
+  return new Response(page.body, { status: page.status, headers });
 }
