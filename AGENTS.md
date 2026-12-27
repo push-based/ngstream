@@ -197,6 +197,11 @@ together; the short version:
 - **Releases**: `nx release`, one fixed group, versions from conventional
   commits, run by `.github/workflows/release.yml`. Commit messages are
   therefore conventional (`feat(core): …`, `fix(cloudflare): …`).
+- **Previews**: `.github/workflows/preview.yml` publishes every package to
+  pkg.pr.new on a push that changes one, so a branch can be installed in another
+  repository without npm. A new folder of packages has to be added to its
+  `publish` command. The README's "Trying a branch in another repository" says
+  how to install one.
 - **SSR**: streamed by `packages/core/src/server/`; the browser hydrates the
   shell while the response is still open. `createStreamingHandler()` falls back
   to a buffered `renderApplication` if streaming fails before its first byte.
