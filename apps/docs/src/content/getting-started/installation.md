@@ -78,10 +78,10 @@ joins the peer ranges once it passes.
 
 ## Install
 
-No release is out yet: until the first one, the packages are only available as
-source in [the repository](https://github.com/push-based/ngstream),
-where the apps use them. Releases will go to npm's `next` dist-tag at
-first, which is why every command on these pages installs `@next`:
+No release is on npm yet. Until the first one, install [a preview](#installing-a-preview),
+or try the apps in [the repository](https://github.com/push-based/ngstream).
+Releases will go to npm's `next` dist-tag at first, which is why every command on
+these pages installs `@next`:
 
 ```bash
 npm install @push-based/ngstream-core@next
@@ -122,6 +122,42 @@ npm install @push-based/ngstream-platform-router@next
 ```
 
 [Setting it up](../platform-router/setup.md) has the changes it takes.
+
+### Installing a preview
+
+Every commit that changes a package is built and published to
+[pkg.pr.new](https://github.com/stackblitz-labs/pkg.pr.new), and can be installed from
+there by URL, without a login. It is for trying the packages in your own app,
+its CI and its host included, and not for production.
+
+1. **Allow packages that come from a URL.** The adapters ask for the core by its
+   URL, which pnpm and npm 12 refuse by default:
+
+   | Package manager | Setting                                              |
+   | --------------- | ---------------------------------------------------- |
+   | pnpm            | `blockExoticSubdeps: false` in `pnpm-workspace.yaml` |
+   | npm 12          | `allow-remote=all` in `.npmrc`                       |
+   | npm 11          | none                                                 |
+
+2. **Pick a commit.** Open the latest successful run of
+   [Preview packages](https://github.com/push-based/ngstream/actions/workflows/preview.yml?query=branch%3Amain+is%3Asuccess)
+   on GitHub: its summary lists the URL of every package.
+
+3. **Install by those URLs** wherever a setup page installs `@next`. On
+   Cloudflare Workers, for instance:
+
+   ```bash
+   npm install \
+     https://pkg.pr.new/push-based/ngstream/@push-based/ngstream-core@<commit> \
+     https://pkg.pr.new/push-based/ngstream/@push-based/ngstream-cloudflare@<commit>
+   ```
+
+> [!IMPORTANT]
+> Use the full commit, the same one for every package. With a short commit or a
+> branch name in the URL, pnpm installs the core twice.
+
+Both settings turn off a protection against supply chain attacks. Remove them
+when you move to a release from npm.
 
 ### Versions
 

@@ -40,7 +40,9 @@ zoneless and with Zone.js. The ngp setups build Angular `22.3` only.
 
 Judge it on what has been checked:
 
-- **No release is out yet**; see [Releases and upgrading](releases.md).
+- **No release is out yet**, only
+  [previews](../getting-started/installation.md#installing-a-preview); see
+  [Releases and upgrading](releases.md).
 - **The hosted platforms were checked locally**, with each platform's own
   tooling or a stand-in for it, not on a real deployment. Each runtime's page
   says what was checked.
