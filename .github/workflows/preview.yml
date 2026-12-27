@@ -50,12 +50,14 @@ jobs:
       #   --previewVersion  0.0.0-preview-<commit>, never mistaken for a release
       #   --peerDeps        gives peers between the packages that version too
       #   --no-template     no StackBlitz project
+      #   --comment=off     its comment has short commits, and with those pnpm
+      #                     installs the core twice; the summary has full ones
       - name: Publish to pkg.pr.new
         id: publish
         run: >-
           pnpm exec pkg-pr-new publish
           --pnpm --no-compact --previewVersion --peerDeps --no-template
-          --commentWithSha --packageManager=pnpm,npm
+          --comment=off
           './packages/core' './packages/platform-router' './packages/ssr-cache'
           './packages/adapters/*'
 

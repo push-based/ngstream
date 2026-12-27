@@ -292,10 +292,11 @@ pnpm add https://pkg.pr.new/push-based/ngstream/@push-based/ngstream-core@<commi
   https://pkg.pr.new/push-based/ngstream/@push-based/ngstream-cloudflare@<commit>
 ```
 
-Take all of them from the same commit, or the app gets two copies of the core.
-A branch name in place of the commit gives that branch's latest preview; a
-commit keeps the other repository's builds repeatable. The URLs are public and
-need no login, so its CI and its host can install them.
+Copy them as they are: all from the same run, with the full commit. An adapter
+asks for the core by that exact URL, so with a short commit or a branch name in
+it, which pkg.pr.new also accepts, pnpm installs the core twice. The URLs are
+public and need no login, so the other repository's CI and its host can install
+them.
 
 An adapter's preview depends on the core's by URL, which pnpm and npm 12 refuse
 by default. Allow it in the repository that installs them:
