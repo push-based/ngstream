@@ -1,5 +1,5 @@
-No release is out yet. Until the first one, the packages are only available as
-source in [the repository](https://github.com/push-based/ngstream).
+No release is out yet. Until the first one, you can install
+[a preview](../getting-started/installation.md#installing-a-preview) of any commit.
 This page says how releases will work, and how to upgrade.
 
 ## One version for every package
