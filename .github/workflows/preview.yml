@@ -1,0 +1,73 @@
+name: Preview packages
+
+# Publishes every package under packages/ to pkg.pr.new, so a branch can be
+# installed in another repository before anything is on npm. Nothing here
+# touches npm: that is release.yml. It needs the pkg.pr.new GitHub App on this
+# repository, and no secret.
+#
+# On `push` and not `pull_request`, so that a branch needs no pull request.
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'packages/**'
+      - 'tsconfig.base.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/preview.yml'
+      - '!**/README.md'
+      - '!**/CHANGELOG.md'
+  # For a branch whose last push changed no package.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec nx run-many -t build -p 'tag:type:package'
+
+      # One call for all of them: the packages depend on each other, and only
+      # packages published together are pointed at each other's preview.
+      #   --pnpm            applies `publishConfig.exports` (dist/, not src/)
+      #   --no-compact      the short URLs need the packages to be on npm
+      #   --previewVersion  0.0.0-preview-<commit>, never mistaken for a release
+      #   --peerDeps        gives peers between the packages that version too
+      #   --no-template     no StackBlitz project
+      #   --comment=off     its comment has short commits, and with those pnpm
+      #                     installs the core twice; the summary has full ones
+      - name: Publish to pkg.pr.new
+        id: publish
+        run: >-
+          pnpm exec pkg-pr-new publish
+          --pnpm --no-compact --previewVersion --peerDeps --no-template
+          --comment=off
+          './packages/core' './packages/platform-router' './packages/ssr-cache'
+          './packages/adapters/*'
+
+      - name: List the install URLs
+        run: |
+          {
+            echo '### Installable packages'
+            echo '```'
+            tr ' ' '\n' <<< "$URLS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          URLS: ${{ steps.publish.outputs.urls }}

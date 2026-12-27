@@ -275,6 +275,40 @@ latest patch of every supported minor and the lowest patch of each, zoneless
 and with Zone.js, by `.github/workflows/compat.yml`. A new Angular minor gets
 a row in that matrix first, and joins the peer ranges once it passes.
 
+### Trying a branch in another repository
+
+`.github/workflows/preview.yml` publishes every package to
+[pkg.pr.new](https://github.com/stackblitz-labs/pkg.pr.new) on each push that
+changes one, from any branch, with or without a pull request. Nothing goes to
+npm. For a branch whose last push changed no package, run it by hand (Actions →
+Preview packages → Run workflow). It needs the
+[pkg.pr.new GitHub App](https://github.com/apps/pkg-pr-new) on this repository,
+and no secret.
+
+The run's summary lists the URLs to install, one per package:
+
+```bash
+pnpm add https://pkg.pr.new/push-based/ngstream/@push-based/ngstream-core@<commit> \
+  https://pkg.pr.new/push-based/ngstream/@push-based/ngstream-cloudflare@<commit>
+```
+
+Copy them as they are: all from the same run, with the full commit. An adapter
+asks for the core by that exact URL, so with a short commit or a branch name in
+it, which pkg.pr.new also accepts, pnpm installs the core twice. The URLs are
+public and need no login, so the other repository's CI and its host can install
+them.
+
+An adapter's preview depends on the core's by URL, which pnpm and npm 12 refuse
+by default. Allow it in the repository that installs them:
+
+| Package manager | Setting                                              |
+| --------------- | ---------------------------------------------------- |
+| pnpm            | `blockExoticSubdeps: false` in `pnpm-workspace.yaml` |
+| npm 12          | `allow-remote=all` in `.npmrc`                       |
+
+Both settings lower a protection against supply chain attacks: remove them when
+the app moves to a version from npm.
+
 ## How the pieces fit
 
 The two Worker apps are wired the same way; paths below are relative to an app.
