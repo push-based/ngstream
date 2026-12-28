@@ -8,6 +8,7 @@ import {
   type UrlTree,
   defaultUrlMatcher,
 } from '@angular/router';
+import { PlatformRouterSlot } from '../shared/shell';
 
 /** The routes a URL leads to in the primary outlet, as far as they can be told ahead of a navigation. */
 export interface MatchedRoutes {
@@ -52,6 +53,10 @@ function matchIn(
 ): MatchedRoutes | null {
   for (const route of routes) {
     if ((route.outlet ?? PRIMARY_OUTLET) !== PRIMARY_OUTLET) {
+      continue;
+    }
+    if (route.component === PlatformRouterSlot) {
+      // Only a server's render of the shell takes it: see `platformRoutes()`.
       continue;
     }
     const consumed = consume(route, segments, group);
