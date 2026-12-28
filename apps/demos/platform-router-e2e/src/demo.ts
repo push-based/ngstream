@@ -120,6 +120,8 @@ export interface FragmentRequest {
   only: 'fragment' | 'skeleton' | 'content' | 'resources';
   /** The page the request is for, with its query. */
   page: string;
+  /** The route level it is for: 0 for the root outlet's page. */
+  level: number;
   request: Request;
   ended: Promise<string | null>;
 }
@@ -137,6 +139,7 @@ export function watchFragments(page: Page): FragmentRequest[] {
         path,
         only: (request.headers()['x-fragment-only'] ?? 'fragment') as FragmentRequest['only'],
         page: (path.slice('/_fragment'.length) || '/') + url.search,
+        level: Number(request.headers()['x-fragment-level'] ?? 0),
         request,
         ended,
       });

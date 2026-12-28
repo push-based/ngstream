@@ -22,16 +22,17 @@ export class FragmentSwitch {
 /** `FRAGMENT_LOADER` for the demo: the library's own, behind the switch. */
 export function switchedFragmentLoader(): FragmentLoader {
   const fragments = inject(FragmentSwitch);
-  return async (url, signal) => (fragments.on() ? fetchFragment(url, signal) : null);
+  return async (url, signal, request, level) =>
+    fragments.on() ? fetchFragment(url, signal, request, level) : null;
 }
 
 /** `FRAGMENT_PARTS_LOADER` for the demo, behind the same switch. */
 export function switchedFragmentPartsLoader(): FragmentPartsLoader {
   const fragments = inject(FragmentSwitch);
   return {
-    skeleton: async (url, key, signal) =>
-      fragments.on() ? fetchFragmentParts.skeleton(url, key, signal) : null,
-    content: async (url, signal, request) =>
-      fragments.on() ? fetchFragmentParts.content(url, signal, request) : null,
+    skeleton: async (url, key, signal, level) =>
+      fragments.on() ? fetchFragmentParts.skeleton(url, key, signal, level) : null,
+    content: async (url, signal, request, level) =>
+      fragments.on() ? fetchFragmentParts.content(url, signal, request, level) : null,
   };
 }

@@ -1,7 +1,12 @@
 import { HttpBackend, provideHttpClient, withInterceptors } from '@angular/common/http';
 import type { ApplicationConfig } from '@angular/core';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
-import { provideRouter, withInMemoryScrolling, withRouterResources } from '@angular/router';
+import {
+  provideRouter,
+  withInMemoryScrolling,
+  withRouterConfig,
+  withRouterResources,
+} from '@angular/router';
 import {
   FRAGMENT_LOADER,
   FRAGMENT_PARTS_LOADER,
@@ -26,6 +31,8 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
       // The pages' data is their routes': see `trail-resources.ts`.
       withRouterResources(),
+      // A route inside a region's page reads the region off the route above it.
+      withRouterConfig({ paramsInheritanceStrategy: 'always' }),
     ),
     provideClientHydration(withEventReplay()),
     // After `provideClientHydration()`: it replaces a provider from there. The
