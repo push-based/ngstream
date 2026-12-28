@@ -7,8 +7,12 @@
 
 // The place of `.page-title`: an `h1` is one line of 3.2rem, and its margin.
 .heading {
-  @include skeleton.bone(0.8rem);
-  width: min(24rem, 60%);
-  height: 3.2rem;
+  @include skeleton.sweep;
   margin: 0 0 2rem;
+
+  span {
+    @include skeleton.bone(0.8rem);
+    width: min(24rem, 60%);
+    height: 3.2rem;
+  }
 }

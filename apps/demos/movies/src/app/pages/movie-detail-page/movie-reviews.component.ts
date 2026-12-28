@@ -6,7 +6,7 @@ import type { movieReviewsResources } from './movie-detail-page.resources';
 @Component({
   selector: 'ct-movie-reviews-skeleton',
   template: `
-    <ul class="reviews" aria-hidden="true">
+    <ul class="reviews reviews--skeleton" aria-hidden="true">
       @for (review of reviews; track review) {
         <li class="review">
           <span class="bone author"></span>

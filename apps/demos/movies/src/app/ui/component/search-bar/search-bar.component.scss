@@ -28,9 +28,7 @@
   // The input inside stays laid out while the button is closed; strict
   // containment clips it and keeps its layout from leaking to the toolbar.
   contain: strict;
-  transition:
-    width var(--theme-anim-duration-standard) var(--theme-anim-easing-easeInOut),
-    background-color var(--theme-anim-duration-short) var(--theme-anim-easing-easeOut);
+  transition: background-color var(--theme-anim-duration-short) var(--theme-anim-easing-easeOut);
 
   &:hover {
     background-color: var(--icon-button-hover);
@@ -80,6 +78,15 @@
 }
 
 :host.opened {
+  // The field has its full width at once, and slides in from the right behind
+  // the edge of `.field`. Widening it would lay out and paint each frame;
+  // `transform` runs on the compositor.
+  .field {
+    // Not `hidden`: focusing the input would scroll it into view inside.
+    overflow: clip;
+    border-radius: calc(var(--search-open-height) / 2);
+  }
+
   // While typing, the field's border is its focus indicator: a ring outside
   // it would no longer fit the phone header.
   .form {
@@ -88,6 +95,7 @@
     border-radius: calc(var(--search-open-height) / 2);
     background-color: var(--icon-button-hover);
     cursor: auto;
+    animation: search-open var(--theme-anim-duration-standard) var(--theme-anim-easing-easeInOut);
 
     &:focus-within {
       border-color: var(--palette-secondary-main);
@@ -107,7 +115,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .form {
+  .form,
+  :host.opened .form {
     transition: none;
+    animation: none;
+  }
+}
+
+// From where the closed button is: the field's right end.
+@keyframes search-open {
+  from {
+    transform: translateX(calc(100% - var(--icon-button-size)));
   }
 }

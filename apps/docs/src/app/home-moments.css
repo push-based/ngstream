@@ -119,7 +119,6 @@
 .strands path {
   fill: none;
   stroke-width: 10;
-  stroke-dasharray: 1 1;
 }
 
 .strands .gap {
@@ -243,16 +242,6 @@
   paint-order: stroke;
 }
 
-.up {
-  offset-path: path('M70 70C92 70 86 37 108 37H127');
-  offset-rotate: 0deg;
-}
-
-.down {
-  offset-path: path('M70 70C92 70 86 103 108 103H127');
-  offset-rotate: 0deg;
-}
-
 @container (max-width: 38rem) {
   .moments {
     grid-template-columns: minmax(0, 1fr);
@@ -342,7 +331,7 @@
   }
 
   .ask {
-    animation: ask 0.6s 1.2s ease-in both;
+    animation: wipe-back 0.6s 1.2s ease-in both;
   }
 
   /* Not before the new page is there: nothing is empty in between. */
@@ -377,8 +366,12 @@
     animation-delay: calc(var(--from) + 1.1s);
   }
 
-  .sends > * {
-    animation: send 0.65s calc(var(--from) + 0.3s) ease-in-out both;
+  .up {
+    animation: send-up 0.65s calc(var(--from) + 0.3s) linear both;
+  }
+
+  .down {
+    animation: send-down 0.65s calc(var(--from) + 0.3s) linear both;
   }
 
   .visit:not(.visit--second) {
@@ -419,13 +412,19 @@
   }
 }
 
+/*
+ * All of these are `transform`, `opacity` and `clip-path`, which the compositor
+ * runs. A strand is uncovered and not drawn with `stroke-dashoffset`: it runs
+ * from left to right, so the two look the same.
+ */
+
 /* From just outside the card, so a strand comes in without a wait. */
 @keyframes draw {
   from {
-    stroke-dashoffset: var(--outside, 0.6);
+    clip-path: inset(-2px calc(var(--outside, 0.6) * 100%) -2px -2px);
   }
   to {
-    stroke-dashoffset: 0;
+    clip-path: inset(-2px);
   }
 }
 
@@ -505,12 +504,13 @@
   }
 }
 
-@keyframes ask {
+/* To the left: a request, away from the page. */
+@keyframes wipe-back {
   from {
-    stroke-dashoffset: 1;
+    clip-path: inset(-2px -2px -2px 100%);
   }
   to {
-    stroke-dashoffset: 0;
+    clip-path: inset(-2px);
   }
 }
 
@@ -520,18 +520,82 @@
   }
 }
 
-@keyframes send {
-  from {
-    offset-distance: 0%;
+/*
+ * Along the curve to a branch, "M70 70C92 70 86 37 108 37H127", easing in and
+ * out: points on it, as `offset-path` cannot run on the compositor. The other
+ * branch is its mirror.
+ */
+@keyframes send-up {
+  0% {
     opacity: 0;
+    transform: translate(70px, 70px);
   }
-  20%,
+  10% {
+    transform: translate(71.4px, 70px);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(75.8px, 69.1px);
+  }
+  30% {
+    transform: translate(82.2px, 64.8px);
+  }
+  40% {
+    transform: translate(87.8px, 56px);
+  }
+  50% {
+    transform: translate(93.5px, 45.2px);
+  }
+  60% {
+    transform: translate(102.9px, 37.7px);
+  }
+  70% {
+    transform: translate(113.4px, 37px);
+  }
   85% {
     opacity: 1;
+    transform: translate(123.7px, 37px);
   }
-  to {
-    offset-distance: 100%;
+  100% {
     opacity: 0;
+    transform: translate(127px, 37px);
+  }
+}
+
+@keyframes send-down {
+  0% {
+    opacity: 0;
+    transform: translate(70px, 70px);
+  }
+  10% {
+    transform: translate(71.4px, 70px);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(75.8px, 70.9px);
+  }
+  30% {
+    transform: translate(82.2px, 75.2px);
+  }
+  40% {
+    transform: translate(87.8px, 84px);
+  }
+  50% {
+    transform: translate(93.5px, 94.8px);
+  }
+  60% {
+    transform: translate(102.9px, 102.3px);
+  }
+  70% {
+    transform: translate(113.4px, 103px);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(123.7px, 103px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(127px, 103px);
   }
 }
 

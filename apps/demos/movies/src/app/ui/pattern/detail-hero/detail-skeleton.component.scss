@@ -5,10 +5,11 @@
 
 :host {
   @include skeleton.colors;
+  @include skeleton.sweep;
   display: block;
 }
 
-// Every bone: the grey and the band of light. Each has its size, and its
+// Every bone. Each has its size, and its
 // corners where they are not the usual ones, further down.
 .back,
 .poster,
@@ -34,7 +35,10 @@
 // one's place without anything below it moving.
 .hero {
   @include photo-surface.dark-surface;
-  @include skeleton.colors;
+  @include skeleton.colors(photo-surface.$scrim);
+  @include skeleton.sweep;
+  // Over the page's band, which has the page's colour.
+  z-index: 1;
   --hero-poster-width: #{measures.$poster-width};
 
   display: grid;
@@ -47,7 +51,6 @@
   column-gap: 4rem;
   margin-bottom: 4rem;
   padding: 4rem;
-  overflow: hidden;
   border-radius: 1.6rem;
   background-image: radial-gradient(
     120% 100% at 0% 0%,

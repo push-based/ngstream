@@ -82,18 +82,18 @@ const MOMENTS: readonly Moment[] = [
                 <!-- A strand over another has the panel's colour around it, as in the logo. -->
                 <g class="strands">
                   <g class="first">
-                    <path class="track" pathLength="1" d="M-140 70H28C70 70 88 38 128 38H134" />
-                    <path class="sent" pathLength="1" d="M-140 70H28C70 70 88 38 128 38H134" />
+                    <path class="track" d="M-140 70H28C70 70 88 38 128 38H134" />
+                    <path class="sent" d="M-140 70H28C70 70 88 38 128 38H134" />
                   </g>
                   <g class="last">
-                    <path class="gap" pathLength="1" d="M-140 102H28C70 102 88 70 128 70" />
-                    <path class="track" pathLength="1" d="M-140 102H28C70 102 88 70 128 70H134" />
-                    <path class="sent" pathLength="1" d="M-140 102H28C70 102 88 70 128 70H134" />
+                    <path class="gap" d="M-140 102H28C70 102 88 70 128 70" />
+                    <path class="track" d="M-140 102H28C70 102 88 70 128 70H134" />
+                    <path class="sent" d="M-140 102H28C70 102 88 70 128 70H134" />
                   </g>
                   <g class="second">
-                    <path class="gap" pathLength="1" d="M-140 38H28C76 38 80 102 128 102" />
-                    <path class="track" pathLength="1" d="M-140 38H28C76 38 80 102 128 102H134" />
-                    <path class="sent" pathLength="1" d="M-140 38H28C76 38 80 102 128 102H134" />
+                    <path class="gap" d="M-140 38H28C76 38 80 102 128 102" />
+                    <path class="track" d="M-140 38H28C76 38 80 102 128 102H134" />
+                    <path class="sent" d="M-140 38H28C76 38 80 102 128 102H134" />
                   </g>
                 </g>
                 <g class="part first">
@@ -133,8 +133,8 @@ const MOMENTS: readonly Moment[] = [
                   the old page, which stays until then, to the new one's HTML, to that hydrated.
                 -->
                 <g class="strands click">
-                  <path class="ask" pathLength="1" d="M92 80C48 80 54 44 10 44H-140" />
-                  <path class="sent" pathLength="1" d="M-140 44H10C54 44 48 80 92 80" />
+                  <path class="ask" d="M92 80C48 80 54 44 10 44H-140" />
+                  <path class="sent" d="M-140 44H10C54 44 48 80 92 80" />
                 </g>
                 <rect class="page" x="100" y="18" width="114" height="104" rx="10" />
                 <g class="stays">

@@ -129,9 +129,7 @@ ui-side-drawer {
   font-size: var(--text-md);
   font-weight: 600;
   text-decoration: none;
-  transition:
-    background-color 150ms ease-out,
-    color 150ms ease-out;
+  transition: background-color 150ms ease-out;
 
   &:hover {
     background-color: var(--palette-action-hover);

@@ -40,6 +40,16 @@ h1 {
   border: 2px solid var(--source, var(--line));
   border-radius: 10px;
   background: var(--paper);
+}
+[data-piece-level]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--source, transparent) 45%, transparent);
+  background: color-mix(in srgb, var(--source, transparent) 14%, transparent);
+  opacity: 0;
+  pointer-events: none;
   animation: arrive 900ms ease-out;
 }
 [data-piece-source='stored'] {
@@ -72,12 +82,7 @@ h1 {
 }
 @keyframes arrive {
   from {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--source, transparent) 45%, transparent);
-    background: color-mix(in srgb, var(--source, transparent) 14%, var(--paper));
-  }
-  to {
-    box-shadow: 0 0 0 0 transparent;
-    background: var(--paper);
+    opacity: 1;
   }
 }
 
@@ -93,15 +98,15 @@ piece-outlet:empty:not(:has(+ [data-piece-level]))::after {
   min-height: 96px;
   border: 2px dashed #cbd5e1;
   border-radius: 10px;
-  background: linear-gradient(100deg, #eef1f5 30%, #f8fafc 50%, #eef1f5 70%) 0 0 / 300% 100%;
-  animation: wait 1.2s linear infinite;
+  background: #eef1f5;
+  animation: wait 1.2s ease-in-out infinite alternate;
 }
 piece-root {
   min-height: 260px;
 }
 @keyframes wait {
   to {
-    background-position: -150% 0;
+    opacity: 0.5;
   }
 }
 

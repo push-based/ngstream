@@ -114,22 +114,26 @@
 }
 
 .half--busy .work {
-  background: linear-gradient(
-    90deg,
-    var(--color-info-200) 0%,
-    var(--color-info-500) 50%,
-    var(--color-info-200) 100%
-  );
-  background-size: 200% 100%;
+  position: relative;
+  overflow: hidden;
+  background: var(--color-info-200);
+}
+
+/* Moved by `transform`, which the compositor runs without painting again. */
+.half--busy .work::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--color-info-500), transparent);
   animation: working 1s linear infinite;
 }
 
 @keyframes working {
   from {
-    background-position: 200% 0;
+    transform: translateX(-100%);
   }
   to {
-    background-position: 0 0;
+    transform: translateX(100%);
   }
 }
 
@@ -152,43 +156,47 @@
   height: var(--space-12);
 }
 
-/* A page that is not here yet: grey bones with a light that passes over them. */
+/* A page that is not here yet: bones with a light that passes over them. */
 .bones {
+  position: relative;
+  overflow: hidden;
   flex: 0 0 100%;
   height: var(--space-12);
   border-radius: var(--radius-sm);
-  background:
-    linear-gradient(
-        100deg,
-        transparent 30%,
-        color-mix(in srgb, var(--color-surface) 70%, transparent) 50%,
-        transparent 70%
-      )
-      0 0 / 200% 100%,
-    repeating-linear-gradient(
-      to bottom,
-      var(--color-warning-200) 0 var(--space-1-5),
-      transparent var(--space-1-5) var(--space-2-5)
-    );
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--color-warning-200) 0 var(--space-1-5),
+    transparent var(--space-1-5) var(--space-2-5)
+  );
+}
+
+.bones::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 50%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-surface) 70%, transparent),
+    transparent
+  );
   animation: shimmer 1.2s linear infinite;
 }
 
 @keyframes shimmer {
   from {
-    background-position:
-      200% 0,
-      0 0;
+    transform: translateX(-100%);
   }
   to {
-    background-position:
-      -200% 0,
-      0 0;
+    transform: translateX(200%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .half--busy .work,
-  .bones {
+  .half--busy .work::after,
+  .bones::after {
     animation: none;
   }
 }

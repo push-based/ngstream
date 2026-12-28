@@ -28,9 +28,6 @@
   font-size: var(--text-md);
   font-weight: 700;
   white-space: nowrap;
-  transition:
-    color 150ms ease,
-    border-color 150ms ease;
 
   &:hover {
     color: var(--palette-text-primary);

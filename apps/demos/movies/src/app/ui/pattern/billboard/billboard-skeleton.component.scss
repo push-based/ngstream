@@ -4,14 +4,14 @@
 // The measures of `billboard.component.scss`.
 :host {
   @include photo-surface.dark-surface;
-  @include skeleton.colors;
+  @include skeleton.colors(photo-surface.$scrim);
+  @include skeleton.sweep;
 
   display: flex;
   align-items: flex-end;
   min-height: 32rem;
   height: clamp(32rem, 42vw, 56rem);
   margin-bottom: 4rem;
-  overflow: hidden;
   border-radius: 1.6rem;
   background-image: radial-gradient(
     120% 100% at 0% 0%,
