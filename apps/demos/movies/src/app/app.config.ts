@@ -51,9 +51,11 @@ export const appConfig: ApplicationConfig = {
     // #enddocregion scrolling
     // A link with `speculate` has its page rendered ahead of the click. Each of
     // those renders asks TMDB up to three things and a list shows twenty
-    // posters, so only three are rendered at a time. A phone's open menu and
-    // the posters behind it are more than the twenty pages kept by default.
-    providePlatformRouter({ speculateAtOnce: 3, speculateKept: 40 }),
+    // posters, so only three are rendered at a time. A list, a movie's cast
+    // and the movies like it are some sixty links: 300 pages are kept, so a
+    // visitor who opens a few movies from a list comes back to pages that are
+    // still here, not to ones that are asked for again.
+    providePlatformRouter({ speculateAtOnce: 3, speculateKept: 300 }),
     // Tab titles: "Fight Club · NgStream movie browser" (see
     // `shared/router/page-title.ts`).
     { provide: TitleStrategy, useClass: PageTitleStrategy },

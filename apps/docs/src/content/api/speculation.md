@@ -116,12 +116,12 @@ protected readonly held = inject(SPECULATION).held;
 
 ## Limits
 
-| What                             | How many                                             | Set with                                                              |
-| -------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------- |
-| Pages the server renders at once | 4                                                    | [`speculateAtOnce`](provide-platform-router.md)                       |
-| Pages that are kept              | 20. The oldest that no link in view wants goes first | [`speculateKept`](provide-platform-router.md)                         |
-| How long a page is kept          | 30 seconds from its arrival                          | `maxAge`: on the link, the route, the app, or `prerender()`'s options |
-| How long a skeleton is kept      | Until the tab is closed                              |                                                                       |
+| What                             | How many                                                                                       | Set with                                                                                                             |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Pages the server renders at once | 4                                                                                              | [`speculateAtOnce`](provide-platform-router.md)                                                                      |
+| Pages that are kept              | 100. Of those no link in view wants, the one that was wanted longest ago goes first            | [`speculateKept`](provide-platform-router.md)                                                                        |
+| How long a page is kept          | 30 seconds from its arrival, or for as long as the server keeps its answer when that is longer | `maxAge`: on the link, the route, the app, or `prerender()`'s options; [`routeCache()`](route-cache.md) on the route |
+| How long a skeleton is kept      | Until the tab is closed                                                                        |                                                                                                                      |
 
 A click does not wait for a turn: its page is asked for at once. When every
 page that is kept is still wanted by a link in view, `prerender()` fetches no

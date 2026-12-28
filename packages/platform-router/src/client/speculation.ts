@@ -47,6 +47,14 @@ const NGH_DATA_KEY = makeStateKey<unknown[]>(NGH.dataKey);
 /** How long a skeleton the server did not give is left alone before it is asked for again, in milliseconds. */
 const ASK_AGAIN_AFTER = 60_000;
 
+/**
+ * How many pages are kept when the app does not say. A page with a list on it
+ * has some twenty links in view, and the page a click leads to as many again:
+ * with fewer kept than a few such pages want between them, each one pushes out
+ * what the one before it fetched, and going back asks for all of it again.
+ */
+const KEPT = 100;
+
 /** What can be fetched ahead for a URL. */
 export interface PrerenderOptions {
   /** The skeleton of the URL's route, if it has one and it is not here yet. Default: `true`. */
@@ -98,10 +106,13 @@ export interface TakenFragment {
   fetching: AbortController;
   /**
    * What was here before the click. `skeleton`: the route's skeleton, and the
-   * page was asked for with the click. `content`: the page too, or at least a
-   * request for it.
+   * page was asked for with the click. `content`: the page's parts too, or at
+   * least a request for them. `page`: the page as a fragment of its own, from
+   * a link to a route without a skeleton or from a click before this one. Not
+   * there when nothing was: the page is asked for with the click, and kept
+   * for the next one.
    */
-  speculated: 'skeleton' | 'content';
+  speculated?: 'skeleton' | 'content' | 'page';
 }
 
 type ContentHead = Omit<FragmentContent, 'chunks'>;
@@ -235,7 +246,10 @@ export class Speculation {
       : null;
 
   private readonly skeletons = new Map<string, Skeleton>();
-  /** By URL and level. In the order they were asked for: the first is the oldest. */
+  /**
+   * By URL and level. In the order they were last wanted, by a link or by a
+   * navigation: the first is the one nothing has asked about for longest.
+   */
   private readonly pages = new Map<string, Page>();
   /** How many pages the server is rendering ahead right now, and who waits for a turn. */
   private running = 0;
@@ -342,8 +356,11 @@ export class Speculation {
    * the skeleton as its markup, holding every request back until the server
    * has said which ones it makes, and as its parts the ones that were fetched
    * ahead for the URL, or those of a request that starts now. Without a
-   * skeleton, the fragment that was fetched ahead for the URL. Null when there
-   * is neither.
+   * skeleton, the fragment that is here for the URL: fetched ahead, or for a
+   * click before this one. With neither, the fragment is asked for now, and
+   * kept for as long as the server keeps its own answer (`routeCache()`), so
+   * that the next click on the page, and Back to it, ask for nothing. Null
+   * only on the server.
    */
   take(
     url: string,
@@ -357,6 +374,12 @@ export class Speculation {
     const key = skeletonKeyOf(root, level);
     const held = this.fresh(url, level);
     const skeleton = key === null ? null : (this.skeletons.get(key)?.payload ?? null);
+
+    // A page that is here whole needs no skeleton. One that has not said
+    // anything yet does not keep a skeleton from being shown.
+    if (held?.kind === 'fragment' && (skeleton === null || held.first != null)) {
+      return { ...this.whole(held), speculated: 'page' };
+    }
 
     if (key !== null && skeleton !== null) {
       let page = held?.kind === 'content' ? held : null;
@@ -373,6 +396,7 @@ export class Speculation {
       }
       const ahead = page !== null;
       page ??= this.start(url, level, 'content', this.maxAgeOf(root), request, true);
+      this.wanted(page);
       page.taken = true;
       // A click does not wait for the pages in front of it.
       page.hurry?.();
@@ -383,23 +407,28 @@ export class Speculation {
       };
     }
 
-    if (held?.kind === 'fragment') {
-      held.taken = true;
-      held.hurry?.();
-      return {
-        payload: held.head.then((first) =>
-          first === null
-            ? null
-            : {
-                ...(structuredClone(first) as FragmentHead),
-                ...(held.inParts ? { chunks: copies(held.chunks.read()) } : {}),
-              },
-        ),
-        fetching: this.taking(held),
-        speculated: 'content',
-      };
-    }
-    return null;
+    // Nothing is here. No longer than the server keeps it: a page nobody said
+    // may be fetched ahead is not shown from memory for the 30 s one that was.
+    return this.whole(this.start(url, level, 'fragment', 0, request, true));
+  }
+
+  /** A page that is a fragment of its own, for a navigation. */
+  private whole(page: Page): Omit<TakenFragment, 'speculated'> {
+    this.wanted(page);
+    page.taken = true;
+    // A click does not wait for the pages in front of it.
+    page.hurry?.();
+    return {
+      payload: page.head.then((first) =>
+        first === null
+          ? null
+          : {
+              ...(structuredClone(first) as FragmentHead),
+              ...(page.inParts ? { chunks: copies(page.chunks.read()) } : {}),
+            },
+      ),
+      fetching: this.taking(page),
+    };
   }
 
   /**
@@ -536,11 +565,14 @@ export class Speculation {
       const withSkeleton = skeleton !== null && (skeleton.loading || skeleton.payload !== null);
       const kind = withSkeleton ? 'content' : 'fragment';
       const held = this.fresh(url, level);
-      if (held !== undefined && held.kind !== kind) {
+      // The whole page does for a link that would ask for its parts.
+      const does = held !== undefined && (held.kind === kind || held.kind === 'fragment');
+      if (held !== undefined && !does) {
         this.drop(held);
       }
-      if (held?.kind === kind) {
+      if (held !== undefined && does) {
         page = held;
+        this.wanted(held);
       } else if (this.makeRoom()) {
         page = this.start(url, level, kind, Math.max(0, what.maxAge) * 1000, undefined, false);
       } else {
@@ -594,12 +626,24 @@ export class Speculation {
   }
 
   /**
-   * Whether one more page may be kept. With as many as are kept, the oldest
-   * that no link wants and no navigation is reading goes; when every one of
-   * them is still wanted, there is no room.
+   * Says that a page was wanted just now: it is the last to go when room is
+   * made. A list the visitor comes back to is then not what the pages after it
+   * push out.
+   */
+  private wanted(page: Page): void {
+    if (this.pages.get(page.key) === page) {
+      this.pages.delete(page.key);
+      this.pages.set(page.key, page);
+    }
+  }
+
+  /**
+   * Whether one more page may be kept. With as many as are kept, the one that
+   * was wanted longest ago, that no link wants now and no navigation is
+   * reading, goes; when every one of them is still wanted, there is no room.
    */
   private makeRoom(): boolean {
-    const limit = Math.max(1, this.options.speculateKept ?? 20);
+    const limit = Math.max(1, this.options.speculateKept ?? KEPT);
     if (this.pages.size < limit) {
       return true;
     }
@@ -865,7 +909,13 @@ export class Speculation {
       }
       return first;
     })()
-      .catch(() => null)
+      .catch((error: unknown) => {
+        if (atOnce && !fetching.signal.aborted) {
+          // A click's own request: the navigation goes on without a fragment.
+          console.warn('[platform-router] no fragment, the route is rendered here', error);
+        }
+        return null;
+      })
       .then((first) => {
         page.first = first;
         if (first === null || !page.inParts) {
@@ -894,7 +944,7 @@ export class Speculation {
     this.pages.set(page.key, page);
     // For a click, which is not turned away: what nobody wants goes first, and
     // what links still want stays, even when that is one more than are kept.
-    const limit = Math.max(1, this.options.speculateKept ?? 20);
+    const limit = Math.max(1, this.options.speculateKept ?? KEPT);
     for (const oldest of this.pages.values()) {
       if (this.pages.size <= limit) {
         break;

@@ -127,10 +127,11 @@ down to the first that has one:
 
 ## In the browser
 
-- **A page that was [fetched ahead](fetch-ahead.md) is held for as long as the
-  server keeps it.** The next request would be answered with the same, so the
-  browser does not make it. A longer `maxAge` on [`speculate`](../api/speculate.md)
-  still wins.
+- **A page the browser has is held for as long as the server keeps it**,
+  whether it was [fetched ahead](fetch-ahead.md) or with a click. The next
+  request would be answered with the same, so the browser does not make it:
+  going back to the page asks for nothing. A longer `maxAge` on
+  [`speculate`](../api/speculate.md) still wins for a page that was fetched ahead.
 - **The browser's own cache may answer.** A kept answer is sent with
   `Cache-Control: public, max-age` and `Age`, so the browser, and a CDN in
   front of your server, may keep it for what is left of its time. A render's

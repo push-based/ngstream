@@ -1666,7 +1666,7 @@ The thinking behind it, and the gateway that tried it first, are in
   FNV-1a over the markup and the hydration data; content is put into a
   skeleton only when the marks are equal.
 - **In the browser**: `Speculation` keeps skeletons by name, for the tab's
-  life, and pages by URL, for `maxAge` (30 s), at most `speculateKept` (20),
+  life, and pages by URL, for `maxAge` (30 s), at most `speculateKept` (20 then; 100 since section 25),
   rendering at most `speculateAtOnce` (4) at a time. `PlatformRouter.prepare()`
   asks it before it fetches. With a skeleton it makes a fragment there and
   then: the skeleton as the markup, `EVERY_REQUEST` as its pending list, so
@@ -2463,6 +2463,7 @@ the click. A scroll that starts on a link did the same.
 - `pointerenter` from a touch is not a hover any more.
 - The movie browser keeps 40 pages (`speculateKept`), not 20: a phone's open
   menu shows about thirteen links over the posters of the list behind it.
+  (Still far too few: section 25.)
 
 The closed menu is moved off the screen (`translateX(-100%)`) and its content
 is skipped (`content-visibility: auto`), so its links are out of view until it
@@ -2533,6 +2534,74 @@ the hover and on screen 10 to 13 ms after the click.
 The frame sampler of section 22 showed the list's skeleton 18 px and the
 person's 11 px taller than their pages. The live site showed the same before
 this change. Section 22.6 has the cause and the fix.
+
+## 25. Pages that are fetched once in a visit
+
+Reported from the movie browser on 2026-12-28: clicking around, every page is
+asked for again, so having it fetched ahead made no difference.
+
+### 25.1 What was there
+
+A browse of 100 s in headless Chrome, 1440x900, with a real mouse: sixteen
+movies opened from two lists and left with Back, four list changes.
+
+- 352 requests for fragments, 222 of them for something the browser had
+  already been sent in that visit. The same movie was asked for up to six
+  times.
+- Two clicks on the same thing a second apart asked once. What was asked again
+  had arrived, and was neither given up nor out of time: it had been pushed
+  out.
+- The browser kept 40 pages (20 by default), counted with the ones the links
+  in view hold. A list shows about twenty posters, and a movie's page about
+  twenty people and twenty more posters. So each page pushed out what the page
+  before it had fetched, and Back asked for the list's twenty movies again.
+- A page fetched with a click and nothing else, such as Back to the page the
+  visit began on, was not kept at all: five such Backs asked five times.
+- On the live Worker 11 to 72 of the repeats were rendered again: an answer that is
+  being rendered is `no-store`, and each instance of the Worker keeps its own.
+
+### 25.2 What was done
+
+- `speculateKept` is 100 by default, and 300 in the movie browser.
+- Room is made by taking the page that was wanted longest ago, by a link or a
+  navigation, not the one that was fetched first.
+- With nothing there for a click, `Speculation.take()` fetches the whole
+  fragment itself and keeps it, for as long as the server keeps its own answer
+  (`maxAge` of `routeCache()`, less `age`). Not for the 30 s of a page that was
+  fetched ahead: a route that says nothing has its page asked for on every
+  click, as before. A link that would ask for the parts of such a page takes
+  the whole one.
+- The report says `speculated: 'page'` for a whole fragment that was there:
+  it said `'content'`, which the demo's log read as "the skeleton was here".
+
+### 25.3 What it measures now
+
+| The same browse                          | Before | After |
+| ---------------------------------------- | ------ | ----- |
+| Requests for fragments, 1440x900, mouse  | 352    | 129   |
+| Of those, for something asked before     | 222    | 0     |
+| The same on a phone's window, with touch | —      | 88, 0 |
+| JS heap in use at the end                | 34.6   | 17.0  |
+
+The heap is in MB after a collection; the "before" figure is the live site's.
+A movie's content is about 100 kB as sent, a list's about 50 kB.
+
+### 25.4 Checks
+
+- Movies, dev server: a list left for a movie and come back to three times;
+  the second and third time nothing is asked for and 245 elements hydrate
+  each time, none mismatched; console empty.
+- Movies, build: no layout shift on the walk of section 22 at 1440x900 and
+  390x780; Back restores the list at 600, 1100 and 2000.
+- Demo: `pnpm nx e2e demo-platform-router-e2e`, with a page a click brought
+  that Back does not ask for again, and an inner page likewise.
+
+### 25.5 Still open
+
+- A reload starts with nothing: the pages are in memory. The browser's own
+  cache has the answers the server had kept, not the ones it rendered.
+- Each instance of the Worker keeps its own answers, so the same URL is
+  rendered once per instance.
 
 ## Not verified / open
 
