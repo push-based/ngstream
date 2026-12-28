@@ -2286,6 +2286,14 @@ sent for nothing.
   sideways, and outside the old `section` with its `max-width` its twenty faces
   set the least width of the shell's grid column. The place of the inner page
   is a grid with one `minmax(0, 1fr)` column now.
+- **The movie route's skeleton stopped fitting**, found by a click from a list
+  with the console open: "the skeleton of /detail/movie/:identifier does not
+  fit /detail/movie/1170608". The three links stood outside the movie's
+  `@defer` block, and their addresses have the movie's id in them, so the
+  markup outside the blocks was no longer the same for every movie. The links
+  are in the block now, and its placeholder has their names without addresses.
+  A walk that starts on the movie's page does not see this: it takes a click
+  from another page.
 - **The title lost the movie on a click between inner pages.** The app's
   `TitleStrategy` sets the bare site name for a route without a `title`, on
   every navigation, and the movie's page had set its title once, from an
@@ -2303,6 +2311,8 @@ sent for nothing.
   pointed at first, then nothing with the click), the movie page's element is
   the same after every click, the title names the inner page, back and forward
   show kept pages without a request, a cast member leads to a level 0 page.
+  A click from a list to a movie, with and without fetching ahead: the
+  skeleton fits, the console is empty.
 - The dev server, twice per page and click: no element mismatched, every inner
   page hydrated, no dehydrated view removed, the console empty.
 - The movie browser has no test suite of its own: it needs TMDB.

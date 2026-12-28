@@ -1,5 +1,13 @@
-import { Location } from '@angular/common';
-import { Component, effect, ElementRef, inject, linkedSignal, viewChild } from '@angular/core';
+import { Location, NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  linkedSignal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { PlatformRouterOutlet, SpeculateLink } from '@push-based/ngstream-platform-router';
@@ -13,7 +21,10 @@ import { DetailSkeletonComponent } from '../../ui/pattern/detail-hero/detail-ske
 import type { movieDetailResources } from './movie-detail-page.resources';
 
 /** What the tab's title says after the movie's, by the last part of the URL. */
-const PAGE_INSIDE: Record<string, string> = { reviews: 'Reviews', similar: 'More like this' };
+const PAGE_INSIDE: Record<string, string | undefined> = {
+  reviews: 'Reviews',
+  similar: 'More like this',
+};
 
 /**
  * One movie: its hero and its synopsis, and under them a page inside this one,
@@ -24,6 +35,9 @@ const PAGE_INSIDE: Record<string, string> = { reviews: 'Reviews', similar: 'More
  * is what the server sends while it loads: the route's skeleton, the same for
  * every movie.
  *
+ * The three links are in that block too: their addresses have the movie's id
+ * in them, and a skeleton has nothing of one movie.
+ *
  * A click on one of the three links keeps this component. The server is asked
  * for the page inside alone, and this one is not rendered again. A link to
  * another movie keeps it too: the router reuses the route and the resource
@@ -32,6 +46,7 @@ const PAGE_INSIDE: Record<string, string> = { reviews: 'Reviews', similar: 'More
  */
 @Component({
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     RouterLinkActive,
     SpeculateLink,
@@ -63,6 +78,12 @@ export default class MovieDetailPageComponent {
     { initialValue: this.router.url },
   );
 
+  /** Which page is inside this one: `reviews`, `similar`, or empty for the cast. */
+  protected readonly inside = computed(() => {
+    const last = this.url().split(/[?#]/)[0].split('/').at(-1) ?? '';
+    return PAGE_INSIDE[last] === undefined ? '' : last;
+  });
+
   /**
    * Whether the trailer's iframe is in the page. It is put there when somebody
    * reaches for the trailer button, and taken out when the dialog closes,
@@ -81,7 +102,7 @@ export default class MovieDetailPageComponent {
     // page, so it is said again whenever the URL changes.
     effect(() => {
       const title = this.movie.hasValue() ? this.movie.value().title : undefined;
-      const inside = PAGE_INSIDE[this.url().split(/[?#]/)[0].split('/').at(-1) ?? ''];
+      const inside = PAGE_INSIDE[this.inside()];
       if (title) {
         this.pageTitle.set(inside ? `${title} · ${inside}` : title);
       }
