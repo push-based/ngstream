@@ -29,6 +29,13 @@ export const test = base.extend({
     await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) =>
       route.fulfill({ contentType: 'text/css', body: '' }),
     );
+    // The demo's server keeps what it rendered for a URL, and one server
+    // answers every test: with this each fragment is a render of its own, in
+    // parts and at the API's pace, whatever a test before it asked for.
+    // Chrome sends the same by itself while a page has a route, as this one
+    // has for the fonts; said here so that it does not hang on that.
+    // `withKeptAnswers()` takes it back.
+    await page.setExtraHTTPHeaders({ 'cache-control': 'no-cache' });
 
     await use(page);
 
@@ -81,6 +88,24 @@ export async function withoutFetchingAhead(page: Page): Promise<void> {
       configurable: true,
       value: { saveData: true },
     });
+  });
+}
+
+/**
+ * Lets the server answer the page's fragment requests from what it has kept,
+ * as it does for a visitor. For the tests of that.
+ */
+export async function withKeptAnswers(page: Page): Promise<void> {
+  await page.setExtraHTTPHeaders({});
+  // Not enough by itself: a page with a route has its cache off, and Chrome
+  // then asks for everything with `Cache-Control: no-cache`. Fetched from
+  // here, a fragment request goes out as the app wrote it.
+  await page.route('**/_fragment/**', async (route) => {
+    try {
+      await route.fulfill({ response: await route.fetch() });
+    } catch {
+      // The page gave the request up, or has gone.
+    }
   });
 }
 

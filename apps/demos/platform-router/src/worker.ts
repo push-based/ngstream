@@ -25,5 +25,7 @@ const fragments = createPlatformRouterHandler({ config, allowedHosts });
 
 /** Cloudflare Worker entry. Static assets are served before a request gets here. */
 export default {
-  fetch: (request, env) => fragments(request) ?? pages.fetch(request, env),
+  // `ctx` for its `waitUntil`: a page the server keeps is rendered to its end
+  // when the browser that asked has gone on, as a link that leaves the view does.
+  fetch: (request, env, ctx) => fragments(request, ctx) ?? pages.fetch(request, env),
 } satisfies ExportedHandler<Env>;

@@ -106,6 +106,21 @@ function describe(
   report: NavigationReport,
   switchedOn: boolean,
 ): Pick<LogEntry, 'source' | 'text'> {
+  const described = describeSource(report, switchedOn);
+  return report.kept === undefined
+    ? described
+    : {
+        ...described,
+        text:
+          `${described.text} The server rendered nothing for it: it sent what it had kept ` +
+          `for this URL, ${report.kept} s old.`,
+      };
+}
+
+function describeSource(
+  report: NavigationReport,
+  switchedOn: boolean,
+): Pick<LogEntry, 'source' | 'text'> {
   if (report.source === 'fragment' && report.speculated !== undefined) {
     const skeleton = `${kb(report.markupLength ?? 0)} of markup`;
     return {
