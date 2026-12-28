@@ -254,13 +254,24 @@ providePlatformRouter({
   speculate: { content: 'hover' },
   // How many pages the server renders ahead at once. Default: 4.
   speculateAtOnce: 2,
-  // How many pages that were fetched ahead are kept. Default: 20.
-  speculateKept: 10,
+  // How many pages are kept in the browser's memory. Default: 100.
+  speculateKept: 300,
 }),
 ```
 
 A link that asks while that many pages are on their way waits for its turn. A
 click does not wait: its page is asked for at once.
+
+A page stays after its link has left the view, and after the visitor has left
+the page the link was on. It goes when [its time is up](#keep-data-fresh), or
+when one more than `speculateKept` is wanted: then the one that was wanted
+longest ago goes first.
+
+> [!IMPORTANT]
+> Keep a few times as many pages as one page of yours has marked links. A list
+> of twenty posters that leads to a page with twenty more links is forty pages
+> for one click. With fewer kept than that, each page pushes out what the one
+> before it fetched, and going back asks the server for all of it again.
 
 ### Where nothing can hover
 
@@ -351,6 +362,11 @@ short:
 - **The time runs from when the page arrived**, not from when it was shown. Going
   back to a page within its `maxAge` shows it again without a request. The same
   holds for a page that was fetched with the click, into a skeleton.
+- **A page that only a click asked for is kept by `routeCache()` alone.** With
+  nothing there before the click, the whole fragment is fetched. It is kept for
+  as long as the server keeps its own answer, so going back to a route with
+  [`routeCache()`](../api/route-cache.md) asks for nothing. A route without it
+  has that page asked for on every click, as before.
 - **`forget()`**: after the visitor changed something, drop what was fetched
   before the change:
 
@@ -480,11 +496,12 @@ readonly navigation = inject(PLATFORM_ROUTER).last;
 // { url: '/trail/2', source: 'fragment', streamed: true, speculated: 'content', loadMs: 0, … }
 ```
 
-| `speculated` | What it means                                                      |
-| ------------ | ------------------------------------------------------------------ |
-| `'content'`  | The page was fetched ahead, or was on its way. No request was made |
-| `'skeleton'` | The skeleton was there. The content was asked for with the click   |
-| not there    | Nothing was. The fragment was fetched with the click               |
+| `speculated` | What it means                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| `'content'`  | The skeleton was there, and the content was fetched ahead or was on its way. No request was made         |
+| `'skeleton'` | The skeleton was there. The content was asked for with the click                                         |
+| `'page'`     | The whole fragment was there: from a link to a route without a skeleton, or from a click before this one |
+| not there    | Nothing was. The fragment was fetched with the click                                                     |
 
 `SPECULATION.held()` is a signal with what is there for the next click: the
 skeletons by name, and the pages by URL with how far each is. The demo lists it

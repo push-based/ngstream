@@ -13,6 +13,7 @@ import {
   test,
   title,
   watchFragments,
+  withoutFetchingAhead,
 } from './demo';
 
 const FROM_SERVER = 'data from the server';
@@ -166,6 +167,34 @@ test.describe('links that are in view', () => {
     expect(asked(fragments, 'content').filter((url) => url === '/trail/4')).toHaveLength(1);
     await main(page).getByRole('button', { name: 'Save this trail' }).click();
     await expect(main(page).getByRole('button', { name: 'Saved' })).toBeVisible();
+  });
+});
+
+test.describe('a page that was asked for with the click', () => {
+  test('is kept while the server keeps its answer: going back asks for nothing', async ({
+    page,
+  }) => {
+    // Nothing is fetched ahead: what is here is what the clicks brought.
+    await withoutFetchingAhead(page);
+    const fragments = watchFragments(page);
+    await open(page, '/how');
+    await menu(page, 'Regions').click();
+    await expect(title(page)).toHaveText('North range');
+    await menu(page, 'Today').click();
+    await expect(title(page)).toHaveText('Open today');
+    expect(asked(fragments, 'fragment')).toEqual(['/region/north-range', '/today']);
+
+    // The region says `routeCache()`: its page is as good here as on the server.
+    await page.goBack();
+    await expect(title(page)).toHaveText('North range');
+    await expect(log(page).first().locator('.tag')).toHaveText('fragment');
+    await expect(answers(page).first()).toHaveText(FROM_SERVER);
+    expect(asked(fragments, 'fragment')).toEqual(['/region/north-range', '/today']);
+
+    // `/today` says nothing of the kind, so it is asked for each time.
+    await page.goForward();
+    await expect(title(page)).toHaveText('Open today');
+    expect(asked(fragments, 'fragment')).toEqual(['/region/north-range', '/today', '/today']);
   });
 });
 

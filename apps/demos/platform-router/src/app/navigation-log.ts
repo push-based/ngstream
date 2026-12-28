@@ -172,16 +172,17 @@ function describeSource(
     const skeleton = `${kb(report.markupLength ?? 0)} of markup`;
     return {
       source: 'fragment',
-      text: !report.streamed
-        ? `This page was fetched before the click: ${skeleton}, rendered by the server when the ` +
-          `link was pointed at. The router showed it without asking again.`
-        : report.speculated === 'content'
-          ? `Fetched before the click. The route's skeleton was here, ${skeleton}, the same for ` +
-            `every URL of the route, and the server had been asked for this page before it was ` +
-            `clicked. The router waited for nothing.`
-          : `The route's skeleton was here before the click, ${skeleton}, the same for every ` +
-            `URL of the route, so the router showed it without waiting for the server. The page ` +
-            `itself was asked for with the click, and streamed into the skeleton.`,
+      text:
+        report.speculated === 'page' || !report.streamed
+          ? `This page was fetched before the click: ${skeleton}, rendered by the server for a ` +
+            `link to it, or for a click before this one. The router showed it without asking again.`
+          : report.speculated === 'content'
+            ? `Fetched before the click. The route's skeleton was here, ${skeleton}, the same for ` +
+              `every URL of the route, and the server had been asked for this page before it was ` +
+              `clicked. The router waited for nothing.`
+            : `The route's skeleton was here before the click, ${skeleton}, the same for every ` +
+              `URL of the route, so the router showed it without waiting for the server. The page ` +
+              `itself was asked for with the click, and streamed into the skeleton.`,
     };
   }
   if (report.source === 'fragment') {

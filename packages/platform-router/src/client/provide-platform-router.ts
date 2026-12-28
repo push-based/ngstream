@@ -32,9 +32,12 @@ export interface PlatformRouterOptions {
    */
   speculateAtOnce?: number;
   /**
-   * How many pages that were rendered ahead are kept. With one more, the
-   * oldest that no link in view wants goes; when every one is still wanted,
-   * the next link goes without. Default: 20.
+   * How many pages that were rendered ahead are kept, each until its time is
+   * up. With one more, the one that was wanted longest ago and that no link in
+   * view wants now goes; when every one is still wanted, the next link goes
+   * without. A page that went is asked for again when a link to it is seen
+   * again, so this is best a few times what one page has links for. They are
+   * held in memory: a page is as large as its fragment. Default: 100.
    */
   speculateKept?: number;
 }

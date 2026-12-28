@@ -334,6 +334,9 @@ test.describe('a click that keeps the page around it', () => {
     // Never kept: its route does not say so.
     await expect(log(page).first()).not.toContainText('it had kept');
 
+    // The browser has the trails' page from its own click, and would not ask
+    // again. A visitor who has just arrived does.
+    await open(page, '/region/east-wall/huts');
     await inside(page, 'Trails').click();
 
     await expect(main(page).getByRole('link', { name: 'Granite Steps' })).toBeVisible();
@@ -341,6 +344,35 @@ test.describe('a click that keeps the page around it', () => {
     await expect(entry).toContainText(INSIDE);
     await expect(entry).toContainText('it sent what it had kept for this URL');
     await expect(entry).toContainText('API requests from the browser: 0');
+  });
+
+  test('has an inner page it was asked for before, and asks for nothing', async ({ page }) => {
+    await withoutFetchingAhead(page);
+    const fragments = watchFragments(page);
+    await open(page, '/region/east-wall/huts');
+    await inside(page, 'Trails').click();
+    await expect(main(page).getByRole('link', { name: 'Granite Steps' })).toBeVisible();
+    await inside(page, 'Huts').click();
+    await expect(main(page).getByRole('heading', { name: 'Huts' })).toBeVisible();
+    const before = fragments.length;
+
+    // The trails' route says `routeCache()`: what a click brought is as good
+    // here as it is on the server.
+    await inside(page, 'Trails').click();
+
+    await expect(main(page).getByRole('link', { name: 'Granite Steps' })).toBeVisible();
+    const entry = log(page).first();
+    await expect(entry).toContainText(INSIDE);
+    await expect(entry).toContainText('for a click before this one');
+    await expect(entry).toContainText('API requests from the browser: 0');
+    expect(fragments.slice(before)).toEqual([]);
+
+    // The huts' route does not, so that page is asked for each time.
+    await inside(page, 'Huts').click();
+    await expect(main(page).getByRole('heading', { name: 'Huts' })).toBeVisible();
+    expect(fragments.slice(before).map((fragment) => fragment.page)).toEqual([
+      '/region/east-wall/huts',
+    ]);
   });
 
   test('shows an inner page that was fetched ahead, without asking', async ({ page }) => {

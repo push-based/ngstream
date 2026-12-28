@@ -222,9 +222,11 @@ export interface NavigationReport {
    * What was here before the click, when something was: see `Speculation`.
    * `skeleton`: the route's skeleton, which the router showed without waiting
    * for the server; the page was asked for with the click. `content`: the
-   * page had been asked for ahead as well.
+   * page's parts had been asked for ahead as well. `page`: the page as a
+   * fragment of its own, fetched for a link to a route without a skeleton, or
+   * kept from a click before this one.
    */
-  speculated?: 'skeleton' | 'content';
+  speculated?: 'skeleton' | 'content' | 'page';
   /**
    * How many seconds ago the server rendered the fragment, when what it sent
    * was an answer it had kept for a route with `routeCache()`: this
@@ -265,7 +267,7 @@ interface StagedFragment {
   /** Aborts the request, which is still open while the fragment's parts arrive. */
   fetching: AbortController;
   /** What was here before the click, when something was. */
-  speculated?: 'skeleton' | 'content';
+  speculated?: 'skeleton' | 'content' | 'page';
   /** The route level it is for, and the contexts of the outlet at that level: the one that takes it. */
   level: number;
   contexts: ChildrenOutletContexts;
@@ -566,7 +568,7 @@ export class PlatformRouter {
       fetching,
       level,
       contexts,
-      ...(ahead === null ? {} : { speculated: ahead.speculated }),
+      ...(ahead?.speculated === undefined ? {} : { speculated: ahead.speculated }),
       requests: payload.chunks === undefined ? null : this.streams.join([], payload.pending ?? []),
     };
     // Now, and not when the outlet takes the fragment: the router runs the
