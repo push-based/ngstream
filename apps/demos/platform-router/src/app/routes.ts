@@ -55,6 +55,13 @@ export const routes: Routes = [
       ...about('lazy-data', by),
     },
     {
+      path: `parts/${by}`,
+      loadComponent: slowly(`/parts/${by}`, () =>
+        import('./pages/in-parts').then((m) => m.InPartsPage),
+      ),
+      ...about('parts', by),
+    },
+    {
       path: `ahead/${by}`,
       loadComponent: slowly(`/ahead/${by}`, () =>
         import('./pages/lazy-data').then((m) => m.LazyDataPage),

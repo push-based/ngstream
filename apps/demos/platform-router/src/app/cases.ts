@@ -54,6 +54,16 @@ export const CASES: readonly Case[] = [
     },
   },
   {
+    path: 'parts',
+    name: 'Sent in parts',
+    about: 'Lazy code and data again. The server sends the page before its data is there.',
+    waits: {
+      browser: 'Waits for the code, and then for the data.',
+      server:
+        'Waits for the code. The page is there first, and its data follows in the same answer.',
+    },
+  },
+  {
     path: 'nested',
     inner: 'one',
     name: 'Nested pages',

@@ -69,17 +69,18 @@ async function expectLive(page: Page): Promise<void> {
 const dataFrom = (page: Page, by: By) =>
   expect(main(page).getByText(`loaded by the ${by}`)).toBeVisible();
 
-test('starts with six cases, each to open either way', async ({ page }) => {
+test('starts with seven cases, each to open either way', async ({ page }) => {
   await page.goto('/');
   await expect(main(page).getByRole('heading', { level: 3 })).toHaveText([
     'Plain page',
     'Lazy code',
     'Data',
     'Lazy code and data',
+    'Sent in parts',
     'Nested pages',
     'Loaded ahead',
   ]);
-  await expect(main(page).getByRole('link')).toHaveCount(12);
+  await expect(main(page).getByRole('link')).toHaveCount(14);
   await expect(entries(page)).toContainText('The page load.');
 });
 
@@ -147,6 +148,76 @@ test('Lazy code and data: one after the other, or together', async ({ page, aske
   expect(asked.filter((path) => path === '/api/data')).toHaveLength(1);
 });
 
+test('Sent in parts: the page is there before its data, from one request', async ({
+  page,
+  asked,
+}) => {
+  // The page is up without its data for some 200 ms: looked at from inside it.
+  await page.addInitScript(() => {
+    const seen = { placeholder: false, live: false, top: -1 };
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      const main = document.querySelector('main');
+      const button = main?.querySelector('button');
+      if (seen.placeholder || !button || !main?.textContent?.includes('The data is on its way.')) {
+        return;
+      }
+      seen.placeholder = true;
+      // After the router is done with the navigation: the page is hydrated then.
+      setTimeout(() => {
+        // By now it has been drawn: before that, the old page is still being taken out.
+        seen.top = main.querySelector('.cards')?.getBoundingClientRect().top ?? -1;
+        button.click();
+        setTimeout(() => {
+          seen.live =
+            main.textContent!.includes('1 counted') &&
+            main.textContent!.includes('The data is on its way.');
+        }, 30);
+      }, 30);
+    }).observe(document, { childList: true, subtree: true });
+  });
+  expect(await open(page, asked, 'Sent in parts', 'server')).toEqual(['/_fragment/parts/server']);
+  await dataFrom(page, 'server');
+  const seen = await page.evaluate(() => ({
+    ...(window as unknown as { seen: { placeholder: boolean; live: boolean; top: number } }).seen,
+    topNow: document.querySelector('main .cards')!.getBoundingClientRect().top,
+  }));
+  expect(seen).toEqual({ placeholder: true, live: true, top: seen.topNow, topNow: seen.topNow });
+  await expect(main(page).getByText('1 counted')).toBeVisible();
+
+  const entry = entries(page).first();
+  await expect(entry).toContainText('before its data was there');
+  await expect(entry).toContainText(/its data after \d+ ms/);
+  const [, shown, data] = /page shown after (\d+) ms\s+its data after (\d+) ms/.exec(
+    await entry.innerText(),
+  )!;
+  // The code takes 400 ms and the data 600, both from the click on.
+  expect(Number(shown)).toBeLessThan(Number(data));
+  expect(Number(data)).toBeGreaterThanOrEqual(590);
+  expect(asked.filter((path) => path === '/api/data')).toEqual([]);
+});
+
+test('Sent in parts, in the browser: the code, and then the data', async ({ page, asked }) => {
+  await open(page, asked, 'Sent in parts', 'browser');
+  await dataFrom(page, 'browser');
+  await expect
+    .poll(async () => (await waits(page)).map((line) => line.slice(0, 4)))
+    .toEqual(['Code', 'Data']);
+  expect(asked.filter((path) => path !== AHEAD)).toEqual(['/api/data']);
+});
+
+test('the other pages are sent whole', async ({ request }) => {
+  const accept = 'application/x-ndjson, application/json';
+  for (const [path, type] of [
+    ['lazy-data', 'application/json'],
+    ['parts', 'application/x-ndjson'],
+  ]) {
+    const answer = await request.get(`/_fragment/${path}/server`, { headers: { accept } });
+    expect(answer.headers()['content-type']).toContain(type);
+    expect(await answer.text()).toContain('Item 1');
+  }
+});
+
 for (const by of ['browser', 'server'] as const) {
   test(`Nested pages, ${by}: the page around the inner one stays`, async ({ page, asked }) => {
     await open(page, asked, 'Nested pages', by);
@@ -193,7 +264,7 @@ test('Loaded ahead, browser: the code is, the data is not', async ({ page, asked
 });
 
 test('every page also loads by its address', async ({ page }) => {
-  for (const path of ['plain', 'lazy', 'data', 'lazy-data', 'nested', 'ahead']) {
+  for (const path of ['plain', 'lazy', 'data', 'lazy-data', 'parts', 'nested', 'ahead']) {
     await page.goto(`/${path}/server`);
     await expect(entries(page)).toHaveCount(1);
     await expect(title(page)).toHaveCount(1);

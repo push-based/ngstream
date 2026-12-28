@@ -55,36 +55,58 @@ export class Counter {
   protected readonly count = signal(0);
 }
 
+/** The data, and who loaded it. */
+@Component({
+  selector: 'demo-items',
+  host: { style: 'display: contents' },
+  template: `
+    <div class="part-head">
+      <h2 class="text-section-title">{{ name() }}</h2>
+      <span [class]="'tag tag--' + data().loadedBy">loaded by the {{ data().loadedBy }}</span>
+    </div>
+    <ul class="cards">
+      @for (item of data().items; track item) {
+        <li class="box">
+          <p>{{ item }}</p>
+        </li>
+      }
+    </ul>
+  `,
+})
+export class Items {
+  readonly name = input('Data');
+  readonly data = input.required<Data>();
+}
+
+/** The place of the data until it is there, as tall as `Items`. */
+@Component({
+  selector: 'demo-items-skeleton',
+  host: { style: 'display: contents' },
+  template: `
+    <div class="part-head sweep" aria-hidden="true"><span class="bone bone--title"></span></div>
+    <ul class="cards" aria-hidden="true">
+      @for (bone of [1, 2, 3]; track bone) {
+        <li class="box sweep"><span class="bone bone--line"></span></li>
+      }
+    </ul>
+    <p class="sr-only" role="status">The data is on its way.</p>
+  `,
+})
+export class ItemsSkeleton {}
+
 /** What a page gets from the API, and its skeleton until then. */
 @Component({
   selector: 'demo-data',
+  imports: [Items, ItemsSkeleton],
   host: { style: 'display: contents' },
   template: `
     <section class="part" [attr.aria-label]="name()">
       @if (data.hasValue()) {
-        <div class="part-head">
-          <h2 class="text-section-title">{{ name() }}</h2>
-          <span [class]="'tag tag--' + data.value().loadedBy">
-            loaded by the {{ data.value().loadedBy }}
-          </span>
-        </div>
-        <ul class="cards">
-          @for (item of data.value().items; track item) {
-            <li class="box">
-              <p>{{ item }}</p>
-            </li>
-          }
-        </ul>
+        <demo-items [name]="name()" [data]="data.value()" />
       } @else if (data.error()) {
         <p role="alert">The data did not load.</p>
       } @else {
-        <div class="part-head sweep" aria-hidden="true"><span class="bone bone--title"></span></div>
-        <ul class="cards" aria-hidden="true">
-          @for (bone of [1, 2, 3]; track bone) {
-            <li class="box sweep"><span class="bone bone--line"></span></li>
-          }
-        </ul>
-        <p class="sr-only" role="status">The data is on its way.</p>
+        <demo-items-skeleton />
       }
     </section>
   `,

@@ -1,4 +1,5 @@
 import eventDispatchContract from '@angular/core/event-dispatch-contract.min.js?raw';
+import { fragmentUrl } from '@push-based/ngstream-platform-router';
 import { createPlatformRouterHandler } from '@push-based/ngstream-platform-router/server';
 import { createStreamingWorker } from '@push-based/ngstream-cloudflare';
 import { DATA_URL, answer } from './app/api';
@@ -7,8 +8,20 @@ import { config } from './app/app.config.server';
 
 const allowedHosts = ['localhost', 'ngstream-fragments-demo.chris-holder.workers.dev'];
 
-/** A click: one page's component, alone. */
-const fragments = createPlatformRouterHandler({ config, allowedHosts });
+/** A click: one page's component, alone, sent when all of it is there. */
+const whole = createPlatformRouterHandler({
+  config,
+  allowedHosts,
+  stream: false,
+  // No page here is kept: each click shows what a render takes.
+  store: false,
+});
+
+/**
+ * The same, sent as it is before its data is there, and the data when it is.
+ * An app needs one of the two, and this is the default: the demo compares them.
+ */
+const inParts = createPlatformRouterHandler({ config, allowedHosts, store: false });
 
 /** A page load: the whole document. */
 const pages = createStreamingWorker({
@@ -20,8 +33,12 @@ const pages = createStreamingWorker({
 });
 
 export default {
-  fetch: async (request, env, ctx) =>
-    new URL(request.url).pathname === DATA_URL
-      ? Response.json(await answer('browser'), { headers: { 'cache-control': 'no-store' } })
-      : (fragments(request, ctx) ?? pages.fetch(request, env, ctx)),
+  fetch: async (request, env, ctx) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === DATA_URL) {
+      return Response.json(await answer('browser'), { headers: { 'cache-control': 'no-store' } });
+    }
+    const fragments = pathname.startsWith(fragmentUrl('/parts/')) ? inParts : whole;
+    return fragments(request, ctx) ?? pages.fetch(request, env, ctx);
+  },
 } satisfies ExportedHandler<Env>;

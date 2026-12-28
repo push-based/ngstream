@@ -1,7 +1,8 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import type { ApplicationConfig } from '@angular/core';
 import { provideClientHydration } from '@angular/platform-browser';
 import { provideRouter, withInMemoryScrolling, withPreloading } from '@angular/router';
+import { provideStreamHydration, streamHttpInterceptor } from '@push-based/ngstream-core';
 import { platformRoutes } from '@push-based/ngstream-platform-router';
 import { PreloadMarked, routes } from './routes';
 
@@ -14,6 +15,8 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
     ),
     provideClientHydration(),
-    provideHttpClient(),
+    // These two let a page come in parts. `worker.ts` says which ones do.
+    provideHttpClient(withInterceptors([streamHttpInterceptor])),
+    provideStreamHydration(),
   ],
 };

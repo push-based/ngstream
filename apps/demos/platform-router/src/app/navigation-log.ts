@@ -1,4 +1,4 @@
-import { Location, isPlatformBrowser } from '@angular/common';
+import { DecimalPipe, Location, isPlatformBrowser } from '@angular/common';
 import {
   ApplicationRef,
   Component,
@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import {
   FRAGMENT_PREFIX,
+  type NavigationReport,
   PLATFORM_ROUTER,
   fragmentUrl,
 } from '@push-based/ngstream-platform-router';
@@ -37,6 +38,8 @@ interface Entry {
   shown: number;
   /** Whether everything the page asked for is here. */
   settled: boolean;
+  /** For a page that came in parts: how long the first took, in milliseconds. */
+  firstPart: number | null;
 }
 
 /** The bars are as wide as the longest click, and at least this long, in milliseconds. */
@@ -45,6 +48,7 @@ const SCALE = 1000;
 /** What each navigation did: who rendered the page, and what the click waited for. */
 @Component({
   selector: 'demo-navigation-log',
+  imports: [DecimalPipe],
   styleUrl: './navigation-log.css',
   template: `
     <h2 class="text-card-title">Navigation log</h2>
@@ -67,16 +71,23 @@ const SCALE = 1000;
                       class="bar"
                       [style.margin-inline-start.%]="wait.from"
                       [style.width.%]="wait.width"
-                    ></span>
+                    >
+                      @if (wait.first !== null) {
+                        <span class="rest" [style.margin-inline-start.%]="wait.first"></span>
+                      }
+                    </span>
                   </span>
                   <span class="ms">{{ wait.ms }} ms</span>
                 </li>
               }
-              @if (entry.settled && entry.waits.length === 0) {
+              @if (entry.settled && entry.firstPart === null && entry.waits.length === 0) {
                 <li class="none">waited for nothing</li>
               }
             </ul>
             <p class="numbers">
+              @if (entry.firstPart !== null) {
+                <span>first part of the HTML after {{ entry.firstPart | number: '1.0-0' }} ms</span>
+              }
               <span>page shown after {{ entry.shownMs }} ms</span>
               @if (entry.dataMs !== null) {
                 <span>its data after {{ entry.dataMs }} ms</span>
@@ -108,6 +119,7 @@ export class NavigationLog {
       clicked: null,
       shown: 0,
       settled: true,
+      firstPart: null,
     },
   ]);
 
@@ -132,7 +144,9 @@ export class NavigationLog {
         }))
         .sort((a, b) => a.start - b.start);
       const shownMs = Math.round(entry.shown - clicked);
-      const dataEnd = Math.round(spans.find(({ what }) => what === 'Data')?.end ?? 0);
+      const dataEnd = Math.round(
+        spans.find(({ what }) => what === (entry.firstPart === null ? 'Data' : 'HTML'))?.end ?? 0,
+      );
       return {
         ...entry,
         spans,
@@ -150,6 +164,11 @@ export class NavigationLog {
           what,
           from: (100 * start) / scale,
           width: (100 * (end - start)) / scale,
+          // How much of the bar went by before the first part was here.
+          first:
+            what === 'HTML' && entry.firstPart !== null
+              ? Math.min(100, (100 * entry.firstPart) / (end - start))
+              : null,
           ms: Math.round(end - start),
         })),
       }))
@@ -194,10 +213,11 @@ export class NavigationLog {
               n,
               url: report.url,
               by,
-              text: textFor(by, inner, report.speculated !== undefined),
+              text: textFor(by, inner, report),
               clicked,
               shown: performance.now(),
               settled: false,
+              firstPart: report.streamed ? (report.loadMs ?? 0) : null,
             },
           ];
         });
@@ -249,8 +269,15 @@ function sameOuterPage(from: string, to: string): boolean {
   return to.split('/').length > 3 && outer(from) === outer(to);
 }
 
-function textFor(by: 'server' | 'browser', inner: boolean, ahead: boolean): string {
-  if (ahead) {
+function textFor(
+  by: 'server' | 'browser',
+  inner: boolean,
+  { speculated, streamed }: NavigationReport,
+): string {
+  if (streamed) {
+    return 'The server sent this page before its data was there, and then the data.';
+  }
+  if (speculated !== undefined) {
     return 'The server was asked for this page before the click, while its link was in view.';
   }
   if (inner) {
