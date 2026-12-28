@@ -11,6 +11,11 @@
 > `@ngstream/design-system/pushbased-logo.svg?no-inline`, which Vite
 > turns into an asset URL (without `?no-inline` it inlines it as a `data:` URI,
 > which `NgOptimizedImage` rejects).
+>
+> `components.css` differs from the site in its transitions: only
+> `background-color` and `transform` are animated, which the compositor can run.
+> Colours, borders and shadows change at once, and a tertiary button's arrow is
+> moved by `transform`, not by a wider `column-gap`.
 
 Fast, maintainable web apps, built by Angular and Nx experts.
 

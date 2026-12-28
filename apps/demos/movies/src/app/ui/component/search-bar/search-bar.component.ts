@@ -23,35 +23,37 @@ type UiActions = {
   selector: 'ui-search-bar',
   template: `
     <!-- A search landmark, so screen readers can jump straight to it. -->
-    <form
-      role="search"
-      data-uf="q-form"
-      (submit)="ui.formSubmit($event)"
-      #form
-      class="form"
-      [tabIndex]="open() ? -1 : 0"
-      (focus)="ui.formClick($event)"
-    >
-      <!-- Closed, the form itself is the one tab stop; open, the button and input are. -->
-      <button
-        type="submit"
-        class="magnifier-button"
-        aria-label="Search for a movie"
-        [tabIndex]="open() ? 0 : -1"
+    <div class="field">
+      <form
+        role="search"
+        data-uf="q-form"
+        (submit)="ui.formSubmit($event)"
+        #form
+        class="form"
+        [tabIndex]="open() ? -1 : 0"
+        (focus)="ui.formClick($event)"
       >
-        <fast-svg name="search" size="1.125em" />
-      </button>
-      <input
-        data-uf="q"
-        aria-label="Search movies"
-        #searchInput
-        [tabIndex]="open() ? 0 : -1"
-        [value]="search()"
-        (change)="search.set(searchInput.value)"
-        placeholder="Search for a movie..."
-        class="input"
-      />
-    </form>
+        <!-- Closed, the form itself is the one tab stop; open, the button and input are. -->
+        <button
+          type="submit"
+          class="magnifier-button"
+          aria-label="Search for a movie"
+          [tabIndex]="open() ? 0 : -1"
+        >
+          <fast-svg name="search" size="1.125em" />
+        </button>
+        <input
+          data-uf="q"
+          aria-label="Search movies"
+          #searchInput
+          [tabIndex]="open() ? 0 : -1"
+          [value]="search()"
+          (change)="search.set(searchInput.value)"
+          placeholder="Search for a movie..."
+          class="input"
+        />
+      </form>
+    </div>
   `,
   styleUrl: 'search-bar.component.scss',
   host: {

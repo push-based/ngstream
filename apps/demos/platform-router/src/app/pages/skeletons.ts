@@ -9,12 +9,12 @@ import { Component } from '@angular/core';
   selector: 'demo-cards-skeleton',
   host: { style: 'display: contents' },
   template: `
-    <div class="part-head">
+    <div class="part-head sweep">
       <span class="bone bone--title"></span>
     </div>
     <ul class="cards" aria-hidden="true">
       @for (card of cards; track card) {
-        <li class="box">
+        <li class="box sweep">
           <span class="bone bone--line" style="width: 60%"></span>
           <span class="bone bone--text" style="width: 80%"></span>
         </li>
@@ -32,19 +32,19 @@ export class CardsSkeleton {
   styleUrl: './trail.css',
   host: { style: 'display: contents' },
   template: `
-    <div class="intro" aria-hidden="true">
+    <div class="intro sweep" aria-hidden="true">
       <span class="bone bone--text" style="width: 7rem"></span>
       <span class="bone bone--hero" style="width: min(24rem, 80%)"></span>
       <span class="bone bone--line" style="width: min(42rem, 100%)"></span>
       <span class="bone bone--line" style="width: min(30rem, 70%)"></span>
     </div>
     <div class="part" aria-hidden="true">
-      <div class="part-head">
+      <div class="part-head sweep">
         <span class="bone bone--title"></span>
       </div>
       <div class="facts">
         @for (fact of facts; track fact) {
-          <div class="box">
+          <div class="box sweep">
             <span class="bone bone--text" style="width: 4rem"></span>
             <span class="bone bone--line" style="width: 6rem"></span>
           </div>
@@ -63,12 +63,12 @@ export class TrailSkeleton {
   styleUrl: './trail.css',
   host: { style: 'display: contents' },
   template: `
-    <div class="part-head">
+    <div class="part-head sweep">
       <span class="bone bone--title"></span>
     </div>
     <ul class="reports" aria-hidden="true">
       @for (report of reports; track report) {
-        <li class="box">
+        <li class="box sweep">
           <span class="bone bone--line" style="width: 85%"></span>
           <span class="bone bone--text" style="width: 9rem"></span>
         </li>

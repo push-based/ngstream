@@ -367,6 +367,16 @@ together; the short version:
   servers and platforms it runs on, with their logos, and that is all: no code,
   numbers, limits or further drawings on it, and not the areas' tabs either. A
   feature's status on its card comes from `nav.ts`.
+- **Animations**: animate `transform`, `opacity`, `clip-path` and
+  `background-color` only, in every app, figure and figure's source. Chrome runs
+  those on the compositor; anything else (`background-position`, `color`,
+  `border-color`, `box-shadow`, `width`, `visibility`, `stroke-dashoffset`,
+  `offset-distance`) is painted each frame, and its Performance panel marks it
+  "Compositing failed". A colour of text or a border changes at once. A band of
+  light is an element that moves, one over a whole skeleton
+  (`movies/src/app/ui/component/skeleton/_skeleton.scss`), not a background in
+  each bone. What must not be reached while it is closed is
+  `interactivity: inert`, with `visibility` where that is not supported.
 - **Styles (demo and docs)**: both use the PushBased design system in
   `libs/design-system/` (read its `README.md`). Use its tokens and the
   `.pb-*` component classes and `.text-*` type styles; never hard-code colours,

@@ -382,17 +382,37 @@ main > :not(platform-router-outlet) {
   height: 1rem;
   max-width: 100%;
   border-radius: var(--radius-md);
-  background-color: color-mix(in srgb, var(--color-text-heading) 10%, transparent);
+  background-color: color-mix(in srgb, var(--color-text-heading) 14%, transparent);
+}
+
+/*
+ * A band that passes over the bones in an element. It has the colour of the
+ * surface behind them, so it is seen on the bones only, and it moves by
+ * `transform`, so the compositor runs it and nothing is painted again.
+ */
+.sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.sweep::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 50%;
   background-image: linear-gradient(
-    100deg,
-    transparent 30%,
-    color-mix(in srgb, var(--color-text-heading) 12%, transparent) 50%,
-    transparent 70%
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--sweep-surface, var(--color-surface)) 65%, transparent),
+    transparent
   );
-  background-size: 200% 100%;
-  /* One sweep across the page, not one for each bone. */
-  background-attachment: fixed;
+  pointer-events: none;
   animation: bone-sweep 1.6s linear infinite;
+}
+
+.box.sweep {
+  --sweep-surface: var(--color-surface-subtle);
 }
 
 .bone--text {
@@ -414,17 +434,17 @@ main > :not(platform-router-outlet) {
 
 @keyframes bone-sweep {
   from {
-    background-position: 200% 0;
+    transform: translateX(-100%);
   }
 
   to {
-    background-position: -200% 0;
+    transform: translateX(200%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bone {
-    animation: none;
+  .sweep::after {
+    content: none;
   }
 }
 

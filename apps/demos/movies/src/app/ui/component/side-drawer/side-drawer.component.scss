@@ -37,15 +37,18 @@
   }
 }
 
-// Below desktop width a closed drawer is only moved off screen. Hide it too,
-// so keyboard and screen reader users don't land on links they can't see.
-// Visibility flips after the slide-out ends, and at once when it opens.
+// Below desktop width a closed drawer is only moved off screen. Make it inert
+// too, so keyboard and screen reader users don't land on links they can't see.
+// `visibility` would need a transition of its own to wait for the slide-out,
+// which the compositor cannot run; a browser without `interactivity` hides the
+// drawer at once instead.
 @media screen and (width < 1298px) {
   .side-drawer:not(.opened) {
-    visibility: hidden;
-    transition:
-      transform var(--theme-anim-duration-short) var(--theme-anim-easing-easeOut),
-      visibility 0s linear var(--theme-anim-duration-short);
+    interactivity: inert;
+
+    @supports not (interactivity: inert) {
+      visibility: hidden;
+    }
   }
 }
 

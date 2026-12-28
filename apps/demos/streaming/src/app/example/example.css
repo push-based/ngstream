@@ -54,9 +54,7 @@ ul {
   border: 1px dashed var(--color-neutral-300);
   border-radius: var(--radius-lg);
   color: var(--color-neutral-600);
-  transition:
-    border-color 0.3s,
-    background-color 0.3s;
+  transition: background-color 0.3s;
 }
 
 .step--done {

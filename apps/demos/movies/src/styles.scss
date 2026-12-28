@@ -24,9 +24,6 @@ body {
 body {
   color: var(--palette-text-primary);
   background-color: var(--palette-background-default);
-  transition:
-    color var(--duration) var(--timing),
-    background-color var(--duration) var(--timing);
 
   // Containment makes `.content` a stacking context, which would trap an open
   // modal below the toolbar.

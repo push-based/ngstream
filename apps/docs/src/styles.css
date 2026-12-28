@@ -232,9 +232,7 @@ h2 .status {
   background: none;
   color: var(--color-neutral-600);
   cursor: pointer;
-  transition:
-    background-color 0.2s ease-out,
-    color 0.2s ease-out;
+  transition: background-color 0.2s ease-out;
 }
 
 .icon-btn:hover {
@@ -655,22 +653,25 @@ details[open] > summary.sidebar-title::after {
     box-shadow: var(--shadow-md);
     overscroll-behavior: contain;
     /* Hidden from the keyboard and from screen readers too, not only from view. */
-    visibility: hidden;
+    /* Closed, nobody can reach it. Where that is not known, it is hidden at once. */
+    interactivity: inert;
     opacity: 0;
     transform: translateY(calc(-1 * var(--space-2)));
     transition:
       opacity 0.15s ease-out,
-      transform 0.15s ease-out,
-      visibility 0s linear 0.15s;
+      transform 0.15s ease-out;
+  }
+
+  @supports not (interactivity: inert) {
+    .sidebar:not(.sidebar--open) {
+      visibility: hidden;
+    }
   }
 
   .sidebar--open {
-    visibility: visible;
+    interactivity: auto;
     opacity: 1;
     transform: none;
-    transition:
-      opacity 0.15s ease-out,
-      transform 0.15s ease-out;
   }
 
   /* A finger needs more to aim at than a pointer: 44px a link or a title. */

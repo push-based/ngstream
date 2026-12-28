@@ -11,7 +11,7 @@ import { MovieListSkeletonComponent } from '../../ui/pattern/movie-list/movie-li
   imports: [BillboardSkeletonComponent, MovieListSkeletonComponent],
   selector: 'ct-movies-list-skeleton',
   template: `
-    <span class="heading" aria-hidden="true"></span>
+    <div class="heading" aria-hidden="true"><span></span></div>
     @if (billboard()) {
       <ui-billboard-skeleton />
     }

@@ -36,12 +36,7 @@ body {
   font-weight: 600;
   line-height: 1.25rem;
   padding: var(--space-2-5) var(--space-4);
-  transition:
-    background-color 0.2s ease-out,
-    color 0.2s ease-out,
-    box-shadow 0.2s ease-out,
-    border-color 0.2s ease-out,
-    column-gap 0.2s ease-out;
+  transition: background-color 0.2s ease-out;
 }
 .pb-btn:hover {
   background-color: var(--btn-bg-hover, var(--btn-bg));
@@ -84,12 +79,10 @@ body {
 }
 .pb-btn-tertiary .pb-arrow {
   color: var(--color-neutral-400);
-  transition: color 0.2s ease-out;
-}
-.pb-btn-tertiary:hover {
-  column-gap: var(--space-2);
+  transition: transform 0.2s ease-out;
 }
 .pb-btn-tertiary:hover .pb-arrow {
+  transform: translateX(var(--space-1));
   color: var(--color-primary-600);
 }
 
@@ -118,10 +111,7 @@ body {
   box-shadow: 0 0 0 2px transparent;
   outline: none;
   padding: var(--space-2) var(--space-3);
-  transition:
-    box-shadow 0.15s,
-    border-color 0.15s,
-    background 0.15s;
+  transition: background-color 0.15s;
 }
 .pb-input::placeholder {
   color: var(--color-neutral-500);

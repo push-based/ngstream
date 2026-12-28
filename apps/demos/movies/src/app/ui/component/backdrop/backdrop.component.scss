@@ -1,8 +1,10 @@
 @use '../../token/mixins/flex';
 
 :host {
-  visibility: hidden;
+  // Closed, it is transparent and lets clicks through. Not `visibility: hidden`:
+  // that hides it at once, and it would never be seen to fade out.
   opacity: 0;
+  pointer-events: none;
   position: fixed;
   z-index: var(--theme-backdrop-zIndex);
   @include flex.d-flex-vh;
@@ -16,6 +18,6 @@
 }
 
 :host.opened {
-  visibility: visible;
   opacity: 1;
+  pointer-events: auto;
 }

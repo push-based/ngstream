@@ -67,6 +67,10 @@
 
 // --- The skeleton: a review's box, with a name and three lines ---
 
+.reviews--skeleton {
+  @include skeleton.sweep;
+}
+
 .bone {
   @include skeleton.bone;
 }
