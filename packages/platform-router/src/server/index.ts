@@ -1,4 +1,5 @@
 export {
+  type FragmentResponseOptions,
   type PlatformRouterHandlerOptions,
   acceptsFragmentParts,
   createPlatformRouterHandler,
@@ -15,10 +16,14 @@ export {
   FRAGMENT_BUILD_HEADER,
   FRAGMENT_ONLY_HEADER,
   FRAGMENT_PREFIX,
+  FRAGMENT_SKELETON_HEADER,
   FRAGMENT_STREAM_TYPE,
   type FragmentChunk,
+  type FragmentContent,
+  type FragmentPart,
   type FragmentPayload,
   type FragmentRequest,
   type ResourcesPayload,
   type TransferredResources,
 } from '../shared/protocol';
+export { type RouteSkeletonOptions, routeSkeleton, skeletonKey } from '../shared/skeleton';

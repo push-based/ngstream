@@ -97,6 +97,25 @@ on the server only: the browser never runs the function, and asks the server for
 the values when it needs new ones. That is for a loader that reads a database or
 uses a secret.
 
+A click does not have to wait for the server. A route whose data does not hold
+the navigation up says that its loading state is the same for every URL, and a
+link says that its page may be fetched ahead:
+
+```ts
+// The route: its resources are nonBlocking(), its page shows @placeholder blocks
+{ path: 'trail/:id', component: TrailPage, resources: trailResources, data: routeSkeleton() }
+```
+
+```html
+<!-- With SpeculateLink in the component's imports -->
+<a routerLink="/trail/3" speculate>Larch Saddle</a>
+```
+
+While the link is in view, the browser fetches the route's skeleton, once for
+all its links, and has the server render the page for the link's URL. A click
+shows the page without a request. `speculate="hover"`, `speculate="never"` and
+`speculate()` in a route's `data` say when each half is fetched.
+
 An app that prerenders its pages needs no server for a click: with
 `fetchFragmentFromPage` as its `FRAGMENT_LOADER`, the fragment is cut out of the
 page's own file.

@@ -31,6 +31,7 @@ import {
   type RouterStateSnapshot,
 } from '@angular/router';
 import {
+  type JoinedStream,
   SERVER_REQUEST_TRACKER,
   STREAM_HYDRATION_CLIENT,
   type StreamChunk,
@@ -40,12 +41,9 @@ import {
 } from '@push-based/ngstream-core';
 import {
   FRAGMENT_BUILD,
-  FRAGMENT_BUILD_HEADER,
   FRAGMENT_ONLY_HEADER,
-  FRAGMENT_STREAM_TYPE,
   type FragmentChunk,
   type FragmentPayload,
-  type FragmentRequest,
   NGH,
   RESOURCES_KEY,
   type ResourcesPayload,
@@ -58,6 +56,8 @@ import {
   SENT_RESOURCES,
   transferKey,
 } from '../shared/transfer-resources';
+import { FETCH_TIMEOUT, FRAGMENT_LOADER } from './fragment-loader';
+import { SPECULATION } from './speculation';
 import { PLATFORM_ROUTER_OPTIONS } from './provide-platform-router';
 import {
   type RenderOn,
@@ -137,128 +137,8 @@ interface StreamRuntimeCounter {
   n: number;
 }
 
-/**
- * Fetches the fragment for a page URL (path and query), or null when there is
- * none. `signal` aborts when the navigation it is for has been given up, and,
- * for a fragment that comes in parts, when its page has gone again.
- * `request` is what goes to the server with it, when there is something to
- * send: the values of resources with `transferResources(…, { toServer: true })`.
- *
- * A fragment that comes in parts resolves with the first of them: the rest is
- * its `chunks`, read as they arrive.
- */
-export type FragmentLoader = (
-  url: string,
-  signal?: AbortSignal,
-  request?: FragmentRequest,
-) => Promise<FragmentPayload | null>;
-
-/**
- * How long `fetchFragment` waits for the server, in milliseconds. The router
- * holds the navigation while it does; past this, the route is rendered here.
- * What follows the first part of a fragment that comes in parts is not waited
- * for by anyone, and has the server's own limit.
- */
-const FETCH_TIMEOUT = 10_000;
-
-/** Asks the server for the fragment: what `FRAGMENT_LOADER` does unless told otherwise. */
-export const fetchFragment: FragmentLoader = async (url, signal, request) => {
-  const fetching = new AbortController();
-  const giveUp = (): void => fetching.abort();
-  if (signal?.aborted === true) {
-    giveUp();
-  } else {
-    signal?.addEventListener('abort', giveUp, { once: true });
-  }
-  const timer = setTimeout(giveUp, FETCH_TIMEOUT);
-  const ask = (body?: string): Promise<Response> =>
-    fetch(fragmentUrl(url), {
-      ...(body === undefined ? {} : { method: 'POST', body }),
-      headers: {
-        accept: `${FRAGMENT_STREAM_TYPE}, application/json`,
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(FRAGMENT_BUILD === null ? {} : { [FRAGMENT_BUILD_HEADER]: FRAGMENT_BUILD }),
-      },
-      signal: fetching.signal,
-    });
-
-  try {
-    let response = await ask(request === undefined ? undefined : JSON.stringify(request));
-    if (request !== undefined && (response.status === 413 || response.status === 405)) {
-      // More than the server takes, or a server that takes nothing: it loads
-      // what was sent itself.
-      response = await ask();
-    }
-    if (response.status !== 200) {
-      return null;
-    }
-    const type = response.headers.get('content-type') ?? '';
-    if (response.body === null || !type.startsWith(FRAGMENT_STREAM_TYPE)) {
-      return (await response.json()) as FragmentPayload;
-    }
-
-    const lines = readLines(response.body);
-    const first = await lines.next();
-    if (first.done === true) {
-      return null;
-    }
-    const payload = JSON.parse(first.value) as FragmentPayload;
-    payload.chunks = readChunks(lines);
-    return payload;
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
-/** A response body, a line at a time. When reading stops early, so does the response. */
-async function* readLines(body: ReadableStream<Uint8Array>): AsyncGenerator<string, void, void> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let rest = '';
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      rest += done ? decoder.decode() : decoder.decode(value, { stream: true });
-      for (let end = rest.indexOf('\n'); end >= 0; end = rest.indexOf('\n')) {
-        const line = rest.slice(0, end);
-        rest = rest.slice(end + 1);
-        if (line !== '') {
-          yield line;
-        }
-      }
-      if (done) {
-        break;
-      }
-    }
-    if (rest.trim() !== '') {
-      yield rest;
-    }
-  } finally {
-    void reader.cancel().catch(() => undefined);
-  }
-}
-
-/** The lines after a fragment's first: a part on each. */
-async function* readChunks(
-  lines: AsyncIterable<string>,
-): AsyncGenerator<FragmentChunk, void, void> {
-  for await (const line of lines) {
-    yield JSON.parse(line) as FragmentChunk;
-  }
-}
-
 /** What ends a stream whose server did not: it lets go of the requests that were held for it. */
 const ENDED_EARLY: StreamChunk = { b: [], s: {}, p: [], done: true, aborted: true };
-
-/**
- * How fragments are fetched. The default asks the server each time; provide
- * another to answer from somewhere else, such as what a prefetch has already
- * brought in.
- */
-export const FRAGMENT_LOADER = new InjectionToken<FragmentLoader>('FRAGMENT_LOADER', {
-  providedIn: 'root',
-  factory: () => fetchFragment,
-});
 
 /**
  * Fetches what the resources of the routes with `loadOn: 'server'` hold at a
@@ -329,6 +209,13 @@ export interface NavigationReport {
    * and its `@defer` blocks were filled in as their data came in.
    */
   streamed?: boolean;
+  /**
+   * What was here before the click, when something was: see `Speculation`.
+   * `skeleton`: the route's skeleton, which the router showed without waiting
+   * for the server; the page was asked for with the click. `content`: the
+   * page had been asked for ahead as well.
+   */
+  speculated?: 'skeleton' | 'content';
 }
 
 /** A fragment whose data Angular now holds, about to be hydrated. */
@@ -355,6 +242,15 @@ interface StagedFragment {
   held: boolean;
   /** Aborts the request, which is still open while the fragment's parts arrive. */
   fetching: AbortController;
+  /** What was here before the click, when something was. */
+  speculated?: 'skeleton' | 'content';
+  /**
+   * For a fragment in parts: holds the browser's requests back from the moment
+   * the fragment is here. The routes' resources are made before an outlet
+   * takes the fragment, and a request of theirs must not get ahead of the
+   * server's.
+   */
+  requests: JoinedStream | null;
 }
 
 /** Reads what the root outlet's `renderOn` says now. */
@@ -427,6 +323,7 @@ export class PlatformRouter {
   private readonly injector = inject(EnvironmentInjector);
   private readonly document = inject(DOCUMENT);
   private readonly load = inject(FRAGMENT_LOADER);
+  private readonly speculation = inject(SPECULATION);
   private readonly loadValues = inject(RESOURCES_LOADER);
   private readonly options = inject(PLATFORM_ROUTER_OPTIONS);
   private readonly transfer = inject(RESOURCE_TRANSFER);
@@ -585,16 +482,17 @@ export class PlatformRouter {
 
     // What the routes that stay hold, for the server to start from.
     const held = this.transfer.collect(state.root, 'server', this.staysAsItIs(state.root));
-    const fetching = new AbortController();
+    const request = held.length === 0 ? undefined : { resources: held };
+    // What was fetched ahead of this click, if anything: with the route's
+    // skeleton there is nothing to wait for.
+    const ahead = this.speculation.take(url, state.root, request);
+    const fetching = ahead?.fetching ?? new AbortController();
     this.fetching = fetching;
     const started = performance.now();
     let payload: FragmentPayload | null = null;
     try {
-      payload = await this.load(
-        url,
-        fetching.signal,
-        held.length === 0 ? undefined : { resources: held },
-      );
+      payload =
+        ahead === null ? await this.load(url, fetching.signal, request) : await ahead.payload;
     } catch (error) {
       if (!fetching.signal.aborted) {
         console.warn('[platform-router] no fragment, the route is rendered here', error);
@@ -627,6 +525,8 @@ export class PlatformRouter {
       decidedBy,
       held: true,
       fetching,
+      ...(ahead === null ? {} : { speculated: ahead.speculated }),
+      requests: payload.chunks === undefined ? null : this.streams.join([], payload.pending ?? []),
     };
     // Now, and not when the outlet takes the fragment: the router runs the
     // routes' own resolvers after this one, and their resources after those.
@@ -704,6 +604,7 @@ export class PlatformRouter {
     this.staged = null;
     // Whatever of it is still arriving is not needed.
     staged?.fetching.abort();
+    staged?.requests?.leave();
     if (staged?.held === true) {
       this.release();
     }
@@ -796,6 +697,8 @@ export class PlatformRouter {
       adopted = this.takeIn(payload, component, staged);
       return adopted;
     } finally {
+      // The fragment's own stream holds its requests by now, if it has one.
+      staged?.requests?.leave();
       // Not used after all: what it brought goes when nothing can ask for it any more.
       if (adopted === null && staged?.held === true) {
         this.release();
@@ -821,6 +724,7 @@ export class PlatformRouter {
               loadMs: staged.loadMs,
               markupLength: payload.markup.length,
               ...(payload.chunks === undefined ? {} : { streamed: true }),
+              ...(staged.speculated === undefined ? {} : { speculated: staged.speculated }),
             }
           : {
               url: staged.url,

@@ -5,19 +5,30 @@ import {
   FRAGMENT_BUILD_HEADER,
   FRAGMENT_ONLY_HEADER,
   FRAGMENT_PREFIX,
+  FRAGMENT_SKELETON_HEADER,
   FRAGMENT_STREAM_TYPE,
   type FragmentChunk,
+  type FragmentContent,
   type FragmentPayload,
   type FragmentRequest,
 } from '../shared/protocol';
 import { loadRouteResources, renderFragment } from './render-fragment';
 
 /**
- * One URL has several answers: a fragment, whole or in parts, and values only,
- * told apart by request headers. Nothing should store any of them; a cache
- * that does is told to keep them apart.
+ * One URL has several answers: a fragment, whole, in parts or one half of it,
+ * and values only, told apart by request headers. Nothing should store any of
+ * them but a skeleton; a cache that does is told to keep them apart.
  */
-const VARY = `accept, ${FRAGMENT_ONLY_HEADER}, ${FRAGMENT_BUILD_HEADER}`;
+const VARY = `accept, ${FRAGMENT_ONLY_HEADER}, ${FRAGMENT_BUILD_HEADER}, ${FRAGMENT_SKELETON_HEADER}`;
+
+/** How many skeletons a handler keeps: one for each route, and each value a route varies by. */
+const MAX_SKELETONS = 200;
+
+interface KeptSkeleton {
+  payload: FragmentPayload;
+  /** When it is no longer served, in milliseconds since the epoch. */
+  until: number;
+}
 
 export interface PlatformRouterHandlerOptions {
   /** The application's server config: the one the page is rendered with. */
@@ -49,6 +60,20 @@ export interface PlatformRouterHandlerOptions {
    * answered that way in any case. Default: `true`.
    */
   stream?: boolean;
+  /**
+   * How long a route's skeleton may be kept, in seconds: by this handler, in
+   * memory, and by the browser and whatever is in between, which the response
+   * allows with `Cache-Control: public, max-age`. A skeleton that is kept
+   * costs no render.
+   *
+   * A skeleton is kept for a route and a host, and sent to every visitor. It
+   * has no API data in it, since its requests are never made, and this
+   * handler's render does not see the request, so it cannot differ by cookie.
+   * It does have whatever else the page shows without data, and stays as it
+   * was for this long when that changes. Default: `0`, every skeleton is
+   * rendered when it is asked for and sent with `no-store`.
+   */
+  skeletonMaxAge?: number;
 }
 
 /**
@@ -63,6 +88,12 @@ export interface PlatformRouterHandlerOptions {
  * values of the route resources that load on the server only, and no markup:
  * what a browser asks when it needs them and no fragment is coming.
  *
+ * With `x-fragment-only: skeleton` or `content` it is answered with one half
+ * of the fragment, for a route with `routeSkeleton()`: what the page shows
+ * before its data is there, which is the same for every URL of the route, or
+ * what follows that for this URL. See `renderFragment`'s `part`. A route
+ * without a skeleton answers `404`.
+ *
  * Returns null for a request that is not for a fragment, so it can sit in
  * front of the page handler:
  *
@@ -74,6 +105,7 @@ export function createPlatformRouterHandler(
   options: PlatformRouterHandlerOptions,
 ): (request: Request) => Promise<Response> | null {
   const allowedHosts = new Set<string>(options.allowedHosts);
+  const skeletons = new Map<string, KeptSkeleton>();
 
   return (request) => {
     const url = new URL(request.url);
@@ -81,7 +113,7 @@ export function createPlatformRouterHandler(
       return null;
     }
 
-    return respond(request, url, options, allowedHosts);
+    return respond(request, url, options, allowedHosts, skeletons);
   };
 }
 
@@ -90,6 +122,7 @@ async function respond(
   url: URL,
   options: PlatformRouterHandlerOptions,
   allowedHosts: ReadonlySet<string>,
+  skeletons: Map<string, KeptSkeleton>,
 ): Promise<Response> {
   if (!ɵisHostAllowed(url.hostname, allowedHosts)) {
     return new Response('Forbidden.', { status: 403 });
@@ -100,9 +133,11 @@ async function respond(
   const page = new URL(url);
   page.pathname = url.pathname.slice(FRAGMENT_PREFIX.length) || '/';
 
-  if (request.headers.get(FRAGMENT_ONLY_HEADER) === 'resources') {
+  const only = request.headers.get(FRAGMENT_ONLY_HEADER);
+  if (only === 'resources') {
     return respondWithValues(page, options);
   }
+  const part = only === 'skeleton' || only === 'content' ? only : undefined;
 
   const build = request.headers.get(FRAGMENT_BUILD_HEADER);
   if (FRAGMENT_BUILD !== null && build !== null && build !== FRAGMENT_BUILD) {
@@ -125,6 +160,24 @@ async function respond(
     }
   }
 
+  const keepFor = part === 'skeleton' ? Math.max(0, options.skeletonMaxAge ?? 0) : 0;
+  // What the browser expects to get. Only its own answer depends on it: a
+  // skeleton is kept under the name the server's own router gave it.
+  const named = keepFor > 0 ? request.headers.get(FRAGMENT_SKELETON_HEADER) : null;
+  // By host as well: an application served from two may not look the same on both.
+  const expected = named === null ? null : `${page.host} ${named}`;
+  if (expected !== null) {
+    const kept = skeletons.get(expected);
+    if (kept !== undefined && kept.until > Date.now()) {
+      return fragmentResponse(
+        { ...kept.payload, url: page.pathname + page.search },
+        // What is left of its time, so nothing keeps it for longer than this does.
+        { maxAge: Math.max(1, Math.floor((kept.until - Date.now()) / 1000)) },
+      );
+    }
+    skeletons.delete(expected);
+  }
+
   try {
     const fragment = await renderFragment({
       config: options.config,
@@ -133,12 +186,27 @@ async function respond(
       // Whatever else it is, `ResourceTransfer` takes nothing from it.
       ...(Array.isArray(sent?.resources) ? { resources: sent.resources } : {}),
       stream: options.stream !== false && acceptsFragmentParts(request),
+      ...(part === undefined ? {} : { part }),
     });
     if (fragment === null) {
       // The browser renders the route itself, as it would without fragments.
-      return new Response('No fragment.', { status: 404 });
+      return new Response(part === undefined ? 'No fragment.' : `No ${part}.`, { status: 404 });
     }
 
+    if (keepFor > 0 && 'skeleton' in fragment && fragment.skeleton !== undefined) {
+      if (skeletons.size >= MAX_SKELETONS) {
+        // The one that has been there longest.
+        const oldest = skeletons.keys().next();
+        if (oldest.done !== true) {
+          skeletons.delete(oldest.value);
+        }
+      }
+      skeletons.set(`${page.host} ${fragment.skeleton}`, {
+        payload: fragment,
+        until: Date.now() + keepFor * 1000,
+      });
+      return fragmentResponse(fragment, { maxAge: keepFor });
+    }
     return fragmentResponse(fragment);
   } catch (error) {
     console.error('[platform-router] render failed, the browser renders the route itself', error);
@@ -212,26 +280,49 @@ export function acceptsFragmentParts(request: Request): boolean {
   return (request.headers.get('accept') ?? '').toLowerCase().includes(FRAGMENT_STREAM_TYPE);
 }
 
+/** What `fragmentResponse()` can be told about the response. */
+export interface FragmentResponseOptions {
+  /**
+   * For a skeleton: how long it may be kept, in seconds, by the browser and by
+   * whatever is in between. The response then says `Cache-Control: public,
+   * max-age`. Without it, and for anything but a skeleton, it is `no-store`.
+   */
+  maxAge?: number;
+}
+
 /**
  * The response for what `renderFragment()` resolved with: JSON for a fragment
- * that is whole, and for one in parts a line of JSON for each part, written
- * as the render produces them. Always with `Cache-Control: no-store`, since a
- * fragment is as personal as the page it is part of, and with `Vary`, since
- * the same URL answers a request for values only.
+ * that is whole and for a skeleton, and for a fragment in parts, or its
+ * content alone, a line of JSON for each part, written as the render produces
+ * them. With `Cache-Control: no-store`, since a fragment is as personal as the
+ * page it is part of, unless it is a skeleton and `maxAge` says otherwise;
+ * and with `Vary`, since the same URL answers a request for values only.
  */
-export function fragmentResponse(fragment: FragmentPayload): Response {
+export function fragmentResponse(
+  fragment: FragmentPayload | FragmentContent,
+  options: FragmentResponseOptions = {},
+): Response {
   const { chunks, ...first } = fragment;
-  return new Response(chunks === undefined ? JSON.stringify(first) : lines(first, chunks), {
+  // The content of a fragment is lines, even when one is all there is.
+  const inLines = chunks !== undefined || !('markup' in fragment);
+  const kept =
+    'skeleton' in fragment && fragment.skeleton !== undefined && (options.maxAge ?? 0) > 0;
+  return new Response(inLines ? lines(first, chunks ?? NO_CHUNKS) : JSON.stringify(first), {
     headers: {
-      'content-type':
-        chunks === undefined
-          ? 'application/json;charset=utf-8'
-          : `${FRAGMENT_STREAM_TYPE};charset=utf-8`,
-      'cache-control': 'no-store',
+      'content-type': inLines
+        ? `${FRAGMENT_STREAM_TYPE};charset=utf-8`
+        : 'application/json;charset=utf-8',
+      'cache-control': kept ? `public, max-age=${Math.floor(options.maxAge ?? 0)}` : 'no-store',
       vary: VARY,
     },
   });
 }
+
+const NO_CHUNKS: AsyncIterable<FragmentChunk> = {
+  [Symbol.asyncIterator]: () => ({
+    next: () => Promise.resolve({ done: true, value: undefined }),
+  }),
+};
 
 /**
  * A fragment that is sent in parts, as a body: one JSON value on each line,
@@ -241,7 +332,7 @@ export function fragmentResponse(fragment: FragmentPayload): Response {
  * pace, as a page's does, and what it produced waits in the stream.
  */
 function lines(
-  first: FragmentPayload,
+  first: FragmentPayload | FragmentContent,
   chunks: AsyncIterable<FragmentChunk>,
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();

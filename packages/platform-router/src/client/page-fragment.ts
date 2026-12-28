@@ -1,5 +1,5 @@
 import { type FragmentPayload, NGH } from '../shared/protocol';
-import type { FragmentLoader } from './platform-router';
+import type { FragmentLoader } from './fragment-loader';
 
 type SerializedView = Record<string, unknown>;
 type SerializedDeferBlock = Record<string, unknown>;

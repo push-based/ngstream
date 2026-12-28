@@ -22,11 +22,28 @@ export const FRAGMENT_BUILD_HEADER = 'x-fragment-build';
 export const FRAGMENT_STREAM_TYPE = 'application/x-ndjson';
 
 /**
- * The request header a browser asks with for less than a fragment. With
- * `resources`: the values of the route resources that load on the server only,
- * and no markup; the answer is a `ResourcesPayload`.
+ * The request header a browser asks with for less than a fragment.
+ *
+ *  - `resources`: the values of the route resources that load on the server
+ *    only, and no markup; the answer is a `ResourcesPayload`.
+ *  - `skeleton`: the routed component as it is before any of its data is
+ *    there, for a route with `routeSkeleton()`; the answer is a
+ *    `FragmentPayload` with `skeleton` and `mark`, as JSON.
+ *  - `content`: what follows that skeleton for this URL; the answer is a
+ *    `FragmentContent` on the first line, and a `FragmentChunk` on each line
+ *    after it.
  */
 export const FRAGMENT_ONLY_HEADER = 'x-fragment-only';
+
+/** The two halves a fragment can be asked for in: see `FRAGMENT_ONLY_HEADER`. */
+export type FragmentPart = 'skeleton' | 'content';
+
+/**
+ * The request header a browser names the skeleton in that it expects: what
+ * `skeletonKey()` gave it for the URL. A server that keeps skeletons looks one
+ * up by it, and so answers without a render.
+ */
+export const FRAGMENT_SKELETON_HEADER = 'x-fragment-skeleton';
 
 /** What `platformRouterBuild()` from `@push-based/ngstream-platform-router/vite` compiles in. */
 declare const __PLATFORM_ROUTER_BUILD__: string | undefined;
@@ -83,6 +100,36 @@ export interface FragmentPayload {
    * and the browser's loader reads them off the response as they arrive. It
    * can be read once.
    */
+  chunks?: AsyncIterable<FragmentChunk>;
+  /**
+   * Only on a skeleton: which one it is, as `skeletonKey()` names it on the
+   * server. `url` is then the URL it happened to be rendered at, and there is
+   * no `pending` and no `chunks`: the requests were never made.
+   */
+  skeleton?: string;
+  /**
+   * Only on a skeleton: a fingerprint of its markup and hydration data. The
+   * content for a URL carries the fingerprint of the skeleton it was rendered
+   * after, and only fits a skeleton with the same one.
+   */
+  mark?: string;
+}
+
+/**
+ * What a fragment is without its skeleton: the first line of the answer to a
+ * request with `x-fragment-only: content`. The `@defer` blocks follow, a
+ * `FragmentChunk` on each line, as they do for a fragment in parts.
+ */
+export interface FragmentContent {
+  /** The URL the server's router ended up on: path and query. */
+  url: string;
+  /** The build of the server that rendered it; see `FRAGMENT_BUILD`. */
+  build?: string;
+  /** The fingerprint of the skeleton these parts go into; see `FragmentPayload.mark`. */
+  mark: string;
+  /** The requests the server was making when it took the skeleton; see `FragmentPayload.pending`. */
+  pending: string[];
+  /** The parts, as for `FragmentPayload.chunks`. Not there when the skeleton is all there is. */
   chunks?: AsyncIterable<FragmentChunk>;
 }
 
