@@ -2414,6 +2414,22 @@ fetching ahead.
   the rest created.
 - Not run: a browser other than Chrome, and a real phone.
 
+### 22.6 Broken once since, and why
+
+The same day the skeletons got one band of light over all their bones in
+place of a moving background in each (commit 25673dc). The band is an
+element over the skeleton, clipped with `overflow: hidden` on the skeleton.
+`hidden` makes an element a formatting context of its own, so the margins
+inside it stopped collapsing with the margins around it: the list's skeleton
+put its grid 18 px lower than the list does (the grid's top margin, which runs
+into the billboard's bottom margin in the page), and the person's skeleton put
+the filmography 11 px lower. No `layout-shift` entry, since the skeleton is
+replaced; the frame sampler of 22.3 showed `727>709` and `917>906`.
+
+`overflow: clip` clips the same and leaves the margins alone. With it the
+walk has one position for each page type again, in six modes: 709, 1005 and
+906 at 1440x900, 454, 903 and 707 at 390x780, 764, 1079 and 975 at 1728x1000.
+
 ## 23. Fetching ahead where nothing can hover
 
 Asked on 2026-12-28: the movie browser's menu should fetch its pages when it
@@ -2514,10 +2530,9 @@ the hover and on screen 10 to 13 ms after the click.
 
 ### 24.4 Seen on the way, not from this
 
-The frame sampler of section 22 shows the list's skeleton 18 px and the
-person's 11 px taller than their pages where the browser shows a skeleton
-itself. The live site shows the same before this change: it came with the
-skeleton's one band of light (commit 25673dc).
+The frame sampler of section 22 showed the list's skeleton 18 px and the
+person's 11 px taller than their pages. The live site showed the same before
+this change. Section 22.6 has the cause and the fix.
 
 ## Not verified / open
 

@@ -389,10 +389,14 @@ main > :not(platform-router-outlet) {
  * A band that passes over the bones in an element. It has the colour of the
  * surface behind them, so it is seen on the bones only, and it moves by
  * `transform`, so the compositor runs it and nothing is painted again.
+ *
+ * `overflow: clip`, not `hidden`: `hidden` makes the element a formatting
+ * context of its own, and the margins inside it then stop collapsing with the
+ * margins around it, which makes a skeleton taller than the page it stands for.
  */
 .sweep {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .sweep::after {
