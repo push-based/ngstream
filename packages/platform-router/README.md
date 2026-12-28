@@ -116,6 +116,18 @@ all its links, and has the server render the page for the link's URL. A click
 shows the page without a request. `speculate="hover"`, `speculate="never"` and
 `speculate()` in a route's `data` say when each half is fetched.
 
+A page that is the same for every visitor does not have to be rendered for each.
+A route says for how long its page holds, and the server sends what it rendered
+for the first visitor to the ones after:
+
+```ts
+{ path: 'trail/:id', component: TrailPage, data: { ...routeSkeleton(), ...routeCache({ maxAge: 60 }) } }
+```
+
+On a Cloudflare Worker, pass the Worker's context to the handler as its second
+argument, so a render is finished and kept when its visitor leaves:
+`fragments(request, ctx)`.
+
 An app that prerenders its pages needs no server for a click: with
 `fetchFragmentFromPage` as its `FRAGMENT_LOADER`, the fragment is cut out of the
 page's own file.

@@ -26,6 +26,7 @@ From `@push-based/ngstream-platform-router`:
 | [`transferResources()`](../api/transfer-resources.md)          | Sends the values of a route's resources between server and browser             | A route's `resources`                   |
 | [`RESOURCES_LOADER`](../api/resources-loader.md)               | Replaces how the values of server-only resources are fetched                   | The app config's providers              |
 | [`routeSkeleton()`](../api/route-skeleton.md)                  | Says that a route's loading state is the same for every URL, so it can be kept | A route's `data`                        |
+| [`routeCache()`](../api/route-cache.md)                        | Says for how long a route's rendered page holds, so the server renders it once | A route's `data`                        |
 | [`speculate()`](../api/speculate.md)                           | Says when the links to a route have their page fetched ahead                   | A route's `data`                        |
 | [`SpeculateLink`](../api/speculate-link.md)                    | Has the page a link leads to fetched ahead of the click                        | On a `routerLink`                       |
 | [`SPECULATION`](../api/speculation.md)                         | Fetches a page ahead from code, and drops what is out of date                  | `inject()`, anywhere                    |
@@ -38,13 +39,14 @@ From `@push-based/ngstream-platform-router`:
 
 From `@push-based/ngstream-platform-router/server`:
 
-| API                                                                         | Description                                          | Where it goes                                       |
-| --------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------- |
-| [`createPlatformRouterHandler()`](../api/create-platform-router-handler.md) | Answers the browser's requests for fragments         | The server entry, in front of what renders pages    |
-| [`renderFragment()`](../api/render-fragment.md)                             | Renders one fragment                                 | A handler of your own                               |
-| [`acceptsFragmentParts()`](../api/render-fragment.md#the-two-helpers)       | Says whether a request can read a fragment in parts  | The same, as `renderFragment()`'s `stream`          |
-| [`fragmentResponse()`](../api/render-fragment.md#the-two-helpers)           | Makes the response for a fragment, whole or in parts | The same, for what `renderFragment()` resolved with |
-| [`loadRouteResources()`](../api/load-route-resources.md)                    | Loads a URL's server-only route resources            | A handler of your own                               |
+| API                                                                         | Description                                                 | Where it goes                                       |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------- |
+| [`createPlatformRouterHandler()`](../api/create-platform-router-handler.md) | Answers the browser's requests for fragments                | The server entry, in front of what renders pages    |
+| [`createFragmentStore()`](../api/create-fragment-store.md)                  | Keeps the answers for routes with `routeCache()`, in memory | The handler's `store` option                        |
+| [`renderFragment()`](../api/render-fragment.md)                             | Renders one fragment                                        | A handler of your own                               |
+| [`acceptsFragmentParts()`](../api/render-fragment.md#the-two-helpers)       | Says whether a request can read a fragment in parts         | The same, as `renderFragment()`'s `stream`          |
+| [`fragmentResponse()`](../api/render-fragment.md#the-two-helpers)           | Makes the response for a fragment, whole or in parts        | The same, for what `renderFragment()` resolved with |
+| [`loadRouteResources()`](../api/load-route-resources.md)                    | Loads a URL's server-only route resources                   | A handler of your own                               |
 
 ## In the build
 
@@ -87,6 +89,10 @@ interface FragmentPayload {
   skeleton?: string;
   /** On a skeleton only: a fingerprint of its markup and hydration data. */
   mark?: string;
+  /** With routeCache() on its routes: for how many seconds the server may send it again. */
+  maxAge?: number;
+  /** Not sent as a field: how old a kept answer was, from the response's Age header. */
+  age?: number;
 }
 
 interface FragmentContent {
@@ -98,6 +104,10 @@ interface FragmentContent {
   mark: string;
   /** The requests the server was making when it took the skeleton. */
   pending: string[];
+  /** As on a fragment. */
+  maxAge?: number;
+  /** As on a fragment: not sent as a field. */
+  age?: number;
   /** Not sent as a field: the parts that follow. Read once. */
   chunks?: AsyncIterable<FragmentChunk>;
 }
@@ -177,3 +187,8 @@ values of that header. `skeleton` asks for the route's skeleton: a
 the URL: `FRAGMENT_STREAM_TYPE`, a `FragmentContent` on the first line and a
 `FragmentChunk` on each line after it. A route without a skeleton answers both
 with `404`.
+
+A route with [`routeCache()`](../api/route-cache.md) has its answers kept by the
+handler. One that was kept is sent with `Age`, the seconds since its render
+ended, and `Cache-Control: public, max-age`; a render's answer has neither, and
+is `no-store`. A request with `Cache-Control: no-cache` is always rendered.

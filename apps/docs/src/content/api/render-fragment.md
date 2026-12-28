@@ -61,6 +61,13 @@ The render goes on until `chunks` has been read to its end, or until reading sto
 `chunks` is not a field to send as it is: write each part on a line of its own, which
 is what `fragmentResponse()` does.
 
+A fragment, and the content of one, has `maxAge` when every route in it says
+[`routeCache()`](route-cache.md): for how many seconds the answer may be sent
+again. `renderFragment()` keeps nothing itself.
+[`createPlatformRouterHandler()`](create-platform-router-handler.md) does, and a
+handler of your own that keeps answers has to go by the request too, when it
+passes the request to the render.
+
 ## One half of a fragment
 
 With `part`, the render holds every request back until the page's first part has

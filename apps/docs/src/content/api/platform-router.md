@@ -18,6 +18,7 @@ interface NavigationReport {
   markupLength?: number;
   streamed?: boolean;
   speculated?: 'skeleton' | 'content';
+  kept?: number;
 }
 ```
 
@@ -27,16 +28,17 @@ It is provided in root: inject it, and provide nothing.
 
 `last` is a signal. It is `null` until the first navigation, then a report:
 
-| Field          | Type                      | Description                                                                                                                                                                           |
-| -------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `url`          | `string`                  | The URL navigated to                                                                                                                                                                  |
-| `source`       | `'fragment' \| 'client'`  | `'fragment'` when the server rendered the page, `'client'` when the browser did                                                                                                       |
-| `reason`       | `string`                  | With `'client'`: why there was no fragment                                                                                                                                            |
-| `decidedBy`    | `string`                  | Which `renderOn` the navigation went by; see below                                                                                                                                    |
-| `loadMs`       | `number`                  | How long the fragment took to arrive, in milliseconds: its first part, when it came in parts                                                                                          |
-| `markupLength` | `number`                  | The size of its markup, in characters: of its first part, when it came in parts                                                                                                       |
-| `streamed`     | `boolean`                 | `true` when the fragment [came in parts](../platform-router/streaming.md). Not set otherwise                                                                                          |
-| `speculated`   | `'skeleton' \| 'content'` | What was [fetched ahead](../platform-router/fetch-ahead.md) of the click: the route's skeleton, with the content asked for at the click, or the content too. Not set when nothing was |
+| Field          | Type                      | Description                                                                                                                                                                                                                                                    |
+| -------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`          | `string`                  | The URL navigated to                                                                                                                                                                                                                                           |
+| `source`       | `'fragment' \| 'client'`  | `'fragment'` when the server rendered the page, `'client'` when the browser did                                                                                                                                                                                |
+| `reason`       | `string`                  | With `'client'`: why there was no fragment                                                                                                                                                                                                                     |
+| `decidedBy`    | `string`                  | Which `renderOn` the navigation went by; see below                                                                                                                                                                                                             |
+| `loadMs`       | `number`                  | How long the fragment took to arrive, in milliseconds: its first part, when it came in parts                                                                                                                                                                   |
+| `markupLength` | `number`                  | The size of its markup, in characters: of its first part, when it came in parts                                                                                                                                                                                |
+| `streamed`     | `boolean`                 | `true` when the fragment [came in parts](../platform-router/streaming.md). Not set otherwise                                                                                                                                                                   |
+| `speculated`   | `'skeleton' \| 'content'` | What was [fetched ahead](../platform-router/fetch-ahead.md) of the click: the route's skeleton, with the content asked for at the click, or the content too. Not set when nothing was                                                                          |
+| `kept`         | `number`                  | How many seconds ago the server rendered the fragment, when it sent an answer it had [kept](../platform-router/keep-pages.md): the navigation cost it no render. Not set for a render, and not when the content was still on its way as the skeleton was shown |
 
 ## Reasons
 

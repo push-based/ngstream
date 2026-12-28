@@ -227,6 +227,10 @@ request the page makes, whether the link is clicked or not.
 - **`'never'`** where a render is expensive or the data must be fresh at the
   click. The visitor still sees the skeleton at once.
 
+Where a page is the same for every visitor, let the server
+[keep it](keep-pages.md). Most pages that are fetched ahead are then answered
+from what an earlier visitor left, and cost no render and no API request.
+
 For a whole route, say it once on the route:
 
 ```ts
@@ -281,6 +285,10 @@ short:
 
 A skeleton has no data in it, so it does not age. It is kept until the tab is
 closed or the app is deployed anew.
+
+A page of a route with [`routeCache()`](../api/route-cache.md) is held for as
+long as the server keeps it, when that is longer than `maxAge`: asking again
+would bring the same answer.
 
 ## Fetch a page from code
 

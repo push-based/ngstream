@@ -802,3 +802,25 @@ declared: a piece's render only sees the request values it named
 
 Until step 5 this stays in `docs/`. The demos in `apps/demos` run the published
 packages, and none of this is in them.
+
+### What has been built since
+
+On 2026-12-28, in `packages/platform-router`, for the one level it has:
+
+- Step 8, as a route's skeleton and links that fetch ahead:
+  [`fragment-navigation.md`](../partial-html-updates/fragment-navigation.md),
+  section 16.
+- Step 7, as `routeCache()` and the handler's store: section 17 of the same
+  record. One render per missing page, and requests for it joined.
+
+What is left of this document, in the order it is planned:
+
+1. A content render that does not make the skeleton again. Measure first: the
+   skeleton is 13 to 23 ms of a content render's 94 on the movie browser's
+   Worker, so the gain is bounded by that.
+2. A kept shell on a page load: the document as the stored shell with the
+   page's fragment switched in, and no Angular on the server when both are
+   stored.
+3. Pieces at deeper levels: an outlet below the root that takes a fragment, a
+   key and a lifetime per level, and a click that fetches only the levels that
+   change.

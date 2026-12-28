@@ -18,6 +18,7 @@ import { AnalogReplay } from '../figures/analog-replay';
 import { AnalogSteps } from '../figures/analog-steps';
 import { AnalogTimeline } from '../figures/analog-timeline';
 import { FetchAhead } from '../figures/fetch-ahead';
+import { KeptPages } from '../figures/kept-pages';
 import { FIGURES, type FigureName } from '../figures/names';
 import { PieceArrival } from '../figures/piece-arrival';
 import { PieceClick } from '../figures/piece-click';
@@ -42,6 +43,7 @@ import { headlineOf, referenceOf, setupsOf } from './nav';
     Navigation,
     NgTemplateOutlet,
     FetchAhead,
+    KeptPages,
     PieceArrival,
     PieceClick,
     PieceRenderers,

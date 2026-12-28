@@ -22,6 +22,7 @@ export const FIGURES = [
   'piece-arrival',
   'piece-click',
   'fetch-ahead',
+  'kept-pages',
 ] as const;
 
 export type FigureName = (typeof FIGURES)[number];
