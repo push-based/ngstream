@@ -140,6 +140,15 @@ import { DELAYS } from '../demo-backend';
             which server markup alone would not.
           </p>
         </li>
+        <li class="box">
+          <h3 class="text-card-title">Load a page twice</h3>
+          <p>
+            Open <a routerLink="/today">Today</a> and reload it. The server keeps the header and
+            this page's log, and sends them before it has rendered the page, whose data takes
+            {{ delays.today }} ms. Reload a trail within a minute, and nothing is rendered at all.
+            The log's first entry says which it was.
+          </p>
+        </li>
       </ul>
     </section>
 

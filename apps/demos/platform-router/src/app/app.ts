@@ -42,6 +42,9 @@ const REPO = 'https://github.com/push-based/ngstream';
             [speculate]="ahead()"
             >Trails</a
           >
+          <a routerLink="/today" routerLinkActive ariaCurrentWhenActive="page" [speculate]="ahead()"
+            >Today</a
+          >
           <a routerLink="/how" routerLinkActive ariaCurrentWhenActive="page" [speculate]="ahead()"
             >How it works</a
           >

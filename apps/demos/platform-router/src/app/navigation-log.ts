@@ -76,7 +76,7 @@ export class NavigationLog {
               n,
               url: event.urlAfterRedirects,
               source: 'document',
-              text: 'The page load. The server streamed a whole document, and Angular hydrated it.',
+              text: describePageLoad(),
               shownMs: null,
               requests: null,
               fragment: null,
@@ -100,6 +100,45 @@ export class NavigationLog {
       });
     });
   }
+}
+
+/** `kept; age=12` → 12; null for anything that was rendered. */
+const ageOf = (from: string): number | null => {
+  const age = /^kept; age=(\d+)$/.exec(from)?.[1];
+  return age === undefined ? null : Number(age);
+};
+
+/**
+ * What the page load's document was made of. The server says so in the
+ * response's `Server-Timing` header, which a page can read off its navigation
+ * entry: a `shell` and a `page`, each rendered for this request or kept from
+ * an earlier one.
+ */
+function describePageLoad(): string {
+  const [entry] = performance.getEntriesByType('navigation');
+  const from = (name: string): string | undefined =>
+    (entry as PerformanceNavigationTiming | undefined)?.serverTiming?.find(
+      (timing) => timing.name === name,
+    )?.description;
+  const shell = from('shell');
+  const page = from('page');
+  if (shell === undefined || page === undefined) {
+    return 'The page load. The server rendered a whole document and streamed it, and Angular hydrated it.';
+  }
+
+  const shellAge = ageOf(shell);
+  const pageAge = ageOf(page);
+  const around =
+    shellAge === null
+      ? 'The server rendered the header and this log once, and keeps them for the next page load.'
+      : `The server did not render the header and this log: it had kept them, ${shellAge} s old.`;
+  const inside =
+    pageAge !== null
+      ? `It had kept this page too, ${pageAge} s old, so nothing was rendered for this page load.`
+      : page === 'after-shell'
+        ? 'It sent them before this page was ready, and the page followed in the same response.'
+        : 'It rendered this page alone and put it in.';
+  return `The page load. ${around} ${inside} Angular hydrated the document.`;
 }
 
 function describe(
