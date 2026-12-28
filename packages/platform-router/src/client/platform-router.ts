@@ -19,6 +19,7 @@ import {
 import { provideClientHydration } from '@angular/platform-browser';
 import {
   type ActivatedRouteSnapshot,
+  type ChildrenOutletContexts,
   NavigationCancel,
   NavigationEnd,
   NavigationError,
@@ -57,6 +58,7 @@ import {
   transferKey,
 } from '../shared/transfer-resources';
 import { FETCH_TIMEOUT, FRAGMENT_LOADER } from './fragment-loader';
+import { FRAGMENT_OUTLETS } from './fragment-outlets';
 import { SPECULATION } from './speculation';
 import { PLATFORM_ROUTER_OPTIONS } from './provide-platform-router';
 import {
@@ -136,6 +138,12 @@ interface StreamRuntimeCounter {
   /** How long the runtime believes the page's hydration data is. */
   n: number;
 }
+
+/**
+ * How long a route is not asked for again, in milliseconds, after the server
+ * gave no fragment for it at a level below the root outlet's.
+ */
+const ASK_LEVEL_AGAIN_AFTER = 60_000;
 
 /** What ends a stream whose server did not: it lets go of the requests that were held for it. */
 const ENDED_EARLY: StreamChunk = { b: [], s: {}, p: [], done: true, aborted: true };
@@ -223,6 +231,12 @@ export interface NavigationReport {
    * was still on its way when the router showed its skeleton.
    */
   kept?: number;
+  /**
+   * Which route level the fragment was for, when not the root outlet's: 1 for
+   * the outlet in the page the root outlet shows, and so on. Everything above
+   * that level stayed as it was.
+   */
+  level?: number;
 }
 
 /** A fragment whose data Angular now holds, about to be hydrated. */
@@ -251,6 +265,9 @@ interface StagedFragment {
   fetching: AbortController;
   /** What was here before the click, when something was. */
   speculated?: 'skeleton' | 'content';
+  /** The route level it is for, and the contexts of the outlet at that level: the one that takes it. */
+  level: number;
+  contexts: ChildrenOutletContexts;
   /**
    * For a fragment in parts: holds the browser's requests back from the moment
    * the fragment is here. The routes' resources are made before an outlet
@@ -259,9 +276,6 @@ interface StagedFragment {
    */
   requests: JoinedStream | null;
 }
-
-/** Reads what the root outlet's `renderOn` says now. */
-type OutletChoice = () => RenderOnChoice | null | undefined;
 
 /**
  * On the server, gives the page's templates ids a fragment rendered later has
@@ -331,6 +345,7 @@ export class PlatformRouter {
   private readonly document = inject(DOCUMENT);
   private readonly load = inject(FRAGMENT_LOADER);
   private readonly speculation = inject(SPECULATION);
+  private readonly outlets = inject(FRAGMENT_OUTLETS);
   private readonly loadValues = inject(RESOURCES_LOADER);
   private readonly options = inject(PLATFORM_ROUTER_OPTIONS);
   private readonly transfer = inject(RESOURCE_TRANSFER);
@@ -368,8 +383,13 @@ export class PlatformRouter {
   private cachesKept = false;
   /** Transfer state a fragment brought, to drop once nothing can ask for it. */
   private readonly broughtState = new Set<string>();
-  /** The root outlet's `renderOn`, while there is a root outlet. */
-  private outletChoice: OutletChoice | null = null;
+  /**
+   * The routes the server gave no fragment for when one was asked for a level
+   * below the root outlet's, and when each may be asked for again. A page that
+   * cannot be rendered without the one around it fails there every time; the
+   * browser renders it meanwhile, as it would have without a fragment.
+   */
+  private readonly noLevel = new WeakMap<Route, number>();
   /**
    * The lazy routes whose code the router has loaded, each with the navigation
    * it was loaded in: 0 for one loaded outside of any, by a preloader.
@@ -412,19 +432,6 @@ export class PlatformRouter {
       });
       inject(DestroyRef).onDestroy(() => events.unsubscribe());
     }
-  }
-
-  /**
-   * The root outlet says here what its `renderOn` reads from, and takes it
-   * back when it is destroyed.
-   */
-  outletRenderOn(choice: OutletChoice): () => void {
-    this.outletChoice = choice;
-    return () => {
-      if (this.outletChoice === choice) {
-        this.outletChoice = null;
-      }
-    };
   }
 
   /**
@@ -471,16 +478,31 @@ export class PlatformRouter {
       // than a fragment's and Angular would not find the fragment's views.
       return this.rendersItself(url, 'templates not named');
     }
-    if (!this.changesPage(state.root, this.router.routerState.snapshot.root)) {
+    // The first level the navigation puts another component in, and the
+    // outlet that is there now to take a fragment for it.
+    const level = this.changedLevel(state.root, this.router.routerState.snapshot.root);
+    const contexts = level === null ? null : this.outlets.at(level);
+    if (level === null || contexts === null || !this.outlets.takes(level)) {
       return this.rendersItself(url, 'route reused');
     }
-    const { where, decidedBy } = this.whoRenders(navigation.extras.info, state, ofRoutes, {
-      url,
-      route: lastPrimary(state.root),
-      loaded: this.isLoaded(state.root, navigation.id),
-    });
+    const { where, decidedBy } = this.whoRenders(
+      navigation.extras.info,
+      state,
+      ofRoutes,
+      {
+        url,
+        route: lastPrimary(state.root),
+        loaded: this.isLoaded(state.root, navigation.id),
+        level,
+      },
+      level,
+    );
     if (where === 'browser') {
       return this.rendersItself(url, 'browser asked for', decidedBy);
+    }
+    const page = lastPrimary(state.root).routeConfig;
+    if (level > 0 && page !== null && (this.noLevel.get(page) ?? 0) > Date.now()) {
+      return this.rendersItself(url, 'no fragment', decidedBy);
     }
 
     // The router loads a lazy route's component after its resolvers, which is
@@ -492,14 +514,16 @@ export class PlatformRouter {
     const request = held.length === 0 ? undefined : { resources: held };
     // What was fetched ahead of this click, if anything: with the route's
     // skeleton there is nothing to wait for.
-    const ahead = this.speculation.take(url, state.root, request);
+    const ahead = this.speculation.take(url, state.root, request, level);
     const fetching = ahead?.fetching ?? new AbortController();
     this.fetching = fetching;
     const started = performance.now();
     let payload: FragmentPayload | null = null;
     try {
       payload =
-        ahead === null ? await this.load(url, fetching.signal, request) : await ahead.payload;
+        ahead === null
+          ? await this.load(url, fetching.signal, request, level)
+          : await ahead.payload;
     } catch (error) {
       if (!fetching.signal.aborted) {
         console.warn('[platform-router] no fragment, the route is rendered here', error);
@@ -515,12 +539,17 @@ export class PlatformRouter {
       // An answer for values only, kept by something in between and sent for this.
       typeof payload.markup !== 'string' ||
       fromAnotherBuild(payload) ||
+      // What a loader that knows of no levels gives: the root outlet's page.
+      (payload.level ?? 0) !== level ||
       !sameUrl(payload.url, url)
     ) {
       // The last of these: the server's router ended up somewhere else, after
       // a guard or a redirect that went another way there. Its component can
       // have the same selector as this one, and would hydrate as if it fitted.
       fetching.abort();
+      if (level > 0 && page !== null) {
+        this.noLevel.set(page, Date.now() + ASK_LEVEL_AGAIN_AFTER);
+      }
       return this.rendersItself(url, 'no fragment', decidedBy);
     }
 
@@ -532,6 +561,8 @@ export class PlatformRouter {
       decidedBy,
       held: true,
       fetching,
+      level,
+      contexts,
       ...(ahead === null ? {} : { speculated: ahead.speculated }),
       requests: payload.chunks === undefined ? null : this.streams.join([], payload.pending ?? []),
     };
@@ -619,14 +650,15 @@ export class PlatformRouter {
 
   /**
    * Who renders the page: the first to answer of the navigation, the routes it
-   * leads to from the last one up, the outlet, `platformRoutes()` and the
-   * app's providers. The server, when none does.
+   * leads to from the last one up, the outlet at the level that changes,
+   * `platformRoutes()` and the app's providers. The server, when none does.
    */
   private whoRenders(
     info: unknown,
     state: RouterStateSnapshot,
     ofRoutes: RenderOnChoice | undefined,
     navigation: RenderOnNavigation,
+    level: number,
   ): { where: RenderOn; decidedBy: RenderOnSource } {
     const asked: Array<[RenderOnSource, RenderOnChoice | null | undefined]> = [
       ['navigation', renderOnOf(info)],
@@ -636,7 +668,8 @@ export class PlatformRouter {
       asked.push(['route', renderOnOf(route.routeConfig?.data)]);
     }
     asked.push(
-      ['outlet', this.outletChoice?.()],
+      // The outlet the page goes in: the one at the level that changes.
+      ['outlet', this.outlets.choiceAt(level)],
       ['routes', ofRoutes],
       ['app', this.options.renderOn],
     );
@@ -684,10 +717,16 @@ export class PlatformRouter {
     return route.children.every((child) => this.isLoaded(child, navigation));
   }
 
-  /** The fragment fetched for the navigation in progress, once. */
-  take(): FragmentPayload | null {
+  /**
+   * The fragment fetched for the navigation in progress, for the outlet in
+   * `contexts`: null for every outlet but the one at the level it was
+   * fetched for.
+   */
+  take(contexts: ChildrenOutletContexts): FragmentPayload | null {
     const staged = this.staged;
-    return staged !== null && staged.navigation === this.router.currentNavigation()?.id
+    return staged !== null &&
+      staged.contexts === contexts &&
+      staged.navigation === this.router.currentNavigation()?.id
       ? staged.payload
       : null;
   }
@@ -733,6 +772,7 @@ export class PlatformRouter {
               ...(payload.chunks === undefined ? {} : { streamed: true }),
               ...(staged.speculated === undefined ? {} : { speculated: staged.speculated }),
               ...(payload.age === undefined ? {} : { kept: payload.age }),
+              ...(staged.level === 0 ? {} : { level: staged.level }),
             }
           : {
               url: staged.url,
@@ -1066,25 +1106,31 @@ export class PlatformRouter {
   }
 
   /**
-   * Whether the navigation puts a component in the root outlet that is not
-   * there now. If the router keeps the one that is there, there is nothing to
-   * hydrate: the component takes the new parameters itself. Nor is there for a
-   * page that was stored and is put back.
+   * The first route level the navigation puts a component in that is not
+   * there now: 0 for the root outlet, 1 for the outlet of the page it shows,
+   * and so on. The levels above it keep their components, and those take new
+   * parameters themselves.
+   *
+   * Null when every component stays, and there is nothing to hydrate, and
+   * when the page is one that was stored and is put back.
    */
-  private changesPage(future: ActivatedRouteSnapshot, current: ActivatedRouteSnapshot): boolean {
+  private changedLevel(
+    future: ActivatedRouteSnapshot,
+    current: ActivatedRouteSnapshot,
+  ): number | null {
     let next = primaryChild(future);
     let now = primaryChild(current);
-    while (next !== null) {
+    for (let level = 0; next !== null;) {
       if (now === null || !this.reuse.shouldReuseRoute(next, now)) {
-        return leadsToComponent(next) && !this.isStored(next);
+        return leadsToComponent(next) && !this.isStored(next) ? level : null;
       }
       if (hasComponent(next)) {
-        return false;
+        level++;
       }
       next = primaryChild(next);
       now = primaryChild(now);
     }
-    return false;
+    return null;
   }
 
   /** Whether a `RouteReuseStrategy` has kept the page the route leads to, and puts it back. */

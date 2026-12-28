@@ -1,5 +1,4 @@
 import {
-  ApplicationRef,
   ChangeDetectorRef,
   type ComponentRef,
   Directive,
@@ -22,13 +21,16 @@ import {
   PRIMARY_OUTLET,
   type RouterOutletContract,
 } from '@angular/router';
+import { FRAGMENT_OUTLETS } from './fragment-outlets';
 import { type AdoptedFragment, PLATFORM_ROUTER } from './platform-router';
 import { type BindableOutlet, INPUT_BINDER } from '../shared/input-binding';
 import type { FragmentPayload } from '../shared/protocol';
 import type { RenderOnChoice } from './render-on';
 
 /**
- * The application's root outlet, in place of `<router-outlet />`.
+ * An outlet that takes its page from the server, in place of
+ * `<router-outlet />`: the application's root outlet, and any outlet in the
+ * primary chain below it.
  *
  * It is an outlet of its own, on the contract the router publishes for that,
  * and does what `RouterOutlet` does: the component is created in a view
@@ -38,13 +40,17 @@ import type { RenderOnChoice } from './render-on';
  * component is created on it, which makes Angular hydrate it: the nodes the
  * server rendered are kept, and listeners and bindings are attached to them.
  *
+ * A fragment is fetched for one outlet: the first one, from the root down,
+ * that the navigation puts another component in. The pages above it stay, and
+ * the outlets below it are part of what the server rendered.
+ *
  * Without a fragment — the page load, a route the router reuses, a server that
  * did not answer — the component is created the way `RouterOutlet` creates it.
  *
  * It has the outputs of `RouterOutlet`, and binds the route to the component's
  * inputs when the application has `withComponentInputBinding()`.
  *
- * Outlets inside the routed component stay `<router-outlet />`.
+ * An outlet with a `name` stays `<router-outlet />`.
  */
 @Directive({ selector: 'platform-router-outlet' })
 export class PlatformRouterOutlet
@@ -52,8 +58,9 @@ export class PlatformRouterOutlet
 {
   /**
    * Who renders the pages this outlet shows, when the navigation and the route
-   * do not say: `server`, `browser`, or a rule. `null` and `undefined` leave it
-   * to `platformRoutes()` and the app's providers.
+   * do not say: `server`, `browser`, or a rule. It is asked for a navigation
+   * that changes this outlet's page and keeps the ones above it. `null` and
+   * `undefined` leave it to `platformRoutes()` and the app's providers.
    */
   readonly renderOn = input<RenderOnChoice | null | undefined>();
 
@@ -73,16 +80,13 @@ export class PlatformRouterOutlet
   private readonly contexts = inject(ChildrenOutletContexts);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly fragments = inject(PLATFORM_ROUTER);
+  private readonly outlets = inject(FRAGMENT_OUTLETS);
   private readonly inputBinder =
     INPUT_BINDER === undefined ? null : inject(INPUT_BINDER, { optional: true });
-  /** A fragment is what the root outlet shows; an outlet further down never takes one. */
-  private readonly isRoot =
-    this.contexts === inject(ApplicationRef).injector.get(ChildrenOutletContexts);
-
   private activated: ComponentRef<unknown> | null = null;
   private route: ActivatedRoute | null = null;
-  /** Takes this outlet's `renderOn` back from the platform router. */
-  private forgetRenderOn: (() => void) | null = null;
+  /** Takes back what this outlet said of itself: where it is, and its `renderOn`. */
+  private forget: (() => void) | null = null;
 
   get isActivated(): boolean {
     return this.activated !== null;
@@ -105,9 +109,8 @@ export class PlatformRouterOutlet
   }
 
   ngOnInit(): void {
-    if (this.isRoot) {
-      this.forgetRenderOn = this.fragments.outletRenderOn(this.renderOn);
-    }
+    // From here on a fragment can be fetched for this outlet's level.
+    this.forget = this.outlets.add(this.contexts, this.renderOn);
     this.contexts.onChildOutletCreated(PRIMARY_OUTLET, this);
     // The router may have settled on a route before this outlet existed.
     const context = this.contexts.getContext(PRIMARY_OUTLET);
@@ -122,7 +125,7 @@ export class PlatformRouterOutlet
   }
 
   ngOnDestroy(): void {
-    this.forgetRenderOn?.();
+    this.forget?.();
     if (this.contexts.getContext(PRIMARY_OUTLET)?.outlet === this) {
       this.contexts.onChildOutletDestroyed(PRIMARY_OUTLET);
     }
@@ -151,7 +154,8 @@ export class PlatformRouterOutlet
       parent: this.location.injector,
     });
 
-    const fragment = this.isRoot ? this.fragments.take() : null;
+    // There is one only when this is the outlet it was fetched for.
+    const fragment = this.fragments.take(this.contexts);
     this.activated =
       (fragment === null
         ? null

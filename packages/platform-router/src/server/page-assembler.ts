@@ -10,6 +10,7 @@ import {
 import {
   FRAGMENT_BUILD,
   FRAGMENT_BUILD_HEADER,
+  FRAGMENT_LEVEL_HEADER,
   FRAGMENT_ONLY_HEADER,
   FRAGMENT_PREFIX,
   FRAGMENT_SKELETON_HEADER,
@@ -693,6 +694,8 @@ const NOT_FOR_THE_FRAGMENT = [
   FRAGMENT_ONLY_HEADER,
   FRAGMENT_SKELETON_HEADER,
   FRAGMENT_BUILD_HEADER,
+  // A document takes the root outlet's fragment, whatever the request said.
+  FRAGMENT_LEVEL_HEADER,
   'if-none-match',
   'if-modified-since',
   'if-match',

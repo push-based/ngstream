@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import {
   type ApplicationConfig,
   type ApplicationRef,
+  type ComponentRef,
   Injector,
   type StaticProvider,
   TransferState,
@@ -58,6 +59,17 @@ export interface RenderFragmentOptions {
    * do not load; no other route takes any.
    */
   resources?: readonly TransferredResources[];
+  /**
+   * Which route level to render, when not the root outlet's: 1 for what the
+   * outlet inside the root outlet's page shows, and so on down. The router
+   * runs for the whole URL as ever, and only that level's component is
+   * created, with everything inside it. The components above it are not: what
+   * the level injects has to come from a route's `providers` or from the
+   * application, and a render that asks one of them for something rejects.
+   *
+   * Null is what resolves when the URL does not lead that deep. Default: 0.
+   */
+  level?: number;
   /**
    * How long the render may take, in milliseconds, before it is given up and
    * its application destroyed. For a fragment that is sent in parts that is
@@ -157,6 +169,7 @@ export async function renderFragment(
   options: RenderFragmentOptions,
 ): Promise<FragmentPayload | FragmentContent | null> {
   const part = options.part;
+  const level = Math.max(0, Math.floor(options.level ?? 0));
   // What `provideStreamHydration()` goes by: with a tracker on the platform it
   // takes HTTP requests and pending tasks out of `whenStable()`, and they are
   // followed here. An application without it never reports to the tracker.
@@ -236,7 +249,14 @@ export async function renderFragment(
       return null;
     }
 
-    const context = injector.get(ChildrenOutletContexts).getContext(PRIMARY_OUTLET);
+    // The router has given every level its route and its injector, whether or
+    // not an outlet was there to show it: the level asked for is `level` steps
+    // down from the root outlet's.
+    let context = injector.get(ChildrenOutletContexts).getContext(PRIMARY_OUTLET);
+    for (let above = level; above > 0 && context !== null; above--) {
+      context =
+        context.route?.component == null ? null : context.children.getContext(PRIMARY_OUTLET);
+    }
     const route = context?.route ?? null;
     const component = route?.component ?? null;
     if (context === null || route === null || component === null) {
@@ -247,21 +267,36 @@ export async function renderFragment(
     const skeleton =
       part === undefined || !injector.get(STREAM_HYDRATION_CLIENT).isProvided
         ? null
-        : skeletonKeyOf(router.routerState.snapshot.root);
+        : skeletonKeyOf(router.routerState.snapshot.root, level);
     if (part !== undefined && skeleton === null) {
       return null;
     }
 
-    const ref = createComponent(component, {
-      environmentInjector: context.injector,
-      // What `RouterOutlet` gives the component it creates.
-      elementInjector: Injector.create({
-        providers: [
-          { provide: ActivatedRoute, useValue: route },
-          { provide: ChildrenOutletContexts, useValue: context.children },
-        ],
-      }),
-    });
+    let ref: ComponentRef<unknown>;
+    try {
+      ref = createComponent(component, {
+        environmentInjector: context.injector,
+        // What `RouterOutlet` gives the component it creates.
+        elementInjector: Injector.create({
+          providers: [
+            { provide: ActivatedRoute, useValue: route },
+            { provide: ChildrenOutletContexts, useValue: context.children },
+          ],
+        }),
+      });
+    } catch (error) {
+      if (level === 0) {
+        throw error;
+      }
+      // Most likely something the page around it provides, which is not here.
+      throw new Error(
+        `[platform-router] level ${level} of ${options.url} could not be created without the ` +
+          'page around it. A level below the root outlet is rendered alone: what it injects has ' +
+          "to come from a route's providers or from the application. Or say renderOn: 'browser' " +
+          'on its route.',
+        { cause: error },
+      );
+    }
     // With `withComponentInputBinding()`, what an outlet has bound here.
     if (INPUT_BINDER !== undefined) {
       injector
@@ -288,15 +323,17 @@ export async function renderFragment(
       Array.from(doc.head.querySelectorAll(COMPONENT_STYLES), (style) => style.outerHTML);
 
     // What the routes say about keeping this answer; a skeleton has a time of its own.
-    const maxAge = part === 'skeleton' ? 0 : lifetimeOf(router.routerState.snapshot.root);
+    const maxAge = part === 'skeleton' ? 0 : lifetimeOf(router.routerState.snapshot.root, level);
     const fragment: FragmentPayload = {
       url: router.url,
       ...(FRAGMENT_BUILD === null ? {} : { build: FRAGMENT_BUILD }),
+      ...(level === 0 ? {} : { level }),
       markup: host.outerHTML,
       state: JSON.parse(injector.get(TransferState).toJson()) as Record<string, unknown>,
       events: [...new Set([...replay.regular, ...replay.capture])],
       ...(replay.capture.size === 0 || part !== undefined ? {} : { capture: [...replay.capture] }),
-      ...(part === undefined ? forThePage(component, doc) : {}),
+      // A document is put together from the root outlet's fragment alone.
+      ...(part === undefined && level === 0 ? forThePage(component, doc) : {}),
       styles: styles(),
       ...(maxAge > 0 ? { maxAge } : {}),
     };
@@ -314,6 +351,7 @@ export async function renderFragment(
       const content: FragmentContent = {
         url: fragment.url,
         ...(fragment.build === undefined ? {} : { build: fragment.build }),
+        ...(level === 0 ? {} : { level }),
         mark,
         pending: [],
         ...(maxAge > 0 ? { maxAge } : {}),

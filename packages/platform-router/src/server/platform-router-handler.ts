@@ -3,6 +3,7 @@ import { ɵisHostAllowed } from '@angular/platform-server';
 import {
   FRAGMENT_BUILD,
   FRAGMENT_BUILD_HEADER,
+  FRAGMENT_LEVEL_HEADER,
   FRAGMENT_ONLY_HEADER,
   FRAGMENT_PREFIX,
   FRAGMENT_SKELETON_HEADER,
@@ -11,6 +12,7 @@ import {
   type FragmentContent,
   type FragmentPayload,
   type FragmentRequest,
+  fragmentLevelOf,
 } from '../shared/protocol';
 import type { PageAssembler } from '@push-based/ngstream-core/server';
 import { type FragmentStore, type KeptFragment, createFragmentStore } from './fragment-store';
@@ -19,11 +21,12 @@ import { loadRouteResources, renderFragment } from './render-fragment';
 
 /**
  * One URL has several answers: a fragment, whole, in parts or one half of it,
- * and values only, told apart by request headers. Only a skeleton and the
+ * for the root outlet or for one further down, and values only, told apart by
+ * request headers. Only a skeleton and the
  * answers for a route with `routeCache()` may be stored; a cache that does is
  * told to keep them apart.
  */
-const VARY = `accept, ${FRAGMENT_ONLY_HEADER}, ${FRAGMENT_BUILD_HEADER}, ${FRAGMENT_SKELETON_HEADER}`;
+const VARY = `accept, ${FRAGMENT_ONLY_HEADER}, ${FRAGMENT_BUILD_HEADER}, ${FRAGMENT_SKELETON_HEADER}, ${FRAGMENT_LEVEL_HEADER}`;
 
 /**
  * For every answer that is not a fragment: a cache in front of the handler
@@ -280,6 +283,11 @@ async function respond(
     return respondWithValues(page, options);
   }
   const part = only === 'skeleton' || only === 'content' ? only : undefined;
+  // Which outlet it is for: the root's, unless the request names one further down.
+  const level = fragmentLevelOf(request.headers.get(FRAGMENT_LEVEL_HEADER));
+  if (level === null) {
+    return new Response('Not a level.', { status: 400, headers: NOT_STORED });
+  }
 
   const build = request.headers.get(FRAGMENT_BUILD_HEADER);
   if (FRAGMENT_BUILD !== null && build !== null && build !== FRAGMENT_BUILD) {
@@ -330,6 +338,8 @@ async function respond(
           FRAGMENT_BUILD ?? '',
           page.host,
           part ?? (stream ? 'parts' : 'whole'),
+          // A level has an answer of its own, kept for as long as its own routes say.
+          level === 0 ? '' : String(level),
           page.pathname + page.search,
         ].join('\n');
   if (key !== null && kept.store !== null) {
@@ -398,6 +408,7 @@ async function respond(
       ...(Array.isArray(sent?.resources) ? { resources: sent.resources } : {}),
       stream,
       ...(part === undefined ? {} : { part }),
+      ...(level === 0 ? {} : { level }),
     });
     if (fragment === null) {
       forget();

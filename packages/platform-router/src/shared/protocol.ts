@@ -45,6 +45,32 @@ export type FragmentPart = 'skeleton' | 'content';
  */
 export const FRAGMENT_SKELETON_HEADER = 'x-fragment-skeleton';
 
+/**
+ * The request header a browser names the route level in that it wants a
+ * fragment for, when that is not the root outlet's: `1` for what the outlet
+ * inside the root outlet's page shows, `2` for the outlet inside that. A level
+ * is counted in routed components; a route without one is no level.
+ *
+ * The answer is that level's component with everything inside it, and nothing
+ * of the levels above it: those stay as they are in the browser.
+ */
+export const FRAGMENT_LEVEL_HEADER = 'x-fragment-level';
+
+/** How deep a level a request can name: more than any application nests its outlets. */
+export const MAX_FRAGMENT_LEVEL = 16;
+
+/**
+ * The level a request header names: 0 without one, null for a value that is
+ * no level.
+ */
+export function fragmentLevelOf(header: string | null): number | null {
+  if (header === null) {
+    return 0;
+  }
+  const level = /^\d{1,2}$/.test(header) ? Number(header) : Number.NaN;
+  return level <= MAX_FRAGMENT_LEVEL ? level : null;
+}
+
 /** What `platformRouterBuild()` from `@push-based/ngstream-platform-router/vite` compiles in. */
 declare const __PLATFORM_ROUTER_BUILD__: string | undefined;
 
@@ -82,6 +108,12 @@ export interface FragmentPayload {
   url: string;
   /** The build of the server that rendered it; see `FRAGMENT_BUILD`. */
   build?: string;
+  /**
+   * Which route level this is, when it is not the root outlet's: see
+   * `FRAGMENT_LEVEL_HEADER`. A browser only takes a fragment of the level it
+   * asked for.
+   */
+  level?: number;
   /** The routed component's host element and everything in it. */
   markup: string;
   /**
@@ -163,6 +195,8 @@ export interface FragmentContent {
   url: string;
   /** The build of the server that rendered it; see `FRAGMENT_BUILD`. */
   build?: string;
+  /** As `FragmentPayload.level`. */
+  level?: number;
   /** The fingerprint of the skeleton these parts go into; see `FragmentPayload.mark`. */
   mark: string;
   /** The requests the server was making when it took the skeleton; see `FragmentPayload.pending`. */

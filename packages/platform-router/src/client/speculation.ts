@@ -30,6 +30,7 @@ import {
 } from '../shared/protocol';
 import { skeletonKey, skeletonKeyOf } from '../shared/skeleton';
 import { FRAGMENT_LOADER, FRAGMENT_PARTS_LOADER } from './fragment-loader';
+import { FRAGMENT_OUTLETS } from './fragment-outlets';
 import { PLATFORM_ROUTER_OPTIONS } from './provide-platform-router';
 import { renderOnOf } from './render-on';
 import { type MatchedRoutes, matchRoutes } from './route-match';
@@ -76,7 +77,12 @@ export interface SpeculationState {
    * The pages that were rendered ahead, by URL. `waiting`: the server has not
    * answered. `arriving`: its parts are coming in. `ready`: all of it is here.
    */
-  pages: Array<{ url: string; state: 'waiting' | 'arriving' | 'ready' }>;
+  pages: Array<{
+    url: string;
+    state: 'waiting' | 'arriving' | 'ready';
+    /** The route level it is for, when not the root outlet's. */
+    level?: number;
+  }>;
 }
 
 /** What `PlatformRouter` gets for a navigation, in place of a fetch. */
@@ -109,7 +115,11 @@ interface Skeleton {
 }
 
 interface Page {
+  /** What it is kept under: its URL, and its level when that is not the root outlet's. */
+  key: string;
   url: string;
+  /** The route level it is for: 0 for the root outlet's page. */
+  level: number;
   /** The parts that go into a skeleton, or a fragment of its own. */
   kind: 'content' | 'fragment';
   /** What the server says first, when it has. */
@@ -190,6 +200,11 @@ class Replay<T> {
  *    route without one, the whole fragment. It is as old as its data, so it
  *    is kept for a short while only (`maxAge`).
  *
+ * Both are for one route level: the root outlet's page, or what an outlet
+ * further down shows, when a click would keep the pages above it. Which one
+ * is worked out from the page that is up when a link is seen, and again after
+ * each navigation.
+ *
  * A navigation asks here first (`take`). With the skeleton it does not wait
  * for the server at all: the router shows the skeleton at once, and the page's
  * parts are streamed into it, from what was fetched ahead or from a request
@@ -208,12 +223,13 @@ export class Speculation {
   private readonly injector = inject(EnvironmentInjector);
   private readonly transferState = inject(TransferState);
   private readonly load = inject(FRAGMENT_LOADER);
+  private readonly outlets = inject(FRAGMENT_OUTLETS);
   private readonly parts = inject(FRAGMENT_PARTS_LOADER);
   private readonly options = inject(PLATFORM_ROUTER_OPTIONS);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly skeletons = new Map<string, Skeleton>();
-  /** By URL. In the order they were asked for: the first is the oldest. */
+  /** By URL and level. In the order they were asked for: the first is the oldest. */
   private readonly pages = new Map<string, Page>();
   /** How many pages the server is rendering ahead right now, and who waits for a turn. */
   private running = 0;
@@ -223,7 +239,10 @@ export class Speculation {
   /** The lazy routes whose code has been asked for from here. */
   private readonly codeAsked = new WeakSet<Route>();
 
-  /** What was not fetched because the page that was up would have been kept: asked again on the next one. */
+  /**
+   * What is asked again after each navigation, for as long as a link wants
+   * it: which level a click would change depends on the page that is up.
+   */
   private readonly afterNavigation = new Set<() => void>();
 
   private readonly state = signal<SpeculationState>({ skeletons: [], pages: [] });
@@ -233,10 +252,9 @@ export class Speculation {
   constructor() {
     if (this.isBrowser) {
       this.router.events.subscribe((event) => {
-        if (event instanceof NavigationEnd && this.afterNavigation.size > 0) {
-          const again = [...this.afterNavigation];
-          this.afterNavigation.clear();
-          for (const attempt of again) {
+        if (event instanceof NavigationEnd) {
+          // None of them changes the list while it is read: each asks first.
+          for (const attempt of this.afterNavigation) {
             attempt();
           }
         }
@@ -302,7 +320,8 @@ export class Speculation {
 
   /**
    * For `PlatformRouter`: what is here for the navigation to `url`, whose
-   * routes are `root`. `request` is what a fetch for it would send.
+   * routes are `root`. `request` is what a fetch for it would send, and
+   * `level` the route level the navigation changes.
    *
    * With the route's skeleton here, a fragment is made of it there and then:
    * the skeleton as its markup, holding every request back until the server
@@ -311,12 +330,17 @@ export class Speculation {
    * skeleton, the fragment that was fetched ahead for the URL. Null when there
    * is neither.
    */
-  take(url: string, root: ActivatedRouteSnapshot, request?: FragmentRequest): TakenFragment | null {
+  take(
+    url: string,
+    root: ActivatedRouteSnapshot,
+    request?: FragmentRequest,
+    level = 0,
+  ): TakenFragment | null {
     if (!this.isBrowser) {
       return null;
     }
-    const key = skeletonKeyOf(root);
-    const held = this.fresh(url);
+    const key = skeletonKeyOf(root, level);
+    const held = this.fresh(url, level);
     const skeleton = key === null ? null : (this.skeletons.get(key)?.payload ?? null);
 
     if (key !== null && skeleton !== null) {
@@ -333,7 +357,7 @@ export class Speculation {
         }
       }
       const ahead = page !== null;
-      page ??= this.start(url, 'content', this.maxAgeOf(root), request, true);
+      page ??= this.start(url, level, 'content', this.maxAgeOf(root), request, true);
       page.taken = true;
       // A click does not wait for the pages in front of it.
       page.hurry?.();
@@ -444,22 +468,42 @@ export class Speculation {
     const url = this.router.serializeUrl(tree);
     let cancelled = false;
     let page: Page | null = null;
+    // The level the last attempt fetched for; undefined while nothing was.
+    let fetched: number | undefined;
 
+    const release = (): void => {
+      if (page === null) {
+        return;
+      }
+      const wanted = --page.holders > 0;
+      if (!wanted && !page.taken && !page.complete) {
+        page.fetching.abort();
+      }
+      page = null;
+    };
     const attempt = (): void => {
       void this.match(tree).then((matched) => {
         if (cancelled || matched === null || this.rendersInBrowser(matched)) {
           return;
         }
-        if (this.keepsPage(matched)) {
-          // The router would keep the page that is up now, and the browser
-          // renders that. From the next page on it may be another matter.
-          this.afterNavigation.add(attempt);
+        const level = this.changedLevel(matched);
+        if (level === null || !this.outlets.takes(level)) {
+          // The router would keep the page that is up now, or the outlet the
+          // new one goes in is a `<router-outlet />`: the browser renders
+          // that. From the next page on it may be another matter.
           return;
         }
-        fetchFor(matched);
+        if (fetched === level) {
+          return;
+        }
+        // The page that is up has changed since, and with it what a click on
+        // the link would replace.
+        release();
+        fetched = level;
+        fetchFor(matched, level);
       });
     };
-    const fetchFor = (matched: MatchedRoutes): void => {
+    const fetchFor = (matched: MatchedRoutes, level: number): void => {
       const what = decide(matched);
       if (!what.skeleton && !what.content) {
         return;
@@ -467,67 +511,64 @@ export class Speculation {
       this.loadCode(matched.routes);
 
       const key = matched.complete
-        ? skeletonKey(matched.routes, matched.params, tree.queryParams)
+        ? skeletonKey(matched.routes, matched.params, tree.queryParams, level)
         : null;
-      const skeleton = key === null ? null : this.fetchSkeleton(key, url);
+      const skeleton = key === null ? null : this.fetchSkeleton(key, url, level);
       if (!what.content || sameUrl(url, this.router.url)) {
         return;
       }
       // The parts alone are of no use without a skeleton to put them in.
       const withSkeleton = skeleton !== null && (skeleton.loading || skeleton.payload !== null);
       const kind = withSkeleton ? 'content' : 'fragment';
-      const held = this.fresh(url);
+      const held = this.fresh(url, level);
       if (held !== undefined && held.kind !== kind) {
         this.drop(held);
       }
       if (held?.kind === kind) {
         page = held;
       } else if (this.makeRoom()) {
-        page = this.start(url, kind, Math.max(0, what.maxAge) * 1000, undefined, false);
+        page = this.start(url, level, kind, Math.max(0, what.maxAge) * 1000, undefined, false);
       } else {
         // As many pages as are kept are still wanted: this link goes without.
         return;
       }
       page.holders++;
     };
+    this.afterNavigation.add(attempt);
     attempt();
 
     return {
       cancel: () => {
         cancelled = true;
         this.afterNavigation.delete(attempt);
-        if (page === null) {
-          return;
-        }
-        const wanted = --page.holders > 0;
-        if (!wanted && !page.taken && !page.complete) {
-          page.fetching.abort();
-        }
-        page = null;
+        release();
       },
     };
   }
 
   /**
-   * Whether a navigation to these routes would keep the component that is in
-   * the root outlet now, as the router does when a route stays and only its
-   * parameters change. The browser renders such a navigation, so nothing that
-   * was fetched ahead would be used. Told by the routes alone, which is what
-   * the router's own reuse strategy goes by; with another strategy the
-   * navigation finds out.
+   * The first route level a navigation to these routes would put another
+   * component in, counted from the root outlet: what a fragment is fetched
+   * for. Null when the router would keep every component that is up, as it
+   * does when a route stays and only its parameters change; the browser
+   * renders such a navigation, so nothing fetched ahead would be used.
+   *
+   * Told by the routes alone, which is what the router's own reuse strategy
+   * goes by; with another strategy the navigation finds out.
    */
-  private keepsPage(matched: MatchedRoutes): boolean {
+  private changedLevel(matched: MatchedRoutes): number | null {
     let now = primaryChild(this.router.routerState.snapshot.root);
+    let level = 0;
     for (const route of matched.routes) {
       if (now === null || now.routeConfig !== route) {
-        return false;
+        return level;
       }
       if (route.component !== undefined || route.loadComponent !== undefined) {
-        return true;
+        level++;
       }
       now = primaryChild(now);
     }
-    return false;
+    return null;
   }
 
   /**
@@ -662,7 +703,7 @@ export class Speculation {
   }
 
   /** The skeleton with this name: fetched now, unless it is here or was just refused. */
-  private fetchSkeleton(key: string, url: string): Skeleton {
+  private fetchSkeleton(key: string, url: string, level: number): Skeleton {
     const held = this.skeletons.get(key);
     if (
       held !== undefined &&
@@ -673,7 +714,7 @@ export class Speculation {
     const skeleton: Skeleton = { payload: null, loading: true, askAgainAt: 0 };
     this.skeletons.set(key, skeleton);
     void this.parts
-      .skeleton(url, key)
+      .skeleton(url, key, undefined, level)
       .catch(() => null)
       .then((payload) => {
         skeleton.loading = false;
@@ -683,6 +724,7 @@ export class Speculation {
           typeof payload.mark === 'string' &&
           // The server's routes name it otherwise: its skeleton is for another page.
           payload.skeleton === key &&
+          (payload.level ?? 0) === level &&
           !fromAnotherBuild(payload)
         ) {
           const { chunks: _chunks, ...head } = payload;
@@ -695,9 +737,9 @@ export class Speculation {
     return skeleton;
   }
 
-  /** The page held for a URL, if it is still good. */
-  private fresh(url: string): Page | undefined {
-    const page = this.pages.get(url);
+  /** The page held for a URL and a level, if it is still good. */
+  private fresh(url: string, level: number): Page | undefined {
+    const page = this.pages.get(pageKey(url, level));
     if (page === undefined || page.dead) {
       return undefined;
     }
@@ -714,6 +756,7 @@ export class Speculation {
    */
   private start(
     url: string,
+    level: number,
     kind: Page['kind'],
     maxAge: number,
     request: FragmentRequest | undefined,
@@ -722,7 +765,9 @@ export class Speculation {
     const fetching = new AbortController();
     let free: () => void = () => undefined;
     const page: Page = {
+      key: pageKey(url, level),
       url,
+      level,
       kind,
       head: Promise.resolve(null),
       first: undefined,
@@ -783,9 +828,10 @@ export class Speculation {
       }
       const answer =
         kind === 'content'
-          ? await this.parts.content(url, fetching.signal, request)
-          : await this.load(url, fetching.signal, request);
-      if (answer === null || fromAnotherBuild(answer)) {
+          ? await this.parts.content(url, fetching.signal, request, level)
+          : await this.load(url, fetching.signal, request, level);
+      // Of another level: from a loader, or a server, that knows of none.
+      if (answer === null || fromAnotherBuild(answer) || (answer.level ?? 0) !== level) {
         return null;
       }
       const { chunks, ...first } = answer;
@@ -822,8 +868,8 @@ export class Speculation {
         return first;
       });
 
-    this.pages.delete(url);
-    this.pages.set(url, page);
+    this.pages.delete(page.key);
+    this.pages.set(page.key, page);
     // For a click, which is not turned away: what nobody wants goes first, and
     // what links still want stays, even when that is one more than are kept.
     const limit = Math.max(1, this.options.speculateKept ?? 20);
@@ -886,8 +932,8 @@ export class Speculation {
   /** Lets a page go: nobody gets it from here any more, and what is still arriving is given up. */
   private drop(page: Page): void {
     page.dead = true;
-    if (this.pages.get(page.url) === page) {
-      this.pages.delete(page.url);
+    if (this.pages.get(page.key) === page) {
+      this.pages.delete(page.key);
       this.changed();
     }
     if (!page.complete && !page.taken && !page.fetching.signal.aborted) {
@@ -903,6 +949,7 @@ export class Speculation {
       pages: [...this.pages.values()].map((page) => ({
         url: page.url,
         state: page.complete ? 'ready' : page.first == null ? 'waiting' : 'arriving',
+        ...(page.level === 0 ? {} : { level: page.level }),
       })),
     });
   }
@@ -910,6 +957,11 @@ export class Speculation {
 
 function primaryChild(route: ActivatedRouteSnapshot | null): ActivatedRouteSnapshot | null {
   return route?.children.find((child) => child.outlet === PRIMARY_OUTLET) ?? null;
+}
+
+/** What a page is kept under: no URL has a space in it. */
+function pageKey(url: string, level: number): string {
+  return level === 0 ? url : `${level} ${url}`;
 }
 
 /** The application's one `Speculation`. */

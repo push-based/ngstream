@@ -2,6 +2,7 @@ import { InjectionToken } from '@angular/core';
 import {
   FRAGMENT_BUILD,
   FRAGMENT_BUILD_HEADER,
+  FRAGMENT_LEVEL_HEADER,
   FRAGMENT_ONLY_HEADER,
   FRAGMENT_SKELETON_HEADER,
   FRAGMENT_STREAM_TYPE,
@@ -20,6 +21,10 @@ import {
  * `request` is what goes to the server with it, when there is something to
  * send: the values of resources with `transferResources(…, { toServer: true })`.
  *
+ * `level` is the route level the fragment is for, when that is not the root
+ * outlet's: see `FRAGMENT_LEVEL_HEADER`. A loader that does not know of levels
+ * resolves with the root outlet's fragment, which is then not used.
+ *
  * A fragment that comes in parts resolves with the first of them: the rest is
  * its `chunks`, read as they arrive.
  */
@@ -27,6 +32,7 @@ export type FragmentLoader = (
   url: string,
   signal?: AbortSignal,
   request?: FragmentRequest,
+  level?: number,
 ) => Promise<FragmentPayload | null>;
 
 /**
@@ -43,6 +49,8 @@ interface Asked {
   part?: FragmentPart;
   /** For a skeleton: the one the browser expects, as `skeletonKey()` names it. */
   skeleton?: string;
+  /** The route level, when not the root outlet's. */
+  level?: number;
 }
 
 /**
@@ -76,6 +84,9 @@ async function ask(
         ...(FRAGMENT_BUILD === null ? {} : { [FRAGMENT_BUILD_HEADER]: FRAGMENT_BUILD }),
         ...(asked.part === undefined ? {} : { [FRAGMENT_ONLY_HEADER]: asked.part }),
         ...(asked.skeleton === undefined ? {} : { [FRAGMENT_SKELETON_HEADER]: asked.skeleton }),
+        ...(asked.level === undefined || asked.level === 0
+          ? {}
+          : { [FRAGMENT_LEVEL_HEADER]: String(asked.level) }),
       },
       signal: fetching.signal,
     });
@@ -115,8 +126,8 @@ function aged<T extends { age?: number }>(answer: T, response: Response): T {
 }
 
 /** Asks the server for the fragment: what `FRAGMENT_LOADER` does unless told otherwise. */
-export const fetchFragment: FragmentLoader = async (url, signal, request) => {
-  const response = await ask(url, signal, request, {});
+export const fetchFragment: FragmentLoader = async (url, signal, request, level) => {
+  const response = await ask(url, signal, request, { level });
   if (response === null) {
     return null;
   }
@@ -190,9 +201,15 @@ export interface FragmentPartsLoader {
   /**
    * The skeleton of the page at `url`: the same for every URL that leads to
    * its route. `key` is the one the browser expects, as `skeletonKey()` names
-   * it; an answer for another one is not used.
+   * it; an answer for another one is not used. `level` is the route level it
+   * is of, when not the root outlet's.
    */
-  skeleton(url: string, key: string, signal?: AbortSignal): Promise<FragmentPayload | null>;
+  skeleton(
+    url: string,
+    key: string,
+    signal?: AbortSignal,
+    level?: number,
+  ): Promise<FragmentPayload | null>;
   /**
    * What follows that skeleton for `url`. It resolves with what the server
    * says first, which is which skeleton the parts fit and which requests it is
@@ -202,18 +219,19 @@ export interface FragmentPartsLoader {
     url: string,
     signal?: AbortSignal,
     request?: FragmentRequest,
+    level?: number,
   ): Promise<FragmentContent | null>;
 }
 
 /** Asks the server for each half: what `FRAGMENT_PARTS_LOADER` does unless told otherwise. */
 export const fetchFragmentParts: FragmentPartsLoader = {
-  async skeleton(url, key, signal) {
-    const response = await ask(url, signal, undefined, { part: 'skeleton', skeleton: key });
+  async skeleton(url, key, signal, level) {
+    const response = await ask(url, signal, undefined, { part: 'skeleton', skeleton: key, level });
     return response === null ? null : ((await response.json()) as FragmentPayload);
   },
 
-  async content(url, signal, request) {
-    const response = await ask(url, signal, request, { part: 'content' });
+  async content(url, signal, request, level) {
+    const response = await ask(url, signal, request, { part: 'content', level });
     if (response === null || response.body === null || !isLines(response)) {
       // Something that does not know the header answered with a whole fragment.
       void response?.body?.cancel().catch(() => undefined);
