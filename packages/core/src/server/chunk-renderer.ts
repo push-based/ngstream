@@ -367,7 +367,9 @@ export class ChunkRenderer {
         : value;
     };
 
-    const own = holder.cloneNode(true) as Element;
+    // The copy `extract` made, rewritten in place: its markup has been taken,
+    // and nothing reads it after this.
+    const own = holder;
     const anchors: Array<[Comment, DeferBlock]> = [];
     walk(own, (node) => {
       if (isComment(node) && node.data.startsWith(ANCHOR_PREFIX)) {
