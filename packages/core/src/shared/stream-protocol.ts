@@ -91,6 +91,13 @@ export interface StreamRuntime extends StreamInit {
 }
 
 /**
+ * In a stream's list of requests, in place of a key: every request. A stream
+ * that joins before its server has said which requests it is making holds all
+ * of them with it, and its first chunk brings the list.
+ */
+export const EVERY_REQUEST = '*';
+
+/**
  * Identifies a request on both sides of the stream, so the client can tell a
  * request the server is already making from one only it makes.
  */

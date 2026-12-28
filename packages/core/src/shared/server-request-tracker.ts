@@ -24,6 +24,14 @@ export interface ServerRequestTracker {
    * told about it: a task has no key the browser could match.
    */
   trackTask(): () => void;
+  /**
+   * What a request has to wait for before it is made, when the render holds
+   * its requests back; null, or not there, when it does not. A request that
+   * waits is tracked all the same: it counts as started, and the browser is
+   * told its key. A render that is only after what a page shows while its data
+   * loads never lets them go.
+   */
+  held?(): Promise<void> | null;
 }
 
 /** Only the streaming renderer provides this. */

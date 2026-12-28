@@ -1,12 +1,13 @@
 import type { HttpInterceptorFn } from '@angular/common/http';
 import { NgZone, PendingTasks, inject } from '@angular/core';
-import { Observable, finalize, switchMap } from 'rxjs';
+import { Observable, finalize, from, switchMap } from 'rxjs';
 import { SERVER_REQUEST_TRACKER } from '../shared/server-request-tracker';
 import { streamRequestKey } from '../shared/stream-protocol';
 import { STREAM_HYDRATION_CLIENT } from './stream-hydration-client';
 
 /**
- * On the server, reports each request to the streaming renderer. In the
+ * On the server, reports each request to the streaming renderer, and makes it
+ * when the renderer lets it: at once, unless it holds its requests back. In the
  * browser, parks a request the server is already making until its response
  * has arrived on the stream, then lets it through to the transfer cache.
  */
@@ -14,7 +15,14 @@ export const streamHttpInterceptor: HttpInterceptorFn = (req, next) => {
   const key = streamRequestKey(req.method, req.urlWithParams);
   const tracker = inject(SERVER_REQUEST_TRACKER, { optional: true });
   if (tracker !== null) {
-    return outsideAngular(inject(NgZone), () => next(req).pipe(finalize(tracker.track(key))));
+    const finished = tracker.track(key);
+    // A render that takes the page before its data holds the request back.
+    const held = tracker.held?.() ?? null;
+    return outsideAngular(inject(NgZone), () =>
+      (held === null ? next(req) : from(held).pipe(switchMap(() => next(req)))).pipe(
+        finalize(finished),
+      ),
+    );
   }
 
   const client = inject(STREAM_HYDRATION_CLIENT);

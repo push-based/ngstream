@@ -29,11 +29,12 @@ import {
 } from '../angular/hydration-data';
 import { TRANSFER_CACHE_OPTIONS } from '../angular/transfer-cache';
 import { ANCHOR } from '../angular/views';
-import type {
-  StreamBlock,
-  StreamLogEntry,
-  StreamRuntime,
-  StreamSink,
+import {
+  EVERY_REQUEST,
+  type StreamBlock,
+  type StreamLogEntry,
+  type StreamRuntime,
+  type StreamSink,
 } from '../shared/stream-protocol';
 
 /**
@@ -124,6 +125,11 @@ export class StreamHydrationClient implements StreamSink {
   /** Runs Angular's own check for whether the event contract is still needed. */
   private retireEventContract: (() => void) | null = null;
 
+  /** Whether the application has `provideStreamHydration()`: on the server too. */
+  get isProvided(): boolean {
+    return this.provided;
+  }
+
   /** Takes over from the inline runtime. Runs before anything hydrates. */
   attach(): void {
     this.provided = true;
@@ -195,7 +201,10 @@ export class StreamHydrationClient implements StreamSink {
    * `views` is that markup's hydration data, which the caller has put on the
    * end of Angular's list, and `pending` the requests its server is still
    * making. A request the application makes with one of those keys is held
-   * back from here on, as it is for the page's own stream.
+   * back from here on, as it is for the page's own stream. With
+   * `EVERY_REQUEST` in it every request is, until a chunk brings the list:
+   * for a stream that joins before its server has answered. With no views it
+   * holds requests and nothing else, until it is left.
    *
    * The caller is to these chunks what the inline runtime is to the page's.
    * For each block it asks the returned stream for `rootNodes`, replaces that
@@ -636,7 +645,7 @@ export class StreamHydrationClient implements StreamSink {
   /** Whether the server of any open stream is still making the request. */
   private isPending(key: string): boolean {
     for (const requests of this.pending) {
-      if (requests.has(key)) {
+      if (requests.has(key) || requests.has(EVERY_REQUEST)) {
         return true;
       }
     }

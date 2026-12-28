@@ -9,6 +9,8 @@ export class RequestTracker implements ServerRequestTracker {
   /** Tasks in flight: counted, since nothing tells one from another. */
   private tasks = 0;
   private waiters: Array<() => void> = [];
+  /** While requests are held back: what they wait for, and what ends the wait. */
+  private gate: { opened: Promise<void>; open: () => void } | null = null;
 
   track(key: string): () => void {
     this.inFlight.set(key, (this.inFlight.get(key) ?? 0) + 1);
@@ -44,6 +46,35 @@ export class RequestTracker implements ServerRequestTracker {
       this.tasks--;
       this.completed();
     };
+  }
+
+  /**
+   * Holds back every request made from here on: each is tracked, and made
+   * when `release()` is called. A render does this to take the page as it is
+   * before any of its data is there, whatever the API's pace: what it takes
+   * then is the same for every request that leads to the same route.
+   *
+   * Only what asks `held()` waits, which the `streamHttpInterceptor` does. A
+   * task has nothing to hold back.
+   */
+  hold(): void {
+    if (this.gate === null) {
+      let open!: () => void;
+      const opened = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      this.gate = { opened, open };
+    }
+  }
+
+  /** Lets the held requests be made, and the ones after them. */
+  release(): void {
+    this.gate?.open();
+    this.gate = null;
+  }
+
+  held(): Promise<void> | null {
+    return this.gate?.opened ?? null;
   }
 
   /** True when no request and no task is in flight. */
