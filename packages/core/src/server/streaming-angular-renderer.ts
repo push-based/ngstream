@@ -28,6 +28,31 @@ import { frameChunk, frameEventContract, frameRuntime } from './inline-runtime';
 import { splitOpenBodyDocument, takeEntryScripts } from './open-body-document';
 import { READY_MARKUP, type ReadyMarkupSlot } from './ready-markup';
 import { RequestTracker } from './request-tracker';
+import type { StreamInit } from '../shared/stream-protocol';
+
+/**
+ * What the first part of a streamed document is made of, in the order it is
+ * sent: `shell`, `eventContract`, the runtime made from `init`, then
+ * `entryScripts`. Chunks follow, and `tail` ends the document.
+ */
+export interface StreamedDocumentParts {
+  /** The document as rendered, transfer state included, up to its closing `</body>`. */
+  shell: string;
+  /** The event dispatch contract started with no event types, or nothing. */
+  eventContract: string;
+  /**
+   * The same, for a caller that adds markup with listeners to a shell that had
+   * none: there when the template had the contract and Angular took it out,
+   * whether or not this render sent it.
+   */
+  standbyEventContract: string;
+  /** What the client runtime starts from: see `frameRuntime()`. */
+  init: StreamInit;
+  /** The application's module scripts, marked `async`. */
+  entryScripts: string;
+  /** The closing `</body></html>`. */
+  tail: string;
+}
 
 /**
  * Bootstraps the application on the platform it is given: what an Angular CLI
@@ -83,6 +108,18 @@ interface StreamingAngularRenderBase {
   transformDocument?: (document: string) => string | Promise<string>;
   /** Stops the render, before or after the shell has gone out. */
   signal?: AbortSignal;
+  /**
+   * Waits for the application's requests before the first part is sent, and
+   * for what it renders from them: the first part is then the whole page, and
+   * nothing follows it but the end of the document. For a document that is
+   * kept and sent again.
+   */
+  settle?: boolean;
+  /**
+   * Called with what the first part is made of, as it is sent. For a caller
+   * that puts a document together from these parts itself.
+   */
+  onCommit?: (parts: StreamedDocumentParts) => void;
 }
 
 export type StreamingAngularRenderOptions = StreamingAngularRenderBase &
@@ -174,6 +211,14 @@ export async function renderStreamingAngular(
     const deferBlocks = new ServerDeferBlocks(applicationRef, () => requestTracker.idle);
     await applicationRef.whenStable();
     await deferBlocks.render();
+    if (options.settle === true) {
+      while (!requestTracker.idle) {
+        await requestTracker.nextCompletion();
+        await whenRendered(applicationRef);
+        await deferBlocks.render();
+        signal?.throwIfAborted();
+      }
+    }
     signal?.throwIfAborted();
 
     const early = await options.beforeCommit?.(applicationRef);
@@ -200,13 +245,12 @@ export async function renderStreamingAngular(
     warnIfEventReplayIsLost(serverDocument, contract !== null);
     const chunks = new ChunkRenderer(applicationRef, serverDocument, readyMarkup.source);
     const init = chunks.begin(requestTracker.pending());
-    const eventContract =
+    const standbyEventContract =
       contract !== null &&
       contract.parentNode === null &&
-      // Something is still to come, and it can only come into a `@defer`
-      // block with a `hydrate` trigger: without incremental hydration there is
-      // none, and with it event replay is on.
-      !requestTracker.idle &&
+      // What comes later can only come into a `@defer` block with a `hydrate`
+      // trigger: without incremental hydration there is none, and with it
+      // event replay is on.
       applicationRef.injector.get(ɵIS_INCREMENTAL_HYDRATION_ENABLED, false)
         ? frameEventContract(
             contract.outerHTML,
@@ -214,7 +258,10 @@ export async function renderStreamingAngular(
             contract.getAttribute('nonce'),
           )
         : '';
+    // Sent when something is still to come.
+    const eventContract = requestTracker.idle ? '' : standbyEventContract;
     const styles = new ComponentStyles(serverDocument, shell);
+    options.onCommit?.({ shell, eventContract, standbyEventContract, init, entryScripts, tail });
 
     const encoder = new TextEncoder();
     let controller!: ReadableStreamDefaultController<Uint8Array>;

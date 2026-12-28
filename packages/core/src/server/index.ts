@@ -1,4 +1,7 @@
 export {
+  type PageAssembler,
+  type PageRender,
+  type PageRenderOptions,
   type StreamingAppOptions,
   type StreamingHandler,
   type StreamingHandlerOptions,
@@ -9,6 +12,7 @@ export {
   type StreamingAngularRenderOptions,
   type StreamingBootstrap,
   type StreamingBootstrapFunction,
+  type StreamedDocumentParts,
   type StreamingRootComponent,
   renderStreamingAngular,
   whenRendered,
@@ -34,6 +38,8 @@ export {
   rootNodesOf,
 } from '../angular/hydration-data';
 export { isOneComponent } from '../angular/templates';
+export { frameChunk, frameRuntime } from './inline-runtime';
+export type { StreamBlock, StreamChunk, StreamInit } from '../shared/stream-protocol';
 export {
   type EventTypes,
   READY_MARKUP,
