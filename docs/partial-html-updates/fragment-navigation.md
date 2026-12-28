@@ -2195,6 +2195,11 @@ around it cannot.
 - **A skeleton at level 0 for the region's page** would have shown one
   region's name for another, by the old rule. Found while writing the guide's
   section on skeletons, and the reason for the rule above.
+- **A click on a tab scrolled the window to the top**, reported after the
+  merge. The demo has `scrollPositionRestoration: 'enabled'`, and Angular's
+  router then scrolls after every navigation, also one that keeps the page.
+  The two links say `scroll="manual"` now (issue 222). Nothing in the package
+  scrolls.
 - **A loader that drops arguments** (the demo's switch) got the root outlet's
   fragment for a level. The browser now takes only an answer of the level it
   asked for.
@@ -2211,12 +2216,13 @@ around it cannot.
 
 ### 20.6 Checks
 
-- `apps/demos/platform-router-e2e/src/levels.spec.ts`, 17 tests: the level's
+- `apps/demos/platform-router-e2e/src/levels.spec.ts`, 18 tests: the level's
   component alone, `404` and `400`, a level kept by itself, the skeleton of a
   level and none for the page around it, the page around staying with what it
   holds, an inner page in parts, kept and fetched ahead, an answer for another
   level, a page load, back and forward, and a page's own `<router-outlet />`.
-  The whole suite, 60 tests.
+  The scroll position on a tab click was added with issue 222. The whole
+  suite, 61 tests.
 - The demo's dev server in headless Chrome, twice: every click on the region
   pages with no element mismatched, the inner page hydrated, no dehydrated
   view removed, the console empty. The older pages and the movie browser the

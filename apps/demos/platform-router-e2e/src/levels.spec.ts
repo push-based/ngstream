@@ -222,6 +222,30 @@ test.describe('a click that keeps the page around it', () => {
     await expect(huts.locator('.cards > li')).toHaveCount(2);
   });
 
+  test('leaves the window where it was scrolled to', async ({ page }) => {
+    // The app scrolls to the top on a navigation; the two links say `scroll="manual"`.
+    await page.setViewportSize({ width: 1280, height: 480 });
+    await withoutFetchingAhead(page);
+    await open(page, '/region/north-range');
+    await expect(answers(page)).toHaveText([FROM_SERVER]);
+    // Down to the two links, a little below the window's top.
+    await inside(page, 'Huts').evaluate((link) =>
+      window.scrollTo(0, link.getBoundingClientRect().top + window.scrollY - 100),
+    );
+    const before = await page.evaluate(() => Math.round(window.scrollY));
+    expect(before).toBeGreaterThan(100);
+
+    await inside(page, 'Huts').click();
+    await expect(main(page).getByRole('heading', { name: 'Huts' })).toBeVisible();
+    expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(before);
+    await expect(inside(page, 'Huts')).toBeInViewport();
+
+    // A click that changes the page in the root outlet starts at the top, as before.
+    await menu(page, 'Today').click();
+    await expect(title(page)).toHaveText('Open today');
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(0);
+  });
+
   test('takes an inner page in parts, as it does a page', async ({ page }) => {
     await withoutFetchingAhead(page);
     const fragments = watchFragments(page);
