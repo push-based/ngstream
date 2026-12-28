@@ -32,6 +32,7 @@ import {
   type ResourcesPayload,
   type TransferredResources,
 } from '../shared/protocol';
+import { lifetimeOf } from '../shared/route-cache';
 import { fingerprint, skeletonKeyOf } from '../shared/skeleton';
 import { RESOURCE_TRANSFER, SENT_RESOURCES } from '../shared/transfer-resources';
 
@@ -259,6 +260,8 @@ export async function renderFragment(
     const styles = (): string[] =>
       Array.from(doc.head.querySelectorAll(COMPONENT_STYLES), (style) => style.outerHTML);
 
+    // What the routes say about keeping this answer; a skeleton has a time of its own.
+    const maxAge = part === 'skeleton' ? 0 : lifetimeOf(router.routerState.snapshot.root);
     const fragment: FragmentPayload = {
       url: router.url,
       ...(FRAGMENT_BUILD === null ? {} : { build: FRAGMENT_BUILD }),
@@ -266,6 +269,7 @@ export async function renderFragment(
       state: JSON.parse(injector.get(TransferState).toJson()) as Record<string, unknown>,
       events: [...new Set([...replay.regular, ...replay.capture])],
       styles: styles(),
+      ...(maxAge > 0 ? { maxAge } : {}),
     };
     if (skeleton !== null && tracker !== null) {
       const mark = fingerprint(
@@ -283,6 +287,7 @@ export async function renderFragment(
         ...(fragment.build === undefined ? {} : { build: fragment.build }),
         mark,
         pending: [],
+        ...(maxAge > 0 ? { maxAge } : {}),
       };
       if (!tracker.idle) {
         const chunks = new ChunkRenderer(appRef, doc);

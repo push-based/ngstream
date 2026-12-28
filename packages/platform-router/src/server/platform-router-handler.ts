@@ -12,14 +12,22 @@ import {
   type FragmentPayload,
   type FragmentRequest,
 } from '../shared/protocol';
+import { type FragmentStore, type KeptFragment, createFragmentStore } from './fragment-store';
 import { loadRouteResources, renderFragment } from './render-fragment';
 
 /**
  * One URL has several answers: a fragment, whole, in parts or one half of it,
- * and values only, told apart by request headers. Nothing should store any of
- * them but a skeleton; a cache that does is told to keep them apart.
+ * and values only, told apart by request headers. Only a skeleton and the
+ * answers for a route with `routeCache()` may be stored; a cache that does is
+ * told to keep them apart.
  */
 const VARY = `accept, ${FRAGMENT_ONLY_HEADER}, ${FRAGMENT_BUILD_HEADER}, ${FRAGMENT_SKELETON_HEADER}`;
+
+/**
+ * For every answer that is not a fragment: a cache in front of the handler
+ * would otherwise keep some of them by their status alone, a `204` for hours.
+ */
+const NOT_STORED = { 'cache-control': 'no-store', vary: VARY };
 
 /** How many skeletons a handler keeps: one for each route, and each value a route varies by. */
 const MAX_SKELETONS = 200;
@@ -28,6 +36,55 @@ interface KeptSkeleton {
   payload: FragmentPayload;
   /** When it is no longer served, in milliseconds since the epoch. */
   until: number;
+}
+
+/** How many URLs a handler remembers as not to be kept, so that their requests do not wait for each other. */
+const MAX_NOT_KEPT = 1000;
+
+/**
+ * An answer that is being rendered for a route with `routeCache()`: what there
+ * is of it so far, for everyone who asks meanwhile.
+ */
+interface Flight {
+  /** The response's `Content-Type`. */
+  type: string;
+  /** The body so far, in the pieces it was produced in. */
+  written: string[];
+  /** Whether more is coming. */
+  ended: boolean;
+  /** Resolves when something was written or it ended; a new one after each. */
+  moved: Promise<void>;
+  /** Resolves when it ended, however it did. */
+  landing: Promise<void>;
+  /** Gives the render up: it ends here, without its last part. */
+  abandon: () => void;
+}
+
+/**
+ * What a runtime gives a handler next to a request. A Cloudflare Worker's
+ * `ctx` is one.
+ */
+export interface FragmentRequestContext {
+  /**
+   * Keeps the request's work going after its response has ended or was given
+   * up. With it, the render of a page that is to be kept goes on to its end
+   * when the browser that asked has left, so the next request finds it kept.
+   * Without it such a render ends with its request, as any other does.
+   */
+  waitUntil?(promise: Promise<unknown>): void;
+}
+
+/** What a handler holds between requests. */
+interface Kept {
+  skeletons: Map<string, KeptSkeleton>;
+  store: FragmentStore | null;
+  /**
+   * The renders under way whose answer may be kept, by the key it would be
+   * kept under: null once it is clear that it is not.
+   */
+  flights: Map<string, Promise<Flight | null>>;
+  /** The keys whose render said that its route keeps nothing. */
+  notKept: Set<string>;
 }
 
 export interface PlatformRouterHandlerOptions {
@@ -74,6 +131,19 @@ export interface PlatformRouterHandlerOptions {
    * rendered when it is asked for and sent with `no-store`.
    */
   skeletonMaxAge?: number;
+  /**
+   * Where the answers for routes with `routeCache()` are kept: for a URL of
+   * such a route, the fragment or its content is rendered once, and sent
+   * again for as long as the route says. Default: a store in this process's
+   * memory, made with `createFragmentStore()`. Pass one of your own to read
+   * what it did or to share it between processes; `false` keeps nothing, and
+   * every request is a render.
+   *
+   * Only a `GET` is answered from it. A request that brings values with it
+   * (`transferResources(…, { toServer: true })`) is rendered from those, and
+   * one with `Cache-Control: no-cache` is rendered and kept anew.
+   */
+  store?: FragmentStore | false;
 }
 
 /**
@@ -94,26 +164,42 @@ export interface PlatformRouterHandlerOptions {
  * what follows that for this URL. See `renderFragment`'s `part`. A route
  * without a skeleton answers `404`.
  *
+ * For a route with `routeCache()` the answer is kept for as long as the route
+ * says, by URL. A request for one that is kept is answered without a render,
+ * with `Age` saying how old it is and `Cache-Control: public, max-age`. One
+ * that arrives while the first render is still going is answered by that
+ * render, part for part. That render is the work of the request that started
+ * it: when its browser gives the request up, the render is given up too, and
+ * the others end without their last part. Pass the runtime's `waitUntil` as
+ * the second argument to have it go on to its end, and into the store; a
+ * Cloudflare Worker has to, since its runtime stops a request's work when the
+ * browser has gone.
+ *
  * Returns null for a request that is not for a fragment, so it can sit in
  * front of the page handler:
  *
  * ```ts
- * fetch: (request, env) => fragments(request) ?? page.fetch(request, env)
+ * fetch: (request, env, ctx) => fragments(request, ctx) ?? page.fetch(request, env)
  * ```
  */
 export function createPlatformRouterHandler(
   options: PlatformRouterHandlerOptions,
-): (request: Request) => Promise<Response> | null {
+): (request: Request, context?: FragmentRequestContext) => Promise<Response> | null {
   const allowedHosts = new Set<string>(options.allowedHosts);
-  const skeletons = new Map<string, KeptSkeleton>();
+  const kept: Kept = {
+    skeletons: new Map(),
+    store: options.store === false ? null : (options.store ?? createFragmentStore()),
+    flights: new Map(),
+    notKept: new Set(),
+  };
 
-  return (request) => {
+  return (request, context) => {
     const url = new URL(request.url);
     if (url.pathname !== FRAGMENT_PREFIX && !url.pathname.startsWith(`${FRAGMENT_PREFIX}/`)) {
       return null;
     }
 
-    return respond(request, url, options, allowedHosts, skeletons);
+    return respond(request, url, options, allowedHosts, kept, context);
   };
 }
 
@@ -122,13 +208,22 @@ async function respond(
   url: URL,
   options: PlatformRouterHandlerOptions,
   allowedHosts: ReadonlySet<string>,
-  skeletons: Map<string, KeptSkeleton>,
+  kept: Kept,
+  context: FragmentRequestContext | undefined,
 ): Promise<Response> {
+  const { skeletons } = kept;
+  // How long anyone waits for a render that is not their own. A runtime may
+  // end a request's work when its browser leaves, and nothing tells the
+  // requests that were waiting for it.
+  const patience = (options.timeoutMs ?? 10_000) + 1000;
   if (!ɵisHostAllowed(url.hostname, allowedHosts)) {
-    return new Response('Forbidden.', { status: 403 });
+    return new Response('Forbidden.', { status: 403, headers: NOT_STORED });
   }
   if (request.method !== 'GET' && request.method !== 'POST') {
-    return new Response('Method not allowed.', { status: 405, headers: { allow: 'GET, POST' } });
+    return new Response('Method not allowed.', {
+      status: 405,
+      headers: { allow: 'GET, POST', ...NOT_STORED },
+    });
   }
   const page = new URL(url);
   page.pathname = url.pathname.slice(FRAGMENT_PREFIX.length) || '/';
@@ -143,20 +238,20 @@ async function respond(
   if (FRAGMENT_BUILD !== null && build !== null && build !== FRAGMENT_BUILD) {
     // A tab from before the last deployment: it renders the route itself, with
     // the components it has. Not an error, so not a status a browser logs.
-    return new Response(null, { status: 204 });
+    return new Response(null, { status: 204, headers: NOT_STORED });
   }
 
   let sent: FragmentRequest | null = null;
   if (request.method === 'POST') {
     const body = await readText(request, options.maxRequestBytes ?? 65_536);
     if (body === null) {
-      return new Response('Too much.', { status: 413 });
+      return new Response('Too much.', { status: 413, headers: NOT_STORED });
     }
     try {
       // A `POST` without a body sends nothing, as a `GET` does.
       sent = body === '' ? null : (JSON.parse(body) as FragmentRequest | null);
     } catch {
-      return new Response('Not JSON.', { status: 400 });
+      return new Response('Not JSON.', { status: 400, headers: NOT_STORED });
     }
   }
 
@@ -167,16 +262,85 @@ async function respond(
   // By host as well: an application served from two may not look the same on both.
   const expected = named === null ? null : `${page.host} ${named}`;
   if (expected !== null) {
-    const kept = skeletons.get(expected);
-    if (kept !== undefined && kept.until > Date.now()) {
+    const skeleton = skeletons.get(expected);
+    if (skeleton !== undefined && skeleton.until > Date.now()) {
       return fragmentResponse(
-        { ...kept.payload, url: page.pathname + page.search },
+        { ...skeleton.payload, url: page.pathname + page.search },
         // What is left of its time, so nothing keeps it for longer than this does.
-        { maxAge: Math.max(1, Math.floor((kept.until - Date.now()) / 1000)) },
+        { maxAge: Math.max(1, Math.floor((skeleton.until - Date.now()) / 1000)) },
       );
     }
     skeletons.delete(expected);
   }
+
+  const stream = options.stream !== false && acceptsFragmentParts(request);
+  // What the answer is kept under, when it may be: a request that brings
+  // values is rendered from them, and a skeleton has a store of its own.
+  const key =
+    kept.store === null || request.method !== 'GET' || part === 'skeleton'
+      ? null
+      : [
+          FRAGMENT_BUILD ?? '',
+          page.host,
+          part ?? (stream ? 'parts' : 'whole'),
+          page.pathname + page.search,
+        ].join('\n');
+  if (key !== null && kept.store !== null) {
+    // What a browser sends for `fetch(…, { cache: 'reload' })`: it wants a
+    // render, and that render's answer is kept in place of the one there is.
+    const fresh = /(^|[\s,])no-cache($|[\s,])/i.test(request.headers.get('cache-control') ?? '');
+    let answer: KeptFragment | undefined;
+    try {
+      answer = fresh ? undefined : await kept.store.get(key);
+    } catch (error) {
+      console.error('[platform-router] the store could not be read, the page is rendered', error);
+    }
+    if (answer !== undefined && answer.until > Date.now()) {
+      return keptResponse(answer);
+    }
+    // A render for this URL that is under way answers this request too.
+    const flying = kept.flights.get(key);
+    if (flying !== undefined) {
+      const flight = await within(flying, patience);
+      if (flight === undefined && kept.flights.get(key) === flying) {
+        // Its request has gone, and the render with it.
+        kept.flights.delete(key);
+      }
+      if (flight != null) {
+        return flightResponse(flight, patience);
+      }
+    }
+  }
+  // From here to the render's first part, whoever asks for the same waits for
+  // this one, unless the URL is known to keep nothing.
+  let tell: ((flight: Flight | null) => void) | null = null;
+  let flying: Promise<Flight | null> | null = null;
+  if (key !== null && !kept.notKept.has(key) && !kept.flights.has(key)) {
+    flying = new Promise<Flight | null>((resolve) => {
+      tell = resolve;
+    });
+    kept.flights.set(key, flying);
+  }
+  // Takes this request's render off the list, unless another has taken its place.
+  const landed = (): void => {
+    if (key !== null && flying !== null && kept.flights.get(key) === flying) {
+      kept.flights.delete(key);
+    }
+  };
+  const notKept = (): void => {
+    (tell as ((flight: Flight | null) => void) | null)?.(null);
+    landed();
+  };
+  // The URL keeps nothing: the next requests for it do not wait for one another.
+  const forget = (): void => {
+    if (key === null) {
+      return;
+    }
+    if (kept.notKept.size >= MAX_NOT_KEPT) {
+      kept.notKept.clear();
+    }
+    kept.notKept.add(key);
+  };
 
   try {
     const fragment = await renderFragment({
@@ -185,13 +349,47 @@ async function respond(
       timeoutMs: options.timeoutMs,
       // Whatever else it is, `ResourceTransfer` takes nothing from it.
       ...(Array.isArray(sent?.resources) ? { resources: sent.resources } : {}),
-      stream: options.stream !== false && acceptsFragmentParts(request),
+      stream,
       ...(part === undefined ? {} : { part }),
     });
     if (fragment === null) {
+      forget();
+      notKept();
       // The browser renders the route itself, as it would without fragments.
-      return new Response(part === undefined ? 'No fragment.' : `No ${part}.`, { status: 404 });
+      return new Response(part === undefined ? 'No fragment.' : `No ${part}.`, {
+        status: 404,
+        headers: NOT_STORED,
+      });
     }
+
+    const lifetime = Math.max(0, fragment.maxAge ?? 0);
+    if (tell !== null && key !== null && kept.store !== null && lifetime > 0) {
+      const store = kept.store;
+      const flight = takeOff(fragment, (body) => {
+        landed();
+        if (body === null) {
+          return;
+        }
+        const at = Date.now();
+        void Promise.resolve()
+          .then(() => store.set(key, { type: flight.type, body, at, until: at + lifetime * 1000 }))
+          .catch((error: unknown) => {
+            console.error('[platform-router] the store could not be written', error);
+          });
+      });
+      (tell as (flight: Flight | null) => void)(flight);
+      const waitUntil = context?.waitUntil?.bind(context);
+      if (waitUntil === undefined) {
+        // The render is this request's work, and ends when it is given up.
+        return flightResponse(flight, patience, flight.abandon);
+      }
+      waitUntil(flight.landing);
+      return flightResponse(flight, patience);
+    }
+    if (lifetime === 0) {
+      forget();
+    }
+    notKept();
 
     if (keepFor > 0 && 'skeleton' in fragment && fragment.skeleton !== undefined) {
       if (skeletons.size >= MAX_SKELETONS) {
@@ -209,9 +407,170 @@ async function respond(
     }
     return fragmentResponse(fragment);
   } catch (error) {
+    notKept();
     console.error('[platform-router] render failed, the browser renders the route itself', error);
-    return new Response('Fragment failed.', { status: 500 });
+    return new Response('Fragment failed.', { status: 500, headers: NOT_STORED });
   }
+}
+
+/** What a promise resolves with, or undefined when it has not by `ms` milliseconds from now. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise<T | undefined>((resolve, reject) => {
+    const timer = setTimeout(() => resolve(undefined), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error as Error);
+      },
+    );
+  });
+}
+
+/**
+ * Starts reading what `renderFragment()` resolved with, for any number of
+ * requests: the answer is for the store. `landed` is told the whole body when
+ * the render got to its end, and null when it did not.
+ */
+function takeOff(
+  fragment: FragmentPayload | FragmentContent,
+  landed: (body: string | null) => void,
+): Flight {
+  const { chunks, ...first } = fragment;
+  const inLines = chunks !== undefined || !('markup' in fragment);
+  let move!: () => void;
+  let land!: () => void;
+  const parts = chunks?.[Symbol.asyncIterator]();
+  const flight: Flight = {
+    type: inLines ? `${FRAGMENT_STREAM_TYPE};charset=utf-8` : 'application/json;charset=utf-8',
+    written: [inLines ? `${JSON.stringify(first)}\n` : JSON.stringify(first)],
+    ended: false,
+    moved: new Promise<void>((resolve) => {
+      move = resolve;
+    }),
+    landing: new Promise<void>((resolve) => {
+      land = resolve;
+    }),
+    abandon: () => {
+      if (!flight.ended) {
+        end(false);
+        // Stops the render: nobody reads its parts any more.
+        void parts?.return?.().catch(() => undefined);
+      }
+    },
+  };
+  const moved = (): void => {
+    const told = move;
+    flight.moved = new Promise<void>((resolve) => {
+      move = resolve;
+    });
+    told();
+  };
+  const end = (whole: boolean): void => {
+    if (flight.ended) {
+      return;
+    }
+    flight.ended = true;
+    moved();
+    land();
+    landed(whole ? flight.written.join('') : null);
+  };
+
+  if (parts === undefined) {
+    end(true);
+    return flight;
+  }
+  void (async () => {
+    try {
+      for (;;) {
+        const part = await parts.next();
+        if (flight.ended) {
+          return;
+        }
+        if (part.done === true) {
+          break;
+        }
+        flight.written.push(`${JSON.stringify(part.value)}\n`);
+        moved();
+      }
+      end(true);
+    } catch (error) {
+      if (!flight.ended) {
+        console.error(
+          '[platform-router] render failed after its first part, the browser fetches the rest',
+          error,
+        );
+      }
+      end(false);
+    }
+  })();
+  return flight;
+}
+
+/**
+ * The response for a render that is under way: what it has produced so far,
+ * and the rest as it comes. It may end without its last part, as a fragment in
+ * parts may, so nothing is to store it: what is kept is sent by `keptResponse`.
+ *
+ * `patience` is how long it waits for the render to say anything more, in
+ * milliseconds. `left` is called when the reader has gone.
+ */
+function flightResponse(flight: Flight, patience: number, left?: () => void): Response {
+  const encoder = new TextEncoder();
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      void (async () => {
+        for (let next = 0; !cancelled;) {
+          // Taken before looking, so that nothing written in between is missed.
+          const moved = flight.moved;
+          while (next < flight.written.length) {
+            controller.enqueue(encoder.encode(flight.written[next++]));
+          }
+          if (flight.ended) {
+            break;
+          }
+          // `false` when it moved; a render that says nothing for this long has gone.
+          if (
+            (await within(
+              moved.then(() => false),
+              patience,
+            )) !== false
+          ) {
+            break;
+          }
+        }
+        if (!cancelled) {
+          controller.close();
+        }
+      })();
+    },
+    cancel() {
+      // The browser went on to another page.
+      cancelled = true;
+      left?.();
+    },
+  });
+  return new Response(body, {
+    headers: { 'content-type': flight.type, 'cache-control': 'no-store', vary: VARY },
+  });
+}
+
+/** The response for an answer that was kept: all of it at once, with its age. */
+function keptResponse(kept: KeptFragment): Response {
+  return new Response(kept.body, {
+    headers: {
+      'content-type': kept.type,
+      // Its whole time, and how much of it is gone: a cache in between takes
+      // the one from the other.
+      'cache-control': `public, max-age=${Math.max(1, Math.round((kept.until - kept.at) / 1000))}`,
+      age: String(Math.max(0, Math.floor((Date.now() - kept.at) / 1000))),
+      vary: VARY,
+    },
+  });
 }
 
 /** Answers a request for values only: no markup, and no build to compare. */
@@ -226,7 +585,7 @@ async function respondWithValues(
       timeoutMs: options.timeoutMs,
     });
     if (values === null) {
-      return new Response('No values.', { status: 404 });
+      return new Response('No values.', { status: 404, headers: NOT_STORED });
     }
     return new Response(JSON.stringify(values), {
       headers: {
@@ -238,7 +597,7 @@ async function respondWithValues(
     });
   } catch (error) {
     console.error('[platform-router] loading the values of route resources failed', error);
-    return new Response('Values failed.', { status: 500 });
+    return new Response('Values failed.', { status: 500, headers: NOT_STORED });
   }
 }
 
