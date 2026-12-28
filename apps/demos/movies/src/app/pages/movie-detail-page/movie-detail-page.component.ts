@@ -1,42 +1,43 @@
 import { Location } from '@angular/common';
 import { Component, effect, ElementRef, inject, linkedSignal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { SpeculateLink } from '@push-based/ngstream-platform-router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { PlatformRouterOutlet, SpeculateLink } from '@push-based/ngstream-platform-router';
+import { filter, map } from 'rxjs';
 import { FastSvgComponent } from '@push-based/ngx-fast-svg';
-import { moviePage } from '../../data-access/api/movie-page';
 import { BypassSrcDirective } from '../../shared/cdk/bypass-src.directive';
-import { pagedList } from '../../shared/cdk/paged-list';
 import { PageTitle } from '../../shared/router/page-title';
 import { routeParams, routeResources } from '../../shared/router/route-resources';
-import { CastListSkeletonComponent } from '../../ui/pattern/cast-list/cast-list-skeleton.component';
-import { CastListComponent } from '../../ui/pattern/cast-list/cast-list.component';
 import { DetailHeroComponent } from '../../ui/pattern/detail-hero/detail-hero.component';
 import { DetailSkeletonComponent } from '../../ui/pattern/detail-hero/detail-skeleton.component';
-import { MovieListSkeletonComponent } from '../../ui/pattern/movie-list/movie-list-skeleton.component';
-import { MovieListComponent } from '../../ui/pattern/movie-list/movie-list.component';
-import { type movieDetailResources, recommendationsRequest } from './movie-detail-page.resources';
+import type { movieDetailResources } from './movie-detail-page.resources';
+
+/** What the tab's title says after the movie's, by the last part of the URL. */
+const PAGE_INSIDE: Record<string, string> = { reviews: 'Reviews', similar: 'More like this' };
 
 /**
- * One movie. Its data is the route's: three resources of different speed (see
- * `movieDetailResources`), and a `@defer` block for each. A block's
- * `@placeholder` is what the server sends while its resource loads, and the
- * three placeholders together are the route's skeleton, the same for every
- * movie.
+ * One movie: its hero and its synopsis, and under them a page inside this one,
+ * in an outlet of its own: the cast, the reviews or "More like this". Those
+ * are routes under this one (see `routes.ts`).
  *
- * A link to another movie ("More like this") keeps the component: the router
- * reuses the route and the resources load the next movie in the browser, so
- * each block also shows a skeleton itself while it has no value.
+ * The movie is the route's resource, in a `@defer` block whose `@placeholder`
+ * is what the server sends while it loads: the route's skeleton, the same for
+ * every movie.
+ *
+ * A click on one of the three links keeps this component. The server is asked
+ * for the page inside alone, and this one is not rendered again. A link to
+ * another movie keeps it too: the router reuses the route and the resource
+ * loads the next movie in the browser, so the block also shows a skeleton
+ * itself while it has no value.
  */
 @Component({
   imports: [
     RouterLink,
+    RouterLinkActive,
     SpeculateLink,
+    PlatformRouterOutlet,
     DetailHeroComponent,
     DetailSkeletonComponent,
-    CastListComponent,
-    CastListSkeletonComponent,
-    MovieListComponent,
-    MovieListSkeletonComponent,
     BypassSrcDirective,
     FastSvgComponent,
   ],
@@ -46,19 +47,20 @@ import { type movieDetailResources, recommendationsRequest } from './movie-detai
 })
 export default class MovieDetailPageComponent {
   private readonly location = inject(Location);
+  private readonly router = inject(Router);
   private readonly pageTitle = inject(PageTitle);
   private readonly resources = routeResources<typeof movieDetailResources>();
   private readonly params = routeParams();
 
   protected readonly movie = this.resources.movie;
-  protected readonly cast = this.resources.cast;
-  protected readonly recommendations = this.resources.recommendations;
 
-  /** "More like this": the first page from the route, the next ones as it is scrolled. */
-  protected readonly moreLikeThis = pagedList(
-    this.recommendations,
-    (page) => recommendationsRequest(this.params()['identifier'] as string, page),
-    moviePage(),
+  /** The URL, read again after each navigation: a click on a tab changes it. */
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
   );
 
   /**
@@ -74,10 +76,14 @@ export default class MovieDetailPageComponent {
   private readonly trailerDialog = viewChild<ElementRef<HTMLDialogElement>>('trailerDialog');
 
   constructor() {
+    // "12 Angry Men", and "12 Angry Men · Reviews" on the reviews. The router
+    // sets the title anew with every navigation, also one that keeps this
+    // page, so it is said again whenever the URL changes.
     effect(() => {
       const title = this.movie.hasValue() ? this.movie.value().title : undefined;
+      const inside = PAGE_INSIDE[this.url().split(/[?#]/)[0].split('/').at(-1) ?? ''];
       if (title) {
-        this.pageTitle.set(title);
+        this.pageTitle.set(inside ? `${title} · ${inside}` : title);
       }
     });
   }

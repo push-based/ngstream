@@ -95,6 +95,15 @@ of the inner page the height of the tallest one:
 The demo's huts are up to 410 px tall and its trails 158 px, so it reserves
 26rem, and more on a phone, where the cards are in one column.
 
+When the heights are not known, make the place a window tall. With the links at
+the window's top, the document then still reaches its bottom, whatever comes in:
+
+```css
+.inner {
+  min-block-size: 100svh;
+}
+```
+
 ## What the browser asks for
 
 The router compares where it is with where the click leads, from the root
@@ -228,6 +237,41 @@ In [`SPECULATION.held()`](../api/speculation.md) a skeleton below the root outle
 is named with its level, `#1/region/:slug`, and a page that was fetched for one
 has a `level`.
 
+## In a real app
+
+The [movie browser](https://ngstream-movies.chris-holder.workers.dev/detail/movie/389)
+has such a page for every movie. The movie's page holds the hero and the
+synopsis, and its cast, its reviews and "More like this" are pages inside it:
+
+<!-- code ../../../../demos/movies/src/app/routes.ts region=movie -->
+
+Before, the movie's page was one component with all of it. For one movie,
+against a local build, uncompressed:
+
+| Asked for                               | Rendered on the server            | The answer   |
+| --------------------------------------- | --------------------------------- | ------------ |
+| The movie's page as it was              | The movie, its cast, twenty films | 89,221 bytes |
+| The movie's page now, from a list       | The movie and its cast            | 44,382 bytes |
+| Its reviews, from the movie's page      | The reviews                       | 25,338 bytes |
+| "More like this", from the movie's page | Twenty films                      | 50,406 bytes |
+
+What it took:
+
+- **Each inner page has its own data.** The cast was a resource of the movie's
+  route. It is the cast route's now, and the movie's route loads the movie
+  alone. An inner page reads the movie's id off the route above it, with
+  `withRouterConfig({ paramsInheritanceStrategy: 'always' })`.
+- **The title is said again after each navigation.** The movie's page sets the
+  title from its data. The router sets it anew with every navigation, also one
+  that keeps the page, so the page listens for `NavigationEnd`.
+- **A film in "More like this" leads to another movie's cast.** That keeps the
+  movie's page, so the server renders the cast alone. Its answer also carries
+  what the movie's route asked TMDB on the server, so the browser fills the
+  hero without a request of its own.
+- **The place of the inner page is a window tall**, since a review list and a
+  cast row differ by more than a screen: see
+  [Keep the scroll position](#keep-the-scroll-position).
+
 ## See what happened
 
 The request for a level goes to the same URL as any fragment's, with a header
@@ -282,6 +326,11 @@ says which it was:
 - **The routes above still run on the server.** A guard, a resolver or a
   resource of the page around the level runs for each render of the level,
   and one that waits holds the level's render up.
+- **What they fetched comes with the answer.** The HTTP answers of the routes
+  above are in the level's `state`, as the level's own are. When the page
+  around it is kept with another parameter, it reads its new data from there.
+  When nothing above changed, those bytes are sent for nothing: 3.4 kB for a
+  movie in the movie browser.
 - **The page around it is not looked at.** Its guards have run in the browser
   before the request, as for every fragment. What it shows is as old as the
   click that created it.

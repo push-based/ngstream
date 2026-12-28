@@ -175,7 +175,9 @@ together; the short version:
   renders it. Its tests are `levels.spec.ts`, its docs
   `content/platform-router/nested-routes.md` and the figure
   `figures/route-levels.ts`; the example app's tabs inject their page and stay
-  on `<router-outlet />`, so the guide quotes the demo's region page. The platform
+  on `<router-outlet />`, so the guide quotes the demo's region page. The movie
+  browser's movie page has levels too (cast, reviews, "More like this": the
+  routes under `detail/movie/:identifier`), which the guide quotes as well. The platform
   router supports Angular from 21.2.13 on:
   before that, `createApplication()` cannot be given a server platform. The
   compat matrix checks a navigation with it, to a page whose fragment comes in

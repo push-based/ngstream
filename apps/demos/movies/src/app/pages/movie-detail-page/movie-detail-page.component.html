@@ -89,24 +89,6 @@
         <p class="detail-prose">{{ details.overview || 'There is no synopsis available.' }}</p>
       </section>
 
-      <section class="detail-section">
-        <h2 class="detail-section-title">Cast</h2>
-        <!-- Nested, so the cast streams in without resending the block around it. -->
-        @defer (on immediate; hydrate when cast.hasValue()) {
-          @if (cast.hasValue() ? cast.value() : undefined; as members) {
-            @if (members.length) {
-              <ui-cast-list [cast]="members" />
-            } @else {
-              <p>No cast information available.</p>
-            }
-          } @else {
-            <ui-cast-list-skeleton />
-          }
-        } @placeholder {
-          <ui-cast-list-skeleton />
-        }
-      </section>
-
       <dialog class="video" #trailerDialog id="trailer-dialog" (close)="trailerLoaded.set(false)">
         <button
           type="button"
@@ -139,27 +121,56 @@
     <ui-detail-skeleton kind="movie" />
   }
 </article>
-<article class="recommendations">
-  <h2 class="detail-section-title">More like this</h2>
-  @defer (on immediate; hydrate when recommendations.hasValue()) {
-    @if (recommendations.hasValue()) {
-      <!--
-        `speculate="never"`: a link from one movie to another keeps this page's
-        component, and the browser loads the movie. No page is fetched for it.
-      -->
-      <ui-movie-list
-        (paginate)="moreLikeThis.loadNext()"
-        [movies]="moreLikeThis.items()"
-        [withImgPriority]="0"
-        speculate="never"
-      />
-      @if (moreLikeThis.loadingMore()) {
-        <ui-movie-list-skeleton more [count]="6" />
-      }
-    } @else {
-      <ui-movie-list-skeleton />
-    }
-  } @placeholder {
-    <ui-movie-list-skeleton />
-  }
+<!--
+  The pages inside this one. Each link keeps this page, so the server renders
+  the page it leads to alone, and the window stays where it is
+  (`scroll="manual"`: the app scrolls to the top on a navigation).
+
+  `speculate="hover"`: the three are always in view together, so a page is
+  fetched when its link is pointed at or focused, not when it is seen.
+-->
+<article class="detail-pages">
+  <nav class="detail-tabs" aria-label="More about this movie">
+    <a
+      class="detail-tab"
+      routerLink="./"
+      scroll="manual"
+      routerLinkActive="detail-tab--active"
+      ariaCurrentWhenActive="page"
+      [routerLinkActiveOptions]="{ exact: true }"
+      speculate="hover"
+      data-uf="tab-cast"
+    >
+      Cast
+    </a>
+    <a
+      class="detail-tab"
+      routerLink="reviews"
+      scroll="manual"
+      routerLinkActive="detail-tab--active"
+      ariaCurrentWhenActive="page"
+      speculate="hover"
+      data-uf="tab-reviews"
+    >
+      Reviews
+    </a>
+    <a
+      class="detail-tab"
+      routerLink="similar"
+      scroll="manual"
+      routerLinkActive="detail-tab--active"
+      ariaCurrentWhenActive="page"
+      speculate="hover"
+      data-uf="tab-similar"
+    >
+      More like this
+    </a>
+  </nav>
+  <!--
+  At least as tall as the window: a page in here that is shorter than the last
+  one would make the document shorter, and the browser would move the window up.
+-->
+  <div class="detail-inner">
+    <platform-router-outlet />
+  </div>
 </article>

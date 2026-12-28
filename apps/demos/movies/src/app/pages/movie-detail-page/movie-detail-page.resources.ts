@@ -13,7 +13,12 @@ import {
   W185H278,
   W300H450,
 } from '../../data-access/images/image-sizes';
-import { formatRating, formatRuntime, formatYear } from '../../shared/cdk/format/format';
+import {
+  formatDate,
+  formatRating,
+  formatRuntime,
+  formatYear,
+} from '../../shared/cdk/format/format';
 import type { ImageTag } from '../../shared/cdk/image/image-tag.interface';
 import { addImageTag } from '../../shared/cdk/image/image-tag.transform';
 
@@ -40,12 +45,34 @@ export type MovieDetail = TMDBMovieDetailsModel &
 
 export type MovieCast = TMDBMovieCastModel & ImageTag;
 
+/** A review as the reviews page shows it. */
+export interface MovieReview {
+  id: string;
+  author: string;
+  /** The author's own vote out of 10, or empty when they gave none. */
+  rating: string;
+  /** "18 December 1963", or empty. */
+  date: string;
+  /** The day it was written, `YYYY-MM-DD`, for `<time datetime>`. */
+  day: string;
+  /** The first lines of the review. The whole of it is at `url`. */
+  excerpt: string;
+  /** Whether `excerpt` is the whole review. */
+  whole: boolean;
+  /** The review on TMDB. */
+  url: string;
+}
+
 /**
  * How many cast members the cast row shows: the top-billed ones, in TMDB's
  * billing order. Long ensembles list 70+ people, most of them uncredited
  * extras nobody scrolls to.
  */
 const TOP_BILLED_CAST = 20;
+
+/** How many reviews the page shows, and how much of each. The rest is on TMDB. */
+const REVIEWS_SHOWN = 6;
+const REVIEW_EXCERPT = 600;
 
 const movieUrl = (id: string): string => `${baseUrlApiV3}/movie/${id}`;
 
@@ -58,16 +85,17 @@ export function recommendationsRequest(id: string, page: number): HttpResourceRe
 }
 
 /**
- * What the `detail/movie/:identifier` route loads: the movie, its cast and
- * the first page of "More like this". Three requests of their own speed, and
- * a `@defer` block of the page for each.
+ * What the `detail/movie/:identifier` route loads: the movie. The pages inside
+ * the movie's page, its cast, its reviews and the films like it, are routes of
+ * their own below this one, each with what it shows (see the functions below).
  *
- * None of them holds the navigation up (`nonBlocking()`), so the route has a
- * skeleton: what its page shows before any of them has answered is the same
- * for every movie.
+ * None of them holds the navigation up (`nonBlocking()`), so each route has a
+ * skeleton: what its page shows before the answer is here is the same for
+ * every movie.
  */
 export function movieDetailResources({ params }: ResourceContext) {
-  // A `computed`, so that a navigation that keeps the movie loads nothing again.
+  // A `computed`, so that a navigation that keeps the movie loads nothing again:
+  // a click from its cast to its reviews, for one.
   const id = computed(() => params()['identifier'] as string);
   return {
     movie: nonBlocking(
@@ -76,9 +104,34 @@ export function movieDetailResources({ params }: ResourceContext) {
         { parse: toMovieDetail },
       ),
     ),
+  };
+}
+
+/** The cast of a movie: the page inside the movie's page that is shown first. */
+export function movieCastResources({ params }: ResourceContext) {
+  // The movie is the route's above this one: `paramsInheritanceStrategy: 'always'`.
+  const id = computed(() => params()['identifier'] as string);
+  return {
     cast: nonBlocking(
       httpResource<MovieCast[]>(() => `${movieUrl(id())}/credits`, { parse: toTopBilledCast }),
     ),
+  };
+}
+
+/** What people wrote about a movie: `detail/movie/:identifier/reviews`. */
+export function movieReviewsResources({ params }: ResourceContext) {
+  const id = computed(() => params()['identifier'] as string);
+  return {
+    reviews: nonBlocking(
+      httpResource<MovieReview[]>(() => `${movieUrl(id())}/reviews`, { parse: toReviews }),
+    ),
+  };
+}
+
+/** The first page of "More like this": `detail/movie/:identifier/similar`. */
+export function movieSimilarResources({ params }: ResourceContext) {
+  const id = computed(() => params()['identifier'] as string);
+  return {
     recommendations: nonBlocking(
       httpResource<MoviePage>(() => recommendationsRequest(id(), 1), { parse: moviePage() }),
     ),
@@ -122,4 +175,45 @@ function toTopBilledCast(raw: unknown): MovieCast[] {
       },
     ),
   );
+}
+
+/** A review as TMDB sends it: the fields the page uses. */
+interface TMDBReview {
+  id: string;
+  author: string;
+  author_details?: { rating?: number | null };
+  content: string;
+  created_at: string;
+  url: string;
+}
+
+function toReviews(raw: unknown): MovieReview[] {
+  const { results } = raw as { results?: TMDBReview[] };
+  return (results ?? []).slice(0, REVIEWS_SHOWN).map((review) => {
+    // TMDB's reviews are Markdown with the odd tag in it. The page shows text.
+    const text = review.content
+      .replace(/<[^>]+>/g, '')
+      .replace(/[*_#>`]+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const whole = text.length <= REVIEW_EXCERPT;
+    const day = review.created_at?.slice(0, 10) ?? '';
+    const rating = review.author_details?.rating;
+    return {
+      id: review.id,
+      author: review.author,
+      rating: typeof rating === 'number' && rating > 0 ? String(rating) : '',
+      date: formatDate(day),
+      day,
+      excerpt: whole ? text : `${cutAtAWord(text, REVIEW_EXCERPT)}…`,
+      whole,
+      url: review.url,
+    };
+  });
+}
+
+/** The first `length` characters, without the word that would be cut in two. */
+function cutAtAWord(text: string, length: number): string {
+  const end = text.lastIndexOf(' ', length);
+  return text.slice(0, end > 0 ? end : length);
 }

@@ -2245,6 +2245,68 @@ around it cannot.
   log line and a browser render, with no second request. Both tried and taken
   out again.
 
+## 21. Route levels in the movie browser
+
+Asked for on 2026-12-28: the movie browser had every piece of the platform
+router but levels, since its routes were flat.
+
+### 21.1 What was built
+
+- `detail/movie/:identifier` has three routes under it: the cast (`''`), the
+  reviews (`reviews`, new: TMDB's `/movie/:id/reviews`, six of them, 600
+  characters each, the rest on TMDB) and "More like this" (`similar`). The
+  movie's page keeps the hero and the synopsis and has a
+  `<platform-router-outlet />` under three links.
+- The movie's route loads the movie alone. Cast, reviews and recommendations
+  are resources of their own routes, each with `routeSkeleton()` and
+  `routeCache()`.
+- `paramsInheritanceStrategy: 'always'`, for the movie's id in the routes below.
+- The links say `speculate="hover"` and `scroll="manual"`. A film in "More like
+  this" says `hover` too: it leads to another movie's cast at level 1.
+- The place of the inner page is at least a window tall (less the toolbar), in
+  one grid column of `minmax(0, 1fr)`.
+
+### 21.2 What it measured
+
+One movie (389), a local build, uncompressed: the movie's page as it was
+89,221 bytes (the live Worker, before); now 44,382 with the cast, 25,338 for the
+reviews at level 1, 50,406 for "More like this" at level 1, 28,803 for the cast
+at level 1. A level's answer is about 15.6 kB smaller than the same URL at
+level 0: the hero's markup and styles.
+
+A level's `state` has the movie's own TMDB answer in it (3,396 bytes), because
+the movie's route ran on the server. From "More like this" to another movie the
+browser made no TMDB request: the kept movie page read the next movie from the
+answer for the cast. On a click between two pages of one movie those bytes are
+sent for nothing.
+
+### 21.3 What broke on the way
+
+- **The page grew to 2081 px wide at 1440.** The cast is a row that scrolls
+  sideways, and outside the old `section` with its `max-width` its twenty faces
+  set the least width of the shell's grid column. The place of the inner page
+  is a grid with one `minmax(0, 1fr)` column now.
+- **The title lost the movie on a click between inner pages.** The app's
+  `TitleStrategy` sets the bare site name for a route without a `title`, on
+  every navigation, and the movie's page had set its title once, from an
+  effect on its data. The effect reads the URL after each `NavigationEnd` now,
+  and names the inner page: "12 Angry Men · Reviews".
+- **A link pointed at and clicked within the same moment is asked for three
+  times**: its skeleton and its content when the pointer arrives, and the whole
+  again with the click, since the fetch that had started is not waited for.
+  Seen here, true of every `hover` link; not changed.
+
+### 21.4 Checks
+
+- Headless Chrome against `vp preview`, real mouse clicks, 1440x900: each of
+  the three links asks for its page at level 1 (skeleton and content when
+  pointed at first, then nothing with the click), the movie page's element is
+  the same after every click, the title names the inner page, back and forward
+  show kept pages without a request, a cast member leads to a level 0 page.
+- The dev server, twice per page and click: no element mismatched, every inner
+  page hydrated, no dehydrated view removed, the console empty.
+- The movie browser has no test suite of its own: it needs TMDB.
+
 ## Not verified / open
 
 - A redirect on the server that the browser's router does not make, a Trusted
