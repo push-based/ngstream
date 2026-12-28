@@ -9,6 +9,7 @@ interface RenderOnNavigation {
   readonly url: string;
   readonly route: ActivatedRouteSnapshot;
   readonly loaded: boolean;
+  readonly level: number;
 }
 ```
 
@@ -22,11 +23,12 @@ and in [`providePlatformRouter()`](provide-platform-router.md).
 
 A rule is called with the navigation:
 
-| Field    | Type                     | Description                                                                                                                           |
-| -------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `url`    | `string`                 | The URL navigated to, path and query: `/trail/3?tab=map`                                                                              |
-| `route`  | `ActivatedRouteSnapshot` | The route the navigation leads to: the last one in the primary outlet. Its `parent` is the route above it                             |
-| `loaded` | `boolean`                | Whether the browser had the code of every lazy route on the way before this navigation. `true` when the navigation needs no lazy code |
+| Field    | Type                     | Description                                                                                                                                                       |
+| -------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`    | `string`                 | The URL navigated to, path and query: `/trail/3?tab=map`                                                                                                          |
+| `route`  | `ActivatedRouteSnapshot` | The route the navigation leads to: the last one in the primary outlet. Its `parent` is the route above it                                                         |
+| `loaded` | `boolean`                | Whether the browser had the code of every lazy route on the way before this navigation. `true` when the navigation needs no lazy code                             |
+| `level`  | `number`                 | The [route level](../platform-router/nested-routes.md) a fragment would be for: `0` when the page in the root outlet changes, `1` when only a page inside it does |
 
 ## Returns
 

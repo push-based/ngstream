@@ -19,6 +19,7 @@ interface NavigationReport {
   streamed?: boolean;
   speculated?: 'skeleton' | 'content';
   kept?: number;
+  level?: number;
 }
 ```
 
@@ -39,18 +40,19 @@ It is provided in root: inject it, and provide nothing.
 | `streamed`     | `boolean`                 | `true` when the fragment [came in parts](../platform-router/streaming.md). Not set otherwise                                                                                                                                                                   |
 | `speculated`   | `'skeleton' \| 'content'` | What was [fetched ahead](../platform-router/fetch-ahead.md) of the click: the route's skeleton, with the content asked for at the click, or the content too. Not set when nothing was                                                                          |
 | `kept`         | `number`                  | How many seconds ago the server rendered the fragment, when it sent an answer it had [kept](../platform-router/keep-pages.md): the navigation cost it no render. Not set for a render, and not when the content was still on its way as the skeleton was shown |
+| `level`        | `number`                  | Which [route level](../platform-router/nested-routes.md) the fragment was for, when not the root outlet's: `1` for a page inside the page the root outlet shows. Everything above it stayed as it was                                                          |
 
 ## Reasons
 
-| `reason`                | What happened                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| `'first navigation'`    | It was the page load                                                             |
-| `'route reused'`        | The router kept the component, or put back one a `RouteReuseStrategy` had stored |
-| `'browser asked for'`   | A `renderOn` says `'browser'`. `decidedBy` says which one                        |
-| `'no fragment'`         | The server had none, or failed                                                   |
-| `'hydration is off'`    | The page was not rendered on the server, or not hydrated                         |
-| `'templates not named'` | The page's templates do not have the ids a fragment needs                        |
-| `'not adopted'`         | A fragment came, and did not fit the page the browser was about to show          |
+| `reason`                | What happened                                                                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'first navigation'`    | It was the page load                                                                                                                            |
+| `'route reused'`        | The router kept the component, or put back one a `RouteReuseStrategy` had stored. Also when what changes is in a page's own `<router-outlet />` |
+| `'browser asked for'`   | A `renderOn` says `'browser'`. `decidedBy` says which one                                                                                       |
+| `'no fragment'`         | The server had none, or failed                                                                                                                  |
+| `'hydration is off'`    | The page was not rendered on the server, or not hydrated                                                                                        |
+| `'templates not named'` | The page's templates do not have the ids a fragment needs                                                                                       |
+| `'not adopted'`         | A fragment came, and did not fit the page the browser was about to show                                                                         |
 
 [When the browser renders instead](../platform-router/limits.md#when-the-browser-renders-instead)
 says what to do about each.
@@ -65,7 +67,7 @@ reused.
 | -------------- | ----------------------------------------------------------------- |
 | `'navigation'` | The link's `renderOn`, or `renderOn()` in the navigation's `info` |
 | `'route'`      | `renderOn()` in the `data` of a route the navigation leads to     |
-| `'outlet'`     | `[renderOn]` on `<platform-router-outlet />`                      |
+| `'outlet'`     | `[renderOn]` on the `<platform-router-outlet />` the page goes in |
 | `'routes'`     | The option of [`platformRoutes()`](platform-routes.md)            |
 | `'app'`        | [`providePlatformRouter()`](provide-platform-router.md)           |
 | `'default'`    | Nobody said anything, so the server was asked                     |

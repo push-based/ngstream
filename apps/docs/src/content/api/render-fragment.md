@@ -20,6 +20,7 @@ interface RenderFragmentOptions {
   resources?: readonly TransferredResources[];
   stream?: boolean;
   part?: 'skeleton' | 'content';
+  level?: number;
 }
 
 function acceptsFragmentParts(request: Request): boolean;
@@ -32,20 +33,22 @@ function fragmentResponse(
 
 ## Options
 
-| Option              | Type                      | Default  | Description                                                                                                                                                                          |
-| ------------------- | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `config`            | `ApplicationConfig`       | Required | The app's server config, the one its pages are rendered with                                                                                                                         |
-| `url`               | `string`                  | Required | The page's URL, absolute and without `/_fragment`                                                                                                                                    |
-| `platformProviders` | `StaticProvider[]`        | None     | Providers for this render only, such as the request                                                                                                                                  |
-| `timeoutMs`         | `number`                  | `10_000` | How long the render may take, in milliseconds, before it is given up                                                                                                                 |
-| `resources`         | `TransferredResources[]`  | None     | The values a browser sent with its request: the `resources` of the `POST`'s JSON body. Only routes with [`transferResources(…, { toServer: true })`](transfer-resources.md) take any |
-| `stream`            | `boolean`                 | `false`  | Whether the fragment may come in parts, in an app set up for streaming                                                                                                               |
-| `part`              | `'skeleton' \| 'content'` | None     | One half of the fragment, for a route with [`routeSkeleton()`](route-skeleton.md); see [below](#one-half-of-a-fragment)                                                              |
+| Option              | Type                      | Default  | Description                                                                                                                                                                                 |
+| ------------------- | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config`            | `ApplicationConfig`       | Required | The app's server config, the one its pages are rendered with                                                                                                                                |
+| `url`               | `string`                  | Required | The page's URL, absolute and without `/_fragment`                                                                                                                                           |
+| `platformProviders` | `StaticProvider[]`        | None     | Providers for this render only, such as the request                                                                                                                                         |
+| `timeoutMs`         | `number`                  | `10_000` | How long the render may take, in milliseconds, before it is given up                                                                                                                        |
+| `resources`         | `TransferredResources[]`  | None     | The values a browser sent with its request: the `resources` of the `POST`'s JSON body. Only routes with [`transferResources(…, { toServer: true })`](transfer-resources.md) take any        |
+| `stream`            | `boolean`                 | `false`  | Whether the fragment may come in parts, in an app set up for streaming                                                                                                                      |
+| `part`              | `'skeleton' \| 'content'` | None     | One half of the fragment, for a route with [`routeSkeleton()`](route-skeleton.md); see [below](#one-half-of-a-fragment)                                                                     |
+| `level`             | `number`                  | `0`      | Which [route level](../platform-router/nested-routes.md) to render: `1` for what the outlet in the root outlet's page shows. Only that level's component is created, with what is inside it |
 
 ## Returns
 
-A promise of the fragment, or of `null` when the URL leads to no component or a guard
-refused it. It rejects when the render fails or takes too long.
+A promise of the fragment, or of `null` when the URL leads to no component, does not
+lead as deep as `level`, or a guard refused it. It rejects when the render fails or
+takes too long, and when a level's component asks for something of the page around it.
 
 Without `stream`, the fragment is whole: the promise resolves when the page's last
 request has been answered. With it, and in an app that has `provideStreamHydration()`

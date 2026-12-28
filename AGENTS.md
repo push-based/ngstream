@@ -163,7 +163,19 @@ together; the short version:
   assembler also load both demos from their dev servers and read
   `__ngDebugHydrationInfo__`. Its docs are
   `content/platform-router/keep-the-shell.md` and the figure
-  `figures/kept-shell.ts`, whose times are the guide's table. The platform
+  `figures/kept-shell.ts`, whose times are the guide's table. A page can have a
+  `<platform-router-outlet />` of its own: each outlet registers with
+  `client/fragment-outlets.ts`, the browser asks for the first route level that
+  changes (`x-fragment-level`), and the server creates that level's component
+  alone, with the router run for the whole URL. A level is kept, named and
+  given a skeleton by the routes from it down, so `lifetimeOf()`,
+  `skeletonKey()` and the store's key all take the level. A page's own
+  `<router-outlet />` has to keep working as before, and so does an inner page
+  that injects the page around it: its level render fails, and the browser
+  renders it. Its tests are `levels.spec.ts`, its docs
+  `content/platform-router/nested-routes.md` and the figure
+  `figures/route-levels.ts`; the example app's tabs inject their page and stay
+  on `<router-outlet />`, so the guide quotes the demo's region page. The platform
   router supports Angular from 21.2.13 on:
   before that, `createApplication()` cannot be given a server platform. The
   compat matrix checks a navigation with it, to a page whose fragment comes in

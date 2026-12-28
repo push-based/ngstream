@@ -74,9 +74,13 @@ data: { ...routeSkeleton(), ...routeCache({ maxAge: 60 }), section: 'trails' }
 ## Good to know
 
 - **Every routed component in a fragment has to say it.** A fragment is what
-  the platform router's outlet shows, child routes included. With a layout and
+  a platform router's outlet shows, child routes included. With a layout and
   a page in it, the fragment is kept when both routes say `routeCache()`, for
   the shorter of the two times.
+- **A page inside a page is kept on its own** when the outlet it goes in is a
+  `<platform-router-outlet />`: a fragment for that
+  [route level](../platform-router/nested-routes.md#keep-a-level) holds no
+  layout, and the layout's route is not asked.
 - **It is read on the server**, when a fragment is rendered. The browser learns
   the time from the answer, and holds a page that was fetched ahead for as long.
 - **It does nothing for a page load.** A page loaded in the browser's tab is

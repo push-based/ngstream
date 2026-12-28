@@ -65,9 +65,22 @@ outlet is rendered once, with the first page, and a navigation leaves it alone.
 
 ### Use an ordinary outlet inside a page
 
-Child routes of a page show in the page's own `<router-outlet />`:
+Child routes of a page show in the page's own `<router-outlet />`. The browser
+renders what goes in there:
 
 <!-- code ../../../../examples/platform-router/src/app/pages/trail-page.ts -->
+
+### Use it inside a page
+
+Or make that outlet a `<platform-router-outlet />` as well. A click that changes
+only the inner page then gets a fragment with that page alone, and the page
+around it stays as it is:
+
+<!-- code ../../../../demos/platform-router/src/app/pages/region.ts -->
+
+The inner page is rendered without the page around it, so it cannot inject that
+component. [Render nested routes](../platform-router/nested-routes.md) has the
+rest.
 
 ### Do something when the page changes
 
@@ -130,6 +143,8 @@ export class App {
   set before it is first rendered, in the browser and on the server.
 - **`renderOn` is its only input.** Named outlets and `[routerOutletData]` are not
   supported here. They are in the `<router-outlet />` of a page.
+- **Each one takes the fragments of its own route level.** The root outlet's is
+  the page; one inside a page takes what a click changes in there.
 - **It is not a `RouterOutlet`.** It implements the router's
   [`RouterOutletContract`](https://angular.dev/api/router/RouterOutletContract), so a
   query for `RouterOutlet` does not find it.

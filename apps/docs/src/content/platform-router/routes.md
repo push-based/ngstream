@@ -11,18 +11,19 @@ returns are covered by that, so don't wrap them again.
 
 ## Which routes get a fragment
 
-A fragment is the component the root outlet is about to show. What matters is
-whether a navigation puts a new one there:
+A fragment is the component an outlet is about to show: the root outlet, unless
+a page has a `<platform-router-outlet />` of its own. What matters is whether a
+navigation puts a new one there:
 
-| The navigation leads to                   | Who renders it                                                                                           |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| A route with a `component`                | The server                                                                                               |
-| A route with `loadComponent`              | The server. The browser loads the component's code while the fragment is on its way                      |
-| A route from `loadChildren`               | The server                                                                                               |
-| A route with `redirectTo`                 | The server, for the URL it redirects to                                                                  |
-| A route with children, from outside of it | The server: the layout, with the child in its outlet                                                     |
-| Another child of the layout on the page   | The browser. The layout stays, and only its [inner outlet](outlet.md#nested-routes) changes              |
-| The same route with other parameters      | The browser. The router keeps the component, as from `/trail/3` to `/trail/4`, and it loads its new data |
+| The navigation leads to                   | Who renders it                                                                                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| A route with a `component`                | The server                                                                                                                                |
+| A route with `loadComponent`              | The server. The browser loads the component's code while the fragment is on its way                                                       |
+| A route from `loadChildren`               | The server                                                                                                                                |
+| A route with `redirectTo`                 | The server, for the URL it redirects to                                                                                                   |
+| A route with children, from outside of it | The server: the layout, with the child in its outlet                                                                                      |
+| Another child of the layout on the page   | The browser, in the layout's `<router-outlet />`. The server, for that child alone, in a [`<platform-router-outlet />`](nested-routes.md) |
+| The same route with other parameters      | The browser. The router keeps the component, as from `/trail/3` to `/trail/4`, and it loads its new data                                  |
 
 That is the default. A route can say otherwise in its `data`, as the packing list
 above does with `renderOn('browser')`; see

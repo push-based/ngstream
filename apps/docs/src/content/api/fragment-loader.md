@@ -13,6 +13,7 @@ type FragmentLoader = (
   url: string,
   signal?: AbortSignal,
   request?: FragmentRequest,
+  level?: number,
 ) => Promise<FragmentPayload | null>;
 
 const fetchFragment: FragmentLoader; // the default
@@ -20,11 +21,12 @@ const fetchFragment: FragmentLoader; // the default
 
 ## Parameters
 
-| Parameter | Type              | Description                                                                                                                                                            |
-| --------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `url`     | `string`          | The page's path and query, as the router has it: `/trail/1?tab=map`                                                                                                    |
-| `signal`  | `AbortSignal`     | Aborts when another navigation takes over                                                                                                                              |
-| `request` | `FragmentRequest` | What goes to the server with it: the values of route resources with [`toServer`](../platform-router/data.md#send-values-to-the-server). Not there when nothing is sent |
+| Parameter | Type              | Description                                                                                                                                                                                                                                     |
+| --------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`     | `string`          | The page's path and query, as the router has it: `/trail/1?tab=map`                                                                                                                                                                             |
+| `signal`  | `AbortSignal`     | Aborts when another navigation takes over                                                                                                                                                                                                       |
+| `request` | `FragmentRequest` | What goes to the server with it: the values of route resources with [`toServer`](../platform-router/data.md#send-values-to-the-server). Not there when nothing is sent                                                                          |
+| `level`   | `number`          | The [route level](../platform-router/nested-routes.md) the fragment is for, when not the root outlet's: `1` for the outlet in the page the root outlet shows. Send it as the `x-fragment-level` header. An answer for another level is not used |
 
 ## Returns
 

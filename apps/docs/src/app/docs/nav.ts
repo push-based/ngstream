@@ -402,6 +402,15 @@ export const DOCS: DocSection[] = [
           },
           {
             dir: 'platform-router',
+            slug: 'nested-routes',
+            title: 'Render nested routes',
+            headline: 'A page inside a page, rendered without the one around it',
+            description:
+              'A page with child routes can have a platform router outlet of its own: a click that changes only the inner page gets that page alone from the server, kept by its own routeCache(), with its own skeleton, while the page around it stays as it is.',
+            load: () => import('../../content/platform-router/nested-routes.md'),
+          },
+          {
+            dir: 'platform-router',
             slug: 'how-it-works',
             title: 'How a navigation works',
             headline: 'One navigation through the platform router, step by step',

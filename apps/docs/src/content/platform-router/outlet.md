@@ -22,8 +22,8 @@ load. A fragment does not hold it, and a navigation does not touch it.
 
 ## Nested routes
 
-Use `<platform-router-outlet />` once, in the root component. A page with child routes
-keeps an ordinary `<router-outlet />` for them. Here a trail has two tabs:
+A page with child routes has an outlet of its own for them. It can stay an
+ordinary `<router-outlet />`. Here a trail has two tabs:
 
 <!-- code ../../../../examples/platform-router/src/app/app.routes.ts -->
 
@@ -36,6 +36,12 @@ What the server renders depends on what is new in the root outlet:
 | `/`                | `/trail/1`         | One fragment, with `TrailPage` and `TrailAbout` inside it                                  |
 | `/trail/1`         | `/trail/1/reviews` | No fragment. `TrailPage` stays, and the browser renders `TrailReviews` in the inner outlet |
 | `/trail/1/reviews` | `/`                | One fragment, with `TrailList`                                                             |
+
+Make the inner outlet a `<platform-router-outlet />` as well, and the server
+renders `TrailReviews` for the second click, alone. The inner page then has to
+do without the page around it on the server, which these two tabs cannot: they
+inject `TrailPage`. [Render nested routes](nested-routes.md) has what it needs
+and what it gives.
 
 ## What it supports
 
@@ -50,6 +56,7 @@ Most of what you do with the root `<router-outlet />` works the same here:
 | `(activate)`, `(deactivate)`, `(attach)`, `(detach)` | Yes                 | Yes. [React to a new page](#react-to-a-new-page)                                 |
 | A `RouteReuseStrategy` that stores pages             | Yes                 | Yes. A page that is put back is the stored one, so no fragment is fetched for it |
 | `[renderOn]`                                         | No                  | Yes. [Choose who renders its pages](#choose-who-renders-its-pages)               |
+| A page inside a page                                 | Yes                 | Yes. [Render nested routes](nested-routes.md)                                    |
 | `name`, for named outlets                            | Yes                 | No. It is always the primary outlet, and a `name` attribute is ignored           |
 | `[routerOutletData]`                                 | Yes                 | No: the template does not compile (NG8002)                                       |
 | `#outlet="outlet"`                                   | Yes                 | No: the template does not compile (NG8003). [Use a query](#get-hold-of-the-page) |
@@ -172,6 +179,9 @@ around the outlet do not exist. A page that injects something they provide
 fails there, with NG0201 in the server's log, and the browser renders it
 instead. Provide what a page needs in the app config, on its route or in a
 service with `providedIn: 'root'`.
+
+The same goes for an outlet inside a page: what it shows is rendered without
+that page. See [what an inner page may use](nested-routes.md#what-an-inner-page-may-use).
 
 ## Where to go next
 

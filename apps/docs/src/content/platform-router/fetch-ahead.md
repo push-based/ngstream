@@ -418,6 +418,11 @@ Nothing breaks, and [the report](#see-what-happened) says which it was.
   `renderOn="browser"` and `speculate` has a page fetched that it does not use.
 - **One skeleton for a route is enough in most apps.** If a page's layout
   depends on its data, put that part in a block, where it is content.
+- **A page inside a page is fetched ahead by itself**, when its outlet is a
+  `<platform-router-outlet />`: its skeleton and its content are for that
+  [route level](nested-routes.md#skeletons-and-fetching-ahead). A
+  `routeSkeleton()` speaks for its route's component and what is inside it, not
+  for a page around it.
 
 ## Where to go next
 

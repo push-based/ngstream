@@ -1,0 +1,75 @@
+/* The frame, the lanes, the rows of what the server does and a kept part are the `kept-shell` figure's. */
+@import './kept-shell.css';
+
+/* Where the click starts and where it leads, one under the other. */
+.lane-name code + code {
+  overflow-wrap: anywhere;
+}
+
+/* A component the server is not asked for: no band of work, and no colour. */
+.half--idle dd {
+  color: var(--color-neutral-600);
+}
+
+/* The browser's window: as tall before the click's answer as after it. */
+.mock {
+  min-height: 17rem;
+}
+
+.mock-part--page {
+  min-height: 10.5rem;
+}
+
+/* What is on the screen until the answer is here: the page before, as it was. */
+.mock-part--before {
+  border-style: dashed;
+  background: var(--color-surface-subtle);
+}
+
+.mock-part--before .mock-label {
+  color: var(--color-neutral-600);
+}
+
+/* The region's page holds the page inside it. */
+.region {
+  align-content: start;
+}
+
+.count {
+  flex: 0 0 100%;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-neutral-600);
+}
+
+.inner {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  background: var(--color-surface);
+}
+
+.inner.mock-part--server {
+  background: var(--server-bg);
+}
+
+.inner.mock-part--kept {
+  background: var(--stored-bg);
+}
+
+.inner.mock-part--before {
+  background: var(--color-surface-subtle);
+}
+
+/* The inner page says its own state, whatever the page around it says. */
+.inner .mock-state {
+  color: var(--color-neutral-600);
+}
+
+.inner.mock-part--server .mock-state {
+  color: var(--server);
+}
+
+.inner.mock-part--kept .mock-state {
+  color: var(--stored);
+}

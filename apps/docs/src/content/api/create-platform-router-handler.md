@@ -213,10 +213,11 @@ streams its pages.
   page, and the browser renders the next one itself.
 - **It does not provide `REQUEST`.** If your app reads cookies or headers while it
   renders, use [`renderFragment()`](render-fragment.md#pass-the-request-to-the-app).
-- **One URL has several answers.** A fragment, its two halves and the values of
-  route resources are asked for at the same URL, and differ by a request header.
+- **One URL has several answers.** A fragment, its two halves, the values of
+  route resources and each [route level](../platform-router/nested-routes.md)
+  are asked for at the same URL, and differ by a request header.
   Every answer is sent with
-  `Vary: accept, x-fragment-only, x-fragment-build, x-fragment-skeleton`, and
+  `Vary: accept, x-fragment-only, x-fragment-build, x-fragment-skeleton, x-fragment-level`, and
   with `Cache-Control: no-store` unless it is a kept answer or a kept skeleton.
   That goes for the error statuses too, so a cache in front of the server
   stores only what the routes allow.

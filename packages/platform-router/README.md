@@ -146,6 +146,12 @@ const pages = createStreamingWorker({
 A page load of a kept page then costs no render, and a page that waits for its
 data no longer holds the shell back.
 
+A page with child routes can have a `<platform-router-outlet />` of its own. A
+click that changes only the page inside it is then answered with that page
+alone: the page around it is neither rendered nor created again, and the inner
+page is kept by its own `routeCache()`. The inner page is rendered without the
+page around it, so it cannot inject that component.
+
 An app that prerenders its pages needs no server for a click: with
 `fetchFragmentFromPage` as its `FRAGMENT_LOADER`, the fragment is cut out of the
 page's own file.

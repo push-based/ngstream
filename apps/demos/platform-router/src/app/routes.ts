@@ -43,6 +43,7 @@ export const routes: Routes = [
     // what is open changes by the hour.
     resources: todayResources,
   },
+  // #docregion region
   {
     // A page with pages inside it: its own `<platform-router-outlet />` shows
     // one of the routes below. A click between those two keeps this page, and
@@ -71,6 +72,7 @@ export const routes: Routes = [
       },
     ],
   },
+  // #enddocregion region
   {
     // Not in the menu. A page whose inner outlet is Angular's own
     // `<router-outlet />`, as in an application that takes up the platform

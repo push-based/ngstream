@@ -60,10 +60,10 @@ without an argument. Skeletons stay, since they have no data in them.
 
 `held` is a signal with what is there for the next click:
 
-| Field       | Type       | Description                                                                                                |
-| ----------- | ---------- | ---------------------------------------------------------------------------------------------------------- |
-| `skeletons` | `string[]` | The skeletons, each by its name: `/trail/:id`                                                              |
-| `pages`     | `object[]` | The pages, by `url`. `state` is `'waiting'` for the server, `'arriving'` in parts, or `'ready'`, all there |
+| Field       | Type       | Description                                                                                                                                                                                |
+| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `skeletons` | `string[]` | The skeletons, each by its name: `/trail/:id`, or `#1/region/:slug` for one of a [route level](../platform-router/nested-routes.md) below the root outlet's                                |
+| `pages`     | `object[]` | The pages, by `url`. `state` is `'waiting'` for the server, `'arriving'` in parts, or `'ready'`, all there. `level` is there when the page was fetched for a level below the root outlet's |
 
 ## Usage
 

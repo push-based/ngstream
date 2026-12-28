@@ -64,6 +64,7 @@ const FRAGMENT_PREFIX = '/_fragment';
 const FRAGMENT_BUILD_HEADER = 'x-fragment-build';
 const FRAGMENT_ONLY_HEADER = 'x-fragment-only'; // 'resources', 'skeleton' or 'content'
 const FRAGMENT_SKELETON_HEADER = 'x-fragment-skeleton';
+const FRAGMENT_LEVEL_HEADER = 'x-fragment-level'; // 1 for the outlet in the root outlet's page
 const FRAGMENT_BUILD: string | null;
 const FRAGMENT_STREAM_TYPE = 'application/x-ndjson';
 
@@ -74,6 +75,8 @@ interface FragmentPayload {
   url: string;
   /** The build of the server that rendered it. */
   build?: string;
+  /** The route level it is for, when not the root outlet's. */
+  level?: number;
   /** The routed component's host element and everything in it. */
   markup: string;
   /** The render's transfer state: hydration data, HTTP responses, resources' values. */
@@ -107,6 +110,8 @@ interface FragmentContent {
   url: string;
   /** The build of the server that rendered it. */
   build?: string;
+  /** The route level it is for, when not the root outlet's. */
+  level?: number;
   /** The fingerprint of the skeleton the parts were rendered after. */
   mark: string;
   /** The requests the server was making when it took the skeleton. */
@@ -194,6 +199,13 @@ values of that header. `skeleton` asks for the route's skeleton: a
 the URL: `FRAGMENT_STREAM_TYPE`, a `FragmentContent` on the first line and a
 `FragmentChunk` on each line after it. A route without a skeleton answers both
 with `404`.
+
+A request with `FRAGMENT_LEVEL_HEADER` asks for one
+[route level](../platform-router/nested-routes.md): the component an outlet
+below the root outlet shows, alone. The answer has the same `level`, and no
+`component` or `head`. It goes with every value of `FRAGMENT_ONLY_HEADER` but
+`resources`. A URL that does not lead that deep is answered with `404`, and a
+value that is no whole number from 0 to 16 with `400`.
 
 A route with [`routeCache()`](../api/route-cache.md) has its answers kept by the
 handler. One that was kept is sent with `Age`, the seconds since its render

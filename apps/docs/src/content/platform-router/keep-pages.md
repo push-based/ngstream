@@ -81,6 +81,8 @@ An answer is kept for one URL as it was asked for: the path and the query,
 - **The build**, so a deployment starts with nothing kept.
 - **What was asked for**: a fragment in parts, a fragment whole and the content
   for a skeleton are three answers.
+- **The route level**: the page with its layout, and the page alone for the
+  [outlet inside the layout](nested-routes.md).
 
 Only a `GET` is answered from what was kept. A request that brings values with it
 ([`toServer`](data.md#send-values-to-the-server)) is a `POST`, and is rendered
@@ -91,10 +93,10 @@ from those values.
 The time runs from the moment the render ended. When it is over the answer is
 gone, whether anyone asked for it or not, and the next request is a render.
 
-A fragment can hold more than one routed component: a layout with a
-`<router-outlet />`, and the page in it. It is kept only when each of those
-routes says `routeCache()`, and for the shortest of their times. A layout that
-shows the visitor's name says nothing, and so nothing under it is kept:
+A fragment can hold more than one routed component: a layout with an outlet of
+its own, and the page in it. It is kept only when each of those routes says
+`routeCache()`, and for the shortest of their times. A layout that shows the
+visitor's name says nothing, and so no fragment that holds it is kept:
 
 ```ts
 {
@@ -103,6 +105,11 @@ shows the visitor's name says nothing, and so nothing under it is kept:
   children: [{ path: 'help', component: Help, data: routeCache({ maxAge: 3600 }) }],
 }
 ```
+
+A click from one page of the layout to another brings no layout, when the
+layout's outlet is a `<platform-router-outlet />`: the fragment is for the
+[route level](nested-routes.md#keep-a-level) inside it, and `Help` is kept for
+its hour.
 
 On a route without a component, `routeCache()` speaks for the routes under it,
 down to the first that has one:
@@ -199,14 +206,14 @@ curl -sD - -o /dev/null -H 'accept: application/x-ndjson' -H 'x-fragment-only: c
 
 ```text
 HTTP/1.1 200 OK
-vary: accept, x-fragment-only, x-fragment-build, x-fragment-skeleton
+vary: accept, x-fragment-only, x-fragment-build, x-fragment-skeleton, x-fragment-level
 cache-control: no-store
 content-type: application/x-ndjson;charset=utf-8
 ```
 
 ```text
 HTTP/1.1 200 OK
-vary: accept, x-fragment-only, x-fragment-build, x-fragment-skeleton
+vary: accept, x-fragment-only, x-fragment-build, x-fragment-skeleton, x-fragment-level
 age: 12
 cache-control: public, max-age=60
 content-type: application/x-ndjson;charset=utf-8
