@@ -1,0 +1,88 @@
+@use '../../ui/component/skeleton/skeleton';
+
+:host {
+  @include skeleton.colors;
+  display: block;
+}
+
+.reviews {
+  display: grid;
+  gap: 1.6rem;
+  max-width: 96rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review {
+  padding: 2rem;
+  border: 1px solid var(--palette-divider);
+  border-radius: 1.2rem;
+}
+
+.review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1.6rem;
+  margin: 0 0 1rem;
+  color: var(--palette-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.review-author {
+  color: var(--palette-text-primary);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.review-rating [aria-hidden] {
+  color: var(--pb-warning-400);
+}
+
+.review-text {
+  max-width: 80ch;
+  margin: 0;
+  color: var(--palette-text-secondary);
+  font-size: var(--text-md);
+  line-height: 1.8;
+}
+
+.review-more {
+  display: inline-block;
+  margin-top: 1rem;
+  color: var(--palette-secondary-main);
+  font-size: var(--text-sm);
+  font-weight: 600;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--palette-secondary-main);
+    outline-offset: 2px;
+  }
+}
+
+// --- The skeleton: a review's box, with a name and three lines ---
+
+.bone {
+  @include skeleton.bone;
+}
+
+.author {
+  width: 16rem;
+  height: 1.8rem;
+  margin-bottom: 1.6rem;
+}
+
+.line {
+  width: min(100%, 80ch);
+  height: 1.5rem;
+  margin-top: 1rem;
+
+  &--short {
+    width: min(60%, 44ch);
+  }
+}

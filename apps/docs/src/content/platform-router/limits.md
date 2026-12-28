@@ -135,7 +135,8 @@ For a page inside a page, in a `<platform-router-outlet />` of its own; see
   for a minute.
 - **The routes above still run on the server** for each render of a level:
   their guards, resolvers and resources. A resource above that the router
-  waits for holds the level's render up.
+  waits for holds the level's render up. What they fetched over HTTP is sent
+  with the level's answer, whether or not the browser needs it again.
 - **A page load takes no levels.** The document is rendered whole, or put
   together from the shell and the root outlet's fragment.
 - **A `routeSkeleton()` on an inner route gives the whole page no skeleton.** It

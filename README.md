@@ -33,7 +33,7 @@ The repo holds the packages, their docs, and the apps that use them:
   logs what each navigation fetched, with a switch that turns fragments off.
 - **[The movie browser](https://ngstream-movies.chris-holder.workers.dev/)** is
   a real app, on the TMDB API, that streams its first load and navigates by
-  fragment.
+  fragment. A movie's page has pages inside it, each rendered alone.
 
 It works with the Angular CLI: an app made by `ng new --ssr` keeps
 `@angular/ssr` and its server routes, and the routes it renders on the server

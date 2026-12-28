@@ -1,6 +1,11 @@
 import { Routes } from '@angular/router';
 import { routeCache, routeSkeleton, speculate } from '@push-based/ngstream-platform-router';
-import { movieDetailResources } from './pages/movie-detail-page/movie-detail-page.resources';
+import {
+  movieCastResources,
+  movieDetailResources,
+  movieReviewsResources,
+  movieSimilarResources,
+} from './pages/movie-detail-page/movie-detail-page.resources';
 import { movieListResources } from './pages/movie-list-page/movie-list-page.resources';
 import { personDetailResources } from './pages/person-detail-page/person-detail-page.resources';
 
@@ -37,7 +42,11 @@ export const ROUTES: Routes = [
       ...routeCache({ maxAge: LIST_KEPT_FOR }),
     },
   },
+  // #docregion movie
   {
+    // A page with pages inside it: its own `<platform-router-outlet />` shows
+    // one of the routes below. A click between those keeps the movie's page,
+    // and the server renders the inner one alone: the route level below this.
     path: 'detail/movie/:identifier',
     loadComponent: () => import('./pages/movie-detail-page/movie-detail-page.component'),
     resources: movieDetailResources,
@@ -46,7 +55,31 @@ export const ROUTES: Routes = [
       ...speculate('visible'),
       ...routeCache({ maxAge: DETAIL_KEPT_FOR }),
     },
+    children: [
+      {
+        // The cast: what a movie's page shows first.
+        path: '',
+        loadComponent: () => import('./pages/movie-detail-page/movie-cast.component'),
+        resources: movieCastResources,
+        // Each has a skeleton and a lifetime of its own: a fragment for this
+        // level alone is named and kept by what its own route says.
+        data: { ...routeSkeleton(), ...routeCache({ maxAge: DETAIL_KEPT_FOR }) },
+      },
+      {
+        path: 'reviews',
+        loadComponent: () => import('./pages/movie-detail-page/movie-reviews.component'),
+        resources: movieReviewsResources,
+        data: { ...routeSkeleton(), ...routeCache({ maxAge: DETAIL_KEPT_FOR }) },
+      },
+      {
+        path: 'similar',
+        loadComponent: () => import('./pages/movie-detail-page/movie-similar.component'),
+        resources: movieSimilarResources,
+        data: { ...routeSkeleton(), ...routeCache({ maxAge: DETAIL_KEPT_FOR }) },
+      },
+    ],
   },
+  // #enddocregion movie
   {
     path: 'detail/list/:identifier',
     title: 'My list',

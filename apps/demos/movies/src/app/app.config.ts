@@ -4,7 +4,12 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { tmdbContentTypeInterceptor } from './data-access/api/tmdbContentTypeInterceptor';
 import { tmdbReadAccessInterceptor } from './auth/tmdb-http-interceptor.feature';
 import { provideTmdbImageLoader } from './data-access/images/image-loader';
-import { provideRouter, TitleStrategy, withRouterResources } from '@angular/router';
+import {
+  provideRouter,
+  TitleStrategy,
+  withRouterConfig,
+  withRouterResources,
+} from '@angular/router';
 import { platformRoutes, providePlatformRouter } from '@push-based/ngstream-platform-router';
 import { PageTitleStrategy } from './shared/router/page-title';
 import { ROUTES } from './routes';
@@ -32,6 +37,8 @@ export const appConfig: ApplicationConfig = {
       platformRoutes(ROUTES),
       // The pages' data is their routes': see `routes.ts`.
       withRouterResources(),
+      // A page inside a movie's page reads the movie's id off the route above it.
+      withRouterConfig({ paramsInheritanceStrategy: 'always' }),
     ),
     // A link with `speculate` has its page rendered ahead of the click. Each of
     // those renders asks TMDB up to three things and a list shows twenty
