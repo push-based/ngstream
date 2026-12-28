@@ -8,7 +8,7 @@
       <ui-detail-hero [poster]="details" [posterAlt]="details.name">
         <div detailHeroHeading>
           <h1 class="hero-title" data-uf="header-main">{{ details.name }}</h1>
-          <ul class="hero-meta">
+          <ul class="hero-meta hero-meta--person">
             @if (details.meta.department) {
               <li>{{ details.meta.department }}</li>
             }
@@ -24,8 +24,9 @@
           </ul>
         </div>
 
-        @if (details.imdb_id) {
-          <div class="hero-actions">
+        <!-- The row is there for everyone, also for a person without an IMDb page. -->
+        <div class="hero-actions">
+          @if (details.imdb_id) {
             <a
               class="hero-action"
               target="_blank"
@@ -35,34 +36,17 @@
               <fast-svg name="imdb" size="20" />
               IMDb
             </a>
-          </div>
-        }
+          }
+        </div>
       </ui-detail-hero>
 
-      <section class="detail-section">
+      <section class="detail-section detail-section--text">
         <h2 class="detail-section-title">Biography</h2>
-        @if (details.biography) {
-          <p
-            id="person-biography"
-            class="detail-prose"
-            [class.biography-clamped]="biographyClamped()"
-          >
-            {{ details.biography }}
-          </p>
-          @if (biographyIsLong()) {
-            <button
-              type="button"
-              class="biography-toggle"
-              aria-controls="person-biography"
-              [attr.aria-expanded]="biographyExpanded()"
-              (click)="biographyExpanded.set(!biographyExpanded())"
-            >
-              {{ biographyExpanded() ? 'Show less' : 'Read more' }}
-            </button>
-          }
-        } @else {
-          <p>There is no biography available.</p>
-        }
+        <!-- So many lines of it for everyone, and the rest behind "Read more". -->
+        <ui-clamped-text
+          textId="person-biography"
+          [text]="details.biography || 'There is no biography available.'"
+        />
       </section>
     } @else {
       <!-- Between two people: the route is kept, and the browser loads the next one. -->

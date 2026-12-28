@@ -1,0 +1,56 @@
+@use '../../pattern/detail-hero/detail-measures' as measures;
+
+:host {
+  --clamped-lines: #{measures.$prose-lines};
+
+  display: block;
+}
+
+// So many lines and no more or fewer: the place of a short text is as tall as
+// a cut one's. Paragraph breaks are dropped while it is cut, so the cut never
+// lands on a blank line.
+.text {
+  display: -webkit-box;
+  max-width: 72ch;
+  block-size: calc(var(--clamped-lines) * #{measures.$prose-line});
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-md);
+  line-height: measures.$prose-line;
+  -webkit-line-clamp: var(--clamped-lines);
+  -webkit-box-orient: vertical;
+
+  // Opened by the reader: all of it, with TMDB's blank-line paragraph breaks.
+  &--all {
+    display: block;
+    block-size: auto;
+    min-block-size: calc(var(--clamped-lines) * #{measures.$prose-line});
+    white-space: pre-line;
+    -webkit-line-clamp: none;
+  }
+}
+
+.more {
+  block-size: measures.$more-row;
+}
+
+.toggle {
+  min-height: measures.$more-row;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--palette-secondary-main);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--palette-secondary-main);
+    outline-offset: 2px;
+  }
+}

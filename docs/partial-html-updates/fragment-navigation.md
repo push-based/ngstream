@@ -2317,6 +2317,103 @@ sent for nothing.
   page hydrated, no dehydrated view removed, the console empty.
 - The movie browser has no test suite of its own: it needs TMDB.
 
+## 22. No layout shift during navigations in the movie browser
+
+Asked for on 2026-12-28, with section 21: "make sure there is no cls during
+navigations".
+
+### 22.1 What was there
+
+Measured in headless Chrome against `vp preview`, with real mouse clicks, on a
+walk of fourteen navigations: a list, a movie, the three pages inside it, a
+person, Back, a genre's list, another list from the menu, a movie from a
+scrolled list, another movie from "More like this", and Back three times.
+
+- **No page started at its top.** The app had no scroll setting, so a movie
+  opened from a list scrolled to 1,400 px was shown from 1,400 px, and Back
+  kept whatever the page before had.
+- **The buttons in a movie's hero moved 7 to 8 px sideways** on every load:
+  `fast-svg` draws an icon once the browser has its file, and the button grew
+  with it.
+- **What is under a movie's hero moved 25 to 84 px** when a movie took the
+  place of its skeleton or of another movie: a title of one line or two, a
+  tagline or none, a synopsis of one line or nine, a poster file that is not
+  quite 2:3. The same on a person's page, 84 px.
+- Lists did not shift.
+- Layout shift score: up to 0.0264 for one navigation, on Back and when content
+  arrived late. Shifts within 500 ms of a click are not counted by Chrome, and
+  most of these were, so the score said less than the screen did.
+
+### 22.2 What was done
+
+- `withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })`. The links
+  to the pages inside a movie's page had `scroll="manual"` already (section 21).
+- **One height for each part of the top of a detail page**, said once in
+  `ui/pattern/detail-hero/_detail-measures.scss` and used by the pages and by
+  their skeleton: the title is cut at two lines, the tagline at two, the line of
+  facts at two (three for a person); genres and buttons are one row each that
+  scrolls sideways and is there for every movie, also one with no genre or no
+  trailer; the poster is 2:3 whatever its file is; the hero is as tall with a
+  backdrop as without; synopsis and biography show five lines (seven on a
+  phone) with the rest behind "Read more" (`ui-clamped-text`, which replaces
+  the person page's own toggle).
+- An icon's place in a button has a fixed size.
+- **Back to a list that had grown.** `pagedList()` remembers the pages after
+  the first of the last eight lists, by the request of their first page, and a
+  list that is opened again starts with them. The router scrolls before those
+  rows are rendered, so `provideScrollBackWhenLongEnough()` scrolls once more
+  when the document is long enough, and gives up after three seconds, when
+  somebody scrolls, or at the next navigation.
+
+### 22.3 What it measures now
+
+The same walk, at 1440x900, 1728x1000 and 390x780, with pages fetched ahead,
+with nothing fetched ahead, and with every fragment 700 ms late: no layout
+shift entry at all, counted or not, and an empty console. What is under the
+hero is at one height in every frame of every run: 1,005 px for a movie and
+906 px for a person at 1440, 903 and 707 on the phone, 1,079 and 975 at 1728.
+
+27 movies and 14 people loaded one by one, among them titles of two lines,
+movies with no tagline, no backdrop, no genre, no trailer and a one-line
+synopsis: the same height for all, at 390, 820, 1440 and 1728 px.
+
+Back to a list left at 600, 1,100 and 2,000 px (the last is in its third page
+of results) returns to that position at the three sizes, with and without
+fetching ahead.
+
+### 22.4 What broke on the way
+
+- **The skeleton was 11 px shorter than the page** after everything had one
+  height. Its last line reserved the "Read more" row as a bottom margin, which
+  ran into the margin of the section around it. Padding does not.
+- **`PerformanceObserver` saw nothing of that.** It reports nodes that were
+  there before and after. A skeleton that is replaced is not one, and the part
+  under it had moved within 500 ms of the click. What found it was a sampler
+  that reads, every frame, where the part under the hero is.
+- **A walk with nothing fetched ahead shows no skeleton.** With Save-Data the
+  click asks for the whole page. To see the skeleton take the content's place,
+  fetch ahead and hold the content back.
+- **`body` is as high as the window in this app**, so a `ResizeObserver` on it
+  never fires when the page grows. The second scroll looks at the document's
+  length once a frame instead.
+- **Two stylesheets went over the 4 kB budget.** The skeleton's had the bone
+  mixin in nine rules, now in one. The movie page's has the styles of the pages
+  inside it in a file of their own.
+- **A `vp preview` that was not stopped keeps serving.** `pkill -f` did not
+  match it, the new one refused to start, and the old one answered 500 for the
+  new build's script: the page looked right and nothing in it ran. Stop it by
+  its port (`lsof -tiTCP:4761 -sTCP:LISTEN | xargs kill`).
+
+### 22.5 Checks
+
+- The walk and the two loads above, in headless Chrome against `vp preview`.
+- The dev server, twice: a movie, the pages inside it, another movie, a person
+  and Back, and Back to a list with three pages of results: no element
+  mismatched, no dehydrated view removed, the console empty. A list that comes
+  back longer than the server rendered it has its first 19 cards hydrated and
+  the rest created.
+- Not run: a browser other than Chrome, and a real phone.
+
 ## Not verified / open
 
 - A redirect on the server that the browser's router does not make, a Trusted

@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FastSvgComponent } from '@push-based/ngx-fast-svg';
 import { W300H450 } from '../../data-access/images/image-sizes';
@@ -7,6 +7,7 @@ import { moviePage } from '../../data-access/api/movie-page';
 import { type MoviesSortValue, SORT_VALUES } from '../../data-access/api/sort/sort.data';
 import { pagedList } from '../../shared/cdk/paged-list';
 import { PageTitle } from '../../shared/router/page-title';
+import { ClampedTextComponent } from '../../ui/component/clamped-text/clamped-text.component';
 import { routeParams, routeQueryParams, routeResources } from '../../shared/router/route-resources';
 import { DetailHeroComponent } from '../../ui/pattern/detail-hero/detail-hero.component';
 import { DetailSkeletonComponent } from '../../ui/pattern/detail-hero/detail-skeleton.component';
@@ -19,12 +20,6 @@ import {
 } from './person-detail-page.resources';
 
 /**
- * Biographies longer than this many characters start clamped to a few lines
- * behind a "Read more" toggle; shorter ones show in full with no toggle.
- */
-const LONG_BIOGRAPHY_LENGTH = 600;
-
-/**
  * One person. Their data is the route's: the person and the first page of
  * their filmography (see `personDetailResources`), a `@defer` block each.
  *
@@ -35,6 +30,7 @@ const LONG_BIOGRAPHY_LENGTH = 600;
  */
 @Component({
   imports: [
+    ClampedTextComponent,
     DetailHeroComponent,
     DetailSkeletonComponent,
     MovieListComponent,
@@ -66,25 +62,6 @@ export default class PersonDetailPageComponent {
     this.movies,
     (page) => filmographyRequest(this.params()['identifier'] as string, this.activeSorting(), page),
     moviePage(W300H450),
-  );
-
-  private readonly biography = computed(() =>
-    this.person.hasValue() ? this.person.value().biography : '',
-  );
-
-  /** Whether the biography is long enough to need the "Read more" toggle. */
-  protected readonly biographyIsLong = computed(
-    () => (this.biography()?.length ?? 0) > LONG_BIOGRAPHY_LENGTH,
-  );
-
-  /** Collapses again whenever another person loads into the page. */
-  protected readonly biographyExpanded = linkedSignal({
-    source: () => this.params()['identifier'] as string,
-    computation: () => false,
-  });
-
-  protected readonly biographyClamped = computed(
-    () => this.biographyIsLong() && !this.biographyExpanded(),
   );
 
   constructor() {

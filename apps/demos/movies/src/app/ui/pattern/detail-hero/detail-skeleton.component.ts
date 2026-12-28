@@ -40,10 +40,13 @@ import { Component, input } from '@angular/core';
         </div>
       </div>
       <div class="section">
-        <span class="section-title"></span>
-        <span class="line"></span>
-        <span class="line"></span>
-        <span class="line line--short"></span>
+        <div class="section-title"><span></span></div>
+        <div class="lines">
+          <span class="line"></span>
+          <span class="line"></span>
+          <span class="line"></span>
+          <span class="line line--short"></span>
+        </div>
       </div>
     </div>
     <span class="sr-only">Loading</span>

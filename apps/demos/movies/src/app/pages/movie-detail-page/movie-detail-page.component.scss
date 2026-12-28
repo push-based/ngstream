@@ -10,67 +10,6 @@
   min-height: 500px;
 }
 
-// --- The pages inside this one ---
-
-// An `article` for the page's side padding. It follows the one above at once.
-.detail-pages {
-  margin-top: 0;
-}
-
-.detail-tabs {
-  display: flex;
-  gap: 0.8rem;
-  margin: 0 0 2.4rem;
-  border-bottom: 1px solid var(--palette-divider);
-  // Three links fit a phone. Longer names would scroll rather than wrap.
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.detail-tab {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 1.6rem;
-  // Over the row's own line, so the link that is shown underlines itself.
-  margin-bottom: -1px;
-  border-bottom: 3px solid transparent;
-  color: var(--palette-text-secondary);
-  font-size: var(--text-md);
-  font-weight: 700;
-  white-space: nowrap;
-  transition:
-    color 150ms ease,
-    border-color 150ms ease;
-
-  &:hover {
-    color: var(--palette-text-primary);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--palette-secondary-main);
-    outline-offset: -2px;
-  }
-
-  &--active {
-    border-bottom-color: var(--palette-secondary-main);
-    color: var(--palette-text-primary);
-  }
-}
-
-// The window's height, less the toolbar that stays on top of it on a phone:
-// with the links at the window's top, the document still reaches its bottom.
-.detail-inner {
-  // One column that takes the width there is: a row that scrolls sideways,
-  // as the cast does, must not widen the page.
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  min-block-size: calc(100vh - 64px);
-  min-block-size: calc(100svh - 64px);
-}
-
 // --- Trailer ---
 
 // A modal dialog clips its overflow by default, which hid the close button

@@ -1,12 +1,13 @@
 @use '../../token/mixins/photo-surface';
 @use '../../token/mixins/media';
+@use './detail-measures' as measures;
 
 // Poster beside the text on every screen. From tablets up the text sits at
 // the bottom of the hero, next to the poster; on phones the poster shrinks
 // to a thumbnail beside the title, and genres and actions move below both.
 :host {
   @include photo-surface.dark-surface;
-  --hero-poster-width: clamp(16rem, 22vw, 28rem);
+  --hero-poster-width: #{measures.$poster-width};
 
   position: relative;
   display: grid;
@@ -30,7 +31,7 @@
   contain: layout paint;
 
   @include media.isSmall {
-    --hero-poster-width: 11rem;
+    --hero-poster-width: #{measures.$poster-width-small};
 
     grid-template-rows: auto auto auto;
     grid-template-areas:
@@ -43,8 +44,9 @@
   }
 }
 
-// With a photo, leave room for it above the text.
-:host(.detail-hero--photo) {
+// With a place for a photo, there is room for it above the text. The room is
+// there whether or not the movie has a photo: the hero is as tall either way.
+:host(.detail-hero--tall) {
   min-height: clamp(40rem, 36vw, 56rem);
 
   @include media.isSmall {
@@ -75,11 +77,15 @@
   z-index: 1;
 }
 
+// 2:3 whatever the file's own measures are: a poster that is a little taller
+// would make the hero taller once it has loaded.
 .detail-hero-poster {
   grid-area: poster;
   align-self: end;
   width: 100%;
   height: auto;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
   border-radius: 1.2rem;
   box-shadow: 0 1.6rem 4rem rgba(0, 0, 0, 0.5);
 
@@ -92,6 +98,13 @@
   grid-area: heading;
   align-self: end;
   max-width: 72rem;
+
+  // Beside the poster and never taller than it: the row is the poster's height
+  // for every title. The pages cut their text to fit (`_detail-page.scss`).
+  @include media.isSmall {
+    max-block-size: measures.$heading-small;
+    overflow: hidden;
+  }
 }
 
 .detail-hero-extra {

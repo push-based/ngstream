@@ -7,11 +7,13 @@ import { provideTmdbImageLoader } from './data-access/images/image-loader';
 import {
   provideRouter,
   TitleStrategy,
+  withInMemoryScrolling,
   withRouterConfig,
   withRouterResources,
 } from '@angular/router';
 import { platformRoutes, providePlatformRouter } from '@push-based/ngstream-platform-router';
 import { PageTitleStrategy } from './shared/router/page-title';
+import { provideScrollBackWhenLongEnough } from './shared/router/scroll-back';
 import { ROUTES } from './routes';
 import { provideStreamHydration, streamHttpInterceptor } from '@push-based/ngstream-core';
 import {
@@ -31,15 +33,22 @@ export const appConfig: ApplicationConfig = {
     ),
     provideTmdbImageLoader(),
     provideFastSVG({ url: (name: string) => `assets/svg-icons/${name}.svg` }),
+    // #docregion scrolling
     // Every route, under one that fetches the next page's markup from the
     // server before the router shows it; `<platform-router-outlet />` hydrates it.
     provideRouter(
       platformRoutes(ROUTES),
       // The pages' data is their routes': see `routes.ts`.
       withRouterResources(),
+      // A page starts at its top, and Back returns to where the last one was
+      // left. A link that keeps the page it is on says `scroll="manual"`.
+      withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
       // A page inside a movie's page reads the movie's id off the route above it.
       withRouterConfig({ paramsInheritanceStrategy: 'always' }),
     ),
+    // Back to a list that had grown: it is scrolled once it is as long again.
+    provideScrollBackWhenLongEnough(),
+    // #enddocregion scrolling
     // A link with `speculate` has its page rendered ahead of the click. Each of
     // those renders asks TMDB up to three things and a list shows twenty
     // posters, so only three are rendered at a time.
