@@ -13,7 +13,11 @@ interface StreamingHandlerOptions<Context = void> {
   allowedHosts: readonly string[];
   eventDispatchContract?: string;
   loadTemplate(request: Request, context: Context): Promise<Response>;
+  assemble?: PageAssembler;
 }
+
+type PageAssembler = (request: Request, render: PageRender, context?: unknown) => Promise<Response>;
+type PageRender = (options?: PageRenderOptions) => Promise<Response>;
 ```
 
 ## Options
@@ -25,6 +29,7 @@ interface StreamingHandlerOptions<Context = void> {
 | `allowedHosts`          | `readonly string[]`                       | Required | Every hostname the server answers for                                                                      |
 | `loadTemplate`          | `(request, context) => Promise<Response>` | Required | Fetches the built `index.html`                                                                             |
 | `eventDispatchContract` | `string`                                  | None     | Angular's script that keeps the clicks made before the page hydrates. [How to pass it](#keep-early-clicks) |
+| `assemble`              | `PageAssembler`                           | None     | Answers page requests in place of the handler. [What it is handed](#answer-a-page-request-yourself)        |
 
 ## Returns
 
@@ -95,6 +100,39 @@ import eventDispatchContract from '@angular/core/event-dispatch-contract.min.js?
 ```
 
 Without it those clicks are lost, and the server logs a warning once.
+
+### Answer a page request yourself
+
+`assemble` is called for every page request that passed the host check and has
+a template. It gets the request, a function that renders the page as the
+handler would have, and what the runtime handed the handler. It answers:
+
+```ts
+const handlePage = createStreamingHandler({
+  // …
+  assemble: async (request, render) => {
+    const response = await render();
+    response.headers.set('x-rendered-at', new Date().toISOString());
+    return response;
+  },
+});
+```
+
+`render()` takes options for a render that is not the page as it is:
+
+| Option              | Type                                     | Description                                                                |
+| ------------------- | ---------------------------------------- | -------------------------------------------------------------------------- |
+| `url`               | `string`                                 | The URL the app is rendered at, in place of the request's                  |
+| `platformProviders` | `StaticProvider[]`                       | More providers for the server platform of this render                      |
+| `settle`            | `boolean`                                | Wait for every request the app makes before the first part is sent         |
+| `onCommit`          | `(parts: StreamedDocumentParts) => void` | Called with the pieces the document's first part is made of, as it is sent |
+| `signal`            | `AbortSignal`                            | Ends the render                                                            |
+
+With `onCommit` or `url`, a render that fails before its first part rejects,
+where a plain `render()` answers with the page rendered whole.
+
+The platform router's handler has an `assemble` that uses all of it:
+[Keep the shell](../platform-router/keep-the-shell.md).
 
 ## Good to know
 

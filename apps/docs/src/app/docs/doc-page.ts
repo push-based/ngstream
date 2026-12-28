@@ -19,6 +19,7 @@ import { AnalogSteps } from '../figures/analog-steps';
 import { AnalogTimeline } from '../figures/analog-timeline';
 import { FetchAhead } from '../figures/fetch-ahead';
 import { KeptPages } from '../figures/kept-pages';
+import { KeptShell } from '../figures/kept-shell';
 import { FIGURES, type FigureName } from '../figures/names';
 import { PieceArrival } from '../figures/piece-arrival';
 import { PieceClick } from '../figures/piece-click';
@@ -44,6 +45,7 @@ import { headlineOf, referenceOf, setupsOf } from './nav';
     NgTemplateOutlet,
     FetchAhead,
     KeptPages,
+    KeptShell,
     PieceArrival,
     PieceClick,
     PieceRenderers,

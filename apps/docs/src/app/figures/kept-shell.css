@@ -1,0 +1,194 @@
+/* The frame, the controls and the lanes are the `race` figure's. */
+@import './race.css';
+
+:host {
+  --stored: var(--color-primary-700);
+  --stored-bg: var(--color-primary-50);
+}
+
+.now {
+  min-width: 4.5rem;
+}
+
+/*
+ * Side by side, the lanes share their rows, so the three drawings start on one
+ * line whatever the text above them wraps to.
+ */
+@media (min-width: 761px) {
+  .lane {
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    row-gap: var(--space-2);
+  }
+}
+
+@media (max-width: 760px) {
+  .lane {
+    grid-template-rows: none;
+  }
+}
+
+.lane-name code,
+.note code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.lane-name code {
+  display: block;
+  font-weight: 400;
+  color: var(--color-neutral-600);
+}
+
+/* What the server does for each half of the document. */
+.made {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.half {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-neutral-300);
+  border-radius: var(--radius-md);
+}
+
+.half dt {
+  font-weight: 500;
+  color: var(--color-text-heading);
+}
+
+.half dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  /* One line in every state, so a render that ends moves nothing. */
+  white-space: nowrap;
+  color: var(--color-neutral-600);
+}
+
+.half--kept {
+  border-color: var(--stored);
+  background: var(--stored-bg);
+}
+
+.half--kept dd {
+  color: var(--stored);
+}
+
+.half--busy,
+.half--done {
+  border-color: var(--server);
+  background: var(--server-bg);
+}
+
+.half--busy dd,
+.half--done dd {
+  color: var(--server);
+}
+
+/* A render, as work going on: a band that moves while it does, and is still when it is done. */
+.work {
+  grid-column: 1 / -1;
+  display: block;
+  height: var(--space-1-5);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-200);
+}
+
+.half--kept .work {
+  background: var(--stored);
+}
+
+.half--done .work {
+  background: var(--color-info-500);
+}
+
+.half--busy .work {
+  background: linear-gradient(
+    90deg,
+    var(--color-info-200) 0%,
+    var(--color-info-500) 50%,
+    var(--color-info-200) 100%
+  );
+  background-size: 200% 100%;
+  animation: working 1s linear infinite;
+}
+
+@keyframes working {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* The browser's window: as tall with a page on its way as with the page in it. */
+.mock {
+  min-height: 15.5rem;
+}
+
+.mock-part--kept {
+  border-color: var(--stored);
+  background: var(--stored-bg);
+}
+
+.mock-part--page {
+  min-height: 6.5rem;
+  align-content: start;
+}
+
+.mock-bars--tall {
+  height: var(--space-12);
+}
+
+/* A page that is not here yet: grey bones with a light that passes over them. */
+.bones {
+  flex: 0 0 100%;
+  height: var(--space-12);
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(
+        100deg,
+        transparent 30%,
+        color-mix(in srgb, var(--color-surface) 70%, transparent) 50%,
+        transparent 70%
+      )
+      0 0 / 200% 100%,
+    repeating-linear-gradient(
+      to bottom,
+      var(--color-warning-200) 0 var(--space-1-5),
+      transparent var(--space-1-5) var(--space-2-5)
+    );
+  animation: shimmer 1.2s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position:
+      200% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      -200% 0,
+      0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .half--busy .work,
+  .bones {
+    animation: none;
+  }
+}

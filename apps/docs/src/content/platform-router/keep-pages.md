@@ -235,8 +235,10 @@ the routes said, in both: `"maxAge":60`.
 - **A skeleton has a time of its own.** It has no data in it, so `routeCache()`
   says nothing about it:
   [`skeletonMaxAge`](fetch-ahead.md#keep-skeletons-on-the-server) does.
-- **Page loads are not kept.** A page that is loaded in the browser's tab is
-  rendered and streamed as before. This is for navigations inside the app.
+- **A page load is answered from it too, with
+  [the shell kept](keep-the-shell.md).** Without that, a page that is loaded in
+  the browser's tab is rendered and streamed whole, and only navigations inside
+  the app are answered from what was kept.
 - **`createPlatformRouterHandler()` does not pass the request to the render**,
   so a page cannot differ by cookie there. In a
   [handler of your own](routes.md#pass-the-request-to-the-app) that does, keep
@@ -247,6 +249,8 @@ the routes said, in both: `"maxAge":60`.
 
 ## Where to go next
 
+- [Keep the shell](keep-the-shell.md), so a page load of a kept page costs no
+  render either.
 - [Fetch pages ahead](fetch-ahead.md), which asks for many pages: most of them
   are then answered from what was kept.
 - [`routeCache()`](../api/route-cache.md) and

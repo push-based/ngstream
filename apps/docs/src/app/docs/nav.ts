@@ -393,6 +393,15 @@ export const DOCS: DocSection[] = [
           },
           {
             dir: 'platform-router',
+            slug: 'keep-the-shell',
+            title: 'Keep the shell',
+            headline: 'A page load from a shell the server keeps',
+            description:
+              "The server renders the app's shell once and puts each page load together from it and the page's fragment: a kept page costs no render, and a page that waits for its data no longer holds the shell back.",
+            load: () => import('../../content/platform-router/keep-the-shell.md'),
+          },
+          {
+            dir: 'platform-router',
             slug: 'how-it-works',
             title: 'How a navigation works',
             headline: 'One navigation through the platform router, step by step',

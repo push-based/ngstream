@@ -1973,6 +1973,138 @@ place. `sign` went from 0.19 to 0.29 ms down to 0.10, the flush to 0.59 to
 A page that is kept (section 17) costs none of this after its first visitor,
 and that is where the larger saving is.
 
+## 19. A page load from a kept shell
+
+Added on 2026-12-28. Section 17 keeps a route's page, and only a navigation in
+the app was answered from it: a page load still rendered the root component,
+everything around the outlet and the page, each time. This is step 2 of what
+was left in [`docs/route-pieces/README.md`](../route-pieces/README.md): the
+document as a kept shell with the page's fragment switched in.
+
+### 19.1 What was built
+
+- **A hook in the core's handler** (`packages/core/src/server/handler.ts`):
+  `assemble(request, render, context)`. It is handed the render the handler
+  would have run, and answers. `render()` takes a URL of its own, platform
+  providers, `settle` (wait for the app's requests before the first part) and
+  `onCommit`, which gets the pieces of the document's first part: the markup
+  up to the scripts, the event contract, the runtime's first state, the entry
+  scripts and the tail. Every adapter on `createStreamingHandler()` passes it
+  through. The Cloudflare adapter's `fetch` takes the Worker's `ctx`.
+- **The shell** is a settled render of the app with the platform provider
+  `PLATFORM_SHELL`. `platformRoutes()` puts a `**` route in front of the app's
+  whose `canMatch` reads it and whose component is `<platform-router-slot>`,
+  empty. No route of the app is entered, so no guard, resolver or resource of
+  a page runs, and nothing of a page is in the shell. `route-match.ts` skips
+  that route, since it asks no guards.
+- **The assembler** (`server/page-assembler.ts`) cuts the shell's text at the
+  slot element and at the transfer state's script, and finds the slot's entry
+  in the shell's serialized views by the slot component's id: a component in a
+  view container is written as `{"i": "<component id>", "r": 1}`, and found by
+  that id in the browser. A page load is then text:
+  the shell's head with the page's title and tags, the shell up to the slot,
+  the page's markup with every `ngh` position raised by the shell's count of
+  views, the rest of the shell, one transfer state (the shell's views with the
+  slot's entry renamed to the page's component, then the page's views, and
+  both sets of `@defer` records), the runtime's first state, and the page's
+  later parts as the frames a streamed page has.
+- **The page is the fragment handler's own answer** to `/_fragment/<url>` in
+  parts, asked for inside the process. The store, the renders that requests
+  join and `no-cache` are the ones of section 17, so a click, a link in view
+  and a page load share one kept answer. A fragment now says which component
+  it is of (`component`), what its render put in the head (`head`) and which
+  events it listens for in the capture phase (`capture`).
+- **Shell-first numbering.** The shell's views keep their positions and the
+  page's follow, so the shell's text is final before the page is known and
+  can be sent ahead of it. The other order would have kept a fragment's
+  positions as they are, and made the shell's depend on the page.
+- **`@defer` blocks of the shell.** A fragment counts its blocks from `d0`, and
+  so does the shell. A page's block ids are raised past the shell's highest:
+  in its markup's `ngh=dN` comments and `ngb` attributes, in its views'
+  `di`, in the `@defer` records and their parents, and in every later part.
+  The movie browser's shell has such a block.
+- **When the shell goes first.** A document for a URL that had a page before
+  races the fragment's answer against a timer of 0 ms. A kept answer is there,
+  and all of it goes as one piece. Otherwise the whole shell goes out, with a
+  `<template data-ngs-page="at">` where the slot was, and the page follows in
+  a `<template data-ngs-page="in">` with a script that puts it in place and
+  removes all three. It runs before the entry scripts, so Angular hydrates the
+  document a page load in one piece would have been. The first document for a
+  URL waits for its page: whether the URL has one is not known before.
+- **`Server-Timing`** says what a response was made of: `shell` and `page`,
+  each `rendered` or `kept; age=N`, or `after-shell` for a page that was not
+  there when the headers went. The demo's log reads it off the navigation
+  entry.
+
+### 19.2 What it measured
+
+The demo, `curl` against `vp preview`, first byte and last, medians of five:
+
+| Page load                                | Rendered whole | Assembled  |
+| ---------------------------------------- | -------------- | ---------- |
+| `/today`, a navigation that waits 400 ms | 425 / 430 ms   | 5 / 420 ms |
+| `/trail/2`, kept                         | 9 / 620 ms     | 4 / 5 ms   |
+| `/trail/2`, rendered                     | 9 / 620 ms     | 9 / 620 ms |
+| `/how`                                   | 9 / 11 ms      | 6 / 8 ms   |
+
+The shell's render took 22 to 27 ms. The movie browser on its dev server:
+`/list/category/popular` 237 ms the first time and 10 ms from what was kept.
+
+### 19.3 What broke on the way
+
+- **The shell kept one page's mark in the menu.** It was first rendered at the
+  URL of the request that needed it, and `routerLinkActive` set
+  `aria-current="page"` on that page's link. In the browser the directive
+  starts as not active and only writes when that changes, so on every other
+  page the wrong link stayed marked. A test that compared two documents for
+  one URL found it, when two shells differed in that attribute. The shell is
+  now rendered at `/_shell`, where no link is active, and the browser marks
+  the right one. A shell that is named with `vary` is still rendered at the
+  first URL that asks, which is the point of naming it.
+- **The shell went first only down to the outlet.** The first version sent
+  the document's text in order, so what is below the page in the document, the
+  demo's log and footer, waited for the page. The page now goes behind the
+  whole shell and is moved.
+- **A `**` route with `canMatch` matched every URL in `matchRoutes()`**, which
+  asks no guards, so the browser took every URL for the shell's. It is skipped
+  by its component.
+- **`providePlatformRouter()` is optional**, so it could not carry what a
+  shell render needs. `platformRoutes()` does.
+- **A page's preload link was lost.** Angular writes a `<link rel="preload">`
+  for an image marked as the priority into the head of the fragment's own
+  document. It is now one of the tags a fragment brings.
+- **The fragment was asked for without the visitor's headers.** No render gets
+  the request today, so nothing depended on it; the page load's headers are
+  passed on now, without the ones that ask for a part or a condition.
+
+### 19.4 Limits
+
+- The shell is the same for every visitor, and for every URL unless `vary`
+  names more than one. What it shows by the URL is set after hydration.
+- The shell goes first only for a URL in the last 1000 that had a page, and a
+  changed `<meta>` is then one page load late. A changed title is set by a
+  script.
+- Shells are in one process's memory and not in the fragment store.
+- A redirect, a URL without a fragment, a request that is not a `GET` and an
+  app without hydration are rendered whole.
+- Inline scripts have no nonce.
+- Only run on workerd: both demos. The Node, Fastify, Lambda and Nitro
+  adapters pass `assemble` through and were not run with it.
+
+### 19.5 Checks
+
+- `apps/demos/platform-router-e2e/src/shell.spec.ts`, 12 tests: the kept
+  shell, a kept page with the same document twice, a fragment's answer reused
+  by a page load, `no-cache`, a redirect, the title per page, the menu's mark,
+  the shell ahead of `/today` read as it arrives, the page moved into a shell
+  that is on screen, and hydration after it. The whole suite, 43 tests, three
+  runs.
+- Dev servers of both demos in headless Chrome, twice per page, in one piece
+  and with the shell first: every element hydrated, none mismatched, no
+  dehydrated view removed, the console empty apart from a preconnect hint the
+  movie browser had before. The movie browser's pages have a shell block `d0`
+  and a page block `d1` in one document.
+
 ## Not verified / open
 
 - A redirect on the server that the browser's router does not make, a Trusted

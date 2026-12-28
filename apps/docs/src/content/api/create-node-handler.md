@@ -24,15 +24,16 @@ type NodeHandler = (
 
 ## Options
 
-| Option                  | Type                | Default  | Description                                                                                                                           |
-| ----------------------- | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `rootComponent`         | `Type<unknown>`     | Required | The app's root component                                                                                                              |
-| `config`                | `ApplicationConfig` | Required | The app's server config, with `provideServerRendering()` in it                                                                        |
-| `allowedHosts`          | `readonly string[]` | Required | Every hostname the server answers for                                                                                                 |
-| `template`              | `string \| URL`     | Required | The built HTML the page is rendered into: a path or a `file:` URL. Read on the first request, then kept                               |
-| `staticDir`             | `string \| URL`     | None     | The browser build, to serve its files from                                                                                            |
-| `trustProxy`            | `boolean`           | `false`  | Take the protocol and host from `X-Forwarded-Proto` and `X-Forwarded-Host`. [When to set it](#behind-a-proxy)                         |
-| `eventDispatchContract` | `string`            | None     | Angular's script that keeps the clicks made before the page hydrates. [How to pass it](create-streaming-handler.md#keep-early-clicks) |
+| Option                  | Type                | Default  | Description                                                                                                                                                                                                                                             |
+| ----------------------- | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rootComponent`         | `Type<unknown>`     | Required | The app's root component                                                                                                                                                                                                                                |
+| `config`                | `ApplicationConfig` | Required | The app's server config, with `provideServerRendering()` in it                                                                                                                                                                                          |
+| `allowedHosts`          | `readonly string[]` | Required | Every hostname the server answers for                                                                                                                                                                                                                   |
+| `template`              | `string \| URL`     | Required | The built HTML the page is rendered into: a path or a `file:` URL. Read on the first request, then kept                                                                                                                                                 |
+| `staticDir`             | `string \| URL`     | None     | The browser build, to serve its files from                                                                                                                                                                                                              |
+| `trustProxy`            | `boolean`           | `false`  | Take the protocol and host from `X-Forwarded-Proto` and `X-Forwarded-Host`. [When to set it](#behind-a-proxy)                                                                                                                                           |
+| `eventDispatchContract` | `string`            | None     | Angular's script that keeps the clicks made before the page hydrates. [How to pass it](create-streaming-handler.md#keep-early-clicks)                                                                                                                   |
+| `assemble`              | `PageAssembler`     | None     | Answers page requests in place of the handler, which hands it the render to run. [`createPlatformRouterHandler().assemble`](../api/create-platform-router-handler.md#assemble) is one: it [keeps the app's shell](../platform-router/keep-the-shell.md) |
 
 ## Returns
 

@@ -29,12 +29,13 @@ function defineStreamingHandler(
 
 ### Options
 
-| Option                  | Type                | Default  | Description                                                                                                                                  |
-| ----------------------- | ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rootComponent`         | `Type<unknown>`     | Required | The app's root component                                                                                                                     |
-| `config`                | `ApplicationConfig` | Required | The app's server config, with `provideServerRendering()` in it                                                                               |
-| `allowedHosts`          | `readonly string[]` | Required | Every hostname the server answers for                                                                                                        |
-| `eventDispatchContract` | `string`            | None     | Angular's script that keeps the clicks made before the page hydrates. [How to pass it](../api/create-streaming-handler.md#keep-early-clicks) |
+| Option                  | Type                | Default  | Description                                                                                                                                                                                                                                             |
+| ----------------------- | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rootComponent`         | `Type<unknown>`     | Required | The app's root component                                                                                                                                                                                                                                |
+| `config`                | `ApplicationConfig` | Required | The app's server config, with `provideServerRendering()` in it                                                                                                                                                                                          |
+| `allowedHosts`          | `readonly string[]` | Required | Every hostname the server answers for                                                                                                                                                                                                                   |
+| `eventDispatchContract` | `string`            | None     | Angular's script that keeps the clicks made before the page hydrates. [How to pass it](../api/create-streaming-handler.md#keep-early-clicks)                                                                                                            |
+| `assemble`              | `PageAssembler`     | None     | Answers page requests in place of the handler, which hands it the render to run. [`createPlatformRouterHandler().assemble`](../api/create-platform-router-handler.md#assemble) is one: it [keeps the app's shell](../platform-router/keep-the-shell.md) |
 
 ### Usage
 

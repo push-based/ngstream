@@ -144,7 +144,27 @@ together; the short version:
   requests through `route.fetch()`, because Chrome sends `no-cache` on every
   request of a page that has a Playwright route. Its docs are
   `content/platform-router/keep-pages.md` and the figure
-  `figures/kept-pages.ts`. It supports Angular from 21.2.13 on:
+  `figures/kept-pages.ts`.
+  The handler's `assemble` (`server/page-assembler.ts`) answers a page load
+  with the app's shell, kept in memory, and the page's fragment put into it as
+  text; the core's handler takes it as its `assemble` option and hands it the
+  render. The shell is a render with the platform provider `PLATFORM_SHELL`,
+  for which `platformRoutes()` puts a `**` route in front that shows
+  `<platform-router-slot>` and enters no route of the app. It is rendered at
+  `/_shell`, not at the request's URL: a shell rendered at a page's URL keeps
+  that page's `routerLinkActive` mark for every visitor, and the browser does
+  not take it away. The page's views are numbered behind the shell's, so the
+  shell's start can go out before the page is known, and a page's `@defer`
+  block ids are raised past the shell's (the movies demo's shell has one).
+  A page that is sent behind its shell comes in a `<template>` and is moved
+  by an inline script before the app starts. What a response was made of is in
+  `Server-Timing` (`shell`, `page`). Its tests are `shell.spec.ts`; a
+  production build reports no hydration mismatch, so after a change to the
+  assembler also load both demos from their dev servers and read
+  `__ngDebugHydrationInfo__`. Its docs are
+  `content/platform-router/keep-the-shell.md` and the figure
+  `figures/kept-shell.ts`, whose times are the guide's table. The platform
+  router supports Angular from 21.2.13 on:
   before that, `createApplication()` cannot be given a server platform. The
   compat matrix checks a navigation with it, to a page whose fragment comes in
   two parts, and one with `<router-outlet />` on 19 and 20. What was measured and what does not work yet is in
