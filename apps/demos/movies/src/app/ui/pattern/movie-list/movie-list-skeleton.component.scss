@@ -1,0 +1,32 @@
+@use '../../component/skeleton/skeleton';
+
+:host {
+  @include skeleton.colors;
+  display: block;
+}
+
+// Under a list that is there: the list ends with a 4rem margin, and the next
+// row belongs 3.2rem below its last one.
+:host(.more) {
+  margin-top: -2.8rem;
+}
+
+.poster {
+  @include skeleton.bone(0.8rem);
+  width: 100%;
+  aspect-ratio: var(--theme-aspectRatio-2-3);
+}
+
+.rating {
+  @include skeleton.bone;
+  width: 8rem;
+  height: 1.6rem;
+  margin-top: 0.8rem;
+}
+
+.title {
+  @include skeleton.bone;
+  width: 75%;
+  height: 1.6rem;
+  margin-top: 0.6rem;
+}

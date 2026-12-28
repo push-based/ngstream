@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
   NavigationEnd,
   NavigationStart,
@@ -7,10 +7,10 @@ import {
   RouterLinkActive,
 } from '@angular/router';
 import { distinctUntilChanged, filter, map } from 'rxjs';
-import { TMDBMovieGenreModel } from '../data-access/api/model/movie-genre.model';
+import { SpeculateLink } from '@push-based/ngstream-platform-router';
+import { Genres } from '../data-access/api/genres';
 import { RouterState } from '../shared/router/router.state';
 import { getIdentifierOfTypeAndLayoutUtil } from '../shared/router/get-identifier-of-type-and-layout.util';
-import { GenreResource } from '../data-access/api/resources/genre.resource';
 import { rxEffects } from '@rx-angular/state/effects';
 import { SideDrawerComponent } from '../ui/component/side-drawer/side-drawer.component';
 import { SearchBarComponent } from '../ui/component/search-bar/search-bar.component';
@@ -26,6 +26,7 @@ import AccountMenuComponent from './account-menu/account-menu.component';
 @Component({
   imports: [
     RouterLink,
+    SpeculateLink,
     FastSvgComponent,
     SideDrawerComponent,
     MenuFooterComponent,
@@ -41,7 +42,7 @@ import AccountMenuComponent from './account-menu/account-menu.component';
 export class AppShellComponent {
   private readonly router = inject(Router);
   public readonly routerState = inject(RouterState);
-  public genreResource = inject(GenreResource);
+  private readonly genreList = inject(Genres).list;
 
   protected readonly sideDrawerOpen = signal(false);
 
@@ -71,9 +72,10 @@ export class AppShellComponent {
     });
   }
 
-  readonly genres = toSignal(this.genreResource.getGenresCached(), {
-    initialValue: [] as TMDBMovieGenreModel[],
-  });
+  /** The genres of the menu; none until TMDB has answered. */
+  protected readonly genres = computed(() =>
+    this.genreList.hasValue() ? this.genreList.value() : [],
+  );
 
   searchMovie(term: string) {
     void this.router.navigate([term === '' ? 'list/category/popular' : `list/search/${term}`]);

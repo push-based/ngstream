@@ -1,36 +1,42 @@
-import { selectSlice } from '@rx-angular/state/selections';
 import { Location } from '@angular/common';
-import { Component, effect, ElementRef, inject, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map, mergeWith } from 'rxjs';
-import { MovieCast, MovieDetailAdapter } from './movie-detail-page.adapter';
-import { rxActions } from '@rx-angular/state/actions';
-import { rxEffects } from '@rx-angular/state/effects';
-import { DetailHeroComponent } from '../../ui/pattern/detail-hero/detail-hero.component';
-import { CastListComponent } from '../../ui/pattern/cast-list/cast-list.component';
-import { MovieListComponent } from '../../ui/pattern/movie-list/movie-list.component';
-import { BypassSrcDirective } from '../../shared/cdk/bypass-src.directive';
-import { FastSvgComponent } from '@push-based/ngx-fast-svg';
+import { Component, effect, ElementRef, inject, linkedSignal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Movie } from '../../state/movie.state';
+import { SpeculateLink } from '@push-based/ngstream-platform-router';
+import { FastSvgComponent } from '@push-based/ngx-fast-svg';
+import { moviePage } from '../../data-access/api/movie-page';
+import { BypassSrcDirective } from '../../shared/cdk/bypass-src.directive';
+import { pagedList } from '../../shared/cdk/paged-list';
 import { PageTitle } from '../../shared/router/page-title';
+import { routeParams, routeResources } from '../../shared/router/route-resources';
+import { CastListSkeletonComponent } from '../../ui/pattern/cast-list/cast-list-skeleton.component';
+import { CastListComponent } from '../../ui/pattern/cast-list/cast-list.component';
+import { DetailHeroComponent } from '../../ui/pattern/detail-hero/detail-hero.component';
+import { DetailSkeletonComponent } from '../../ui/pattern/detail-hero/detail-skeleton.component';
+import { MovieListSkeletonComponent } from '../../ui/pattern/movie-list/movie-list-skeleton.component';
+import { MovieListComponent } from '../../ui/pattern/movie-list/movie-list.component';
+import { type movieDetailResources, recommendationsRequest } from './movie-detail-page.resources';
 
-type CastListContext = {
-  value: MovieCast[];
-  loading: boolean;
-};
-
-type RecommendationContext = {
-  results: Movie[];
-  loading: boolean;
-};
-
+/**
+ * One movie. Its data is the route's: three resources of different speed (see
+ * `movieDetailResources`), and a `@defer` block for each. A block's
+ * `@placeholder` is what the server sends while its resource loads, and the
+ * three placeholders together are the route's skeleton, the same for every
+ * movie.
+ *
+ * A link to another movie ("More like this") keeps the component: the router
+ * reuses the route and the resources load the next movie in the browser, so
+ * each block also shows a skeleton itself while it has no value.
+ */
 @Component({
   imports: [
     RouterLink,
+    SpeculateLink,
     DetailHeroComponent,
+    DetailSkeletonComponent,
     CastListComponent,
+    CastListSkeletonComponent,
     MovieListComponent,
+    MovieListSkeletonComponent,
     BypassSrcDirective,
     FastSvgComponent,
   ],
@@ -40,85 +46,52 @@ type RecommendationContext = {
 })
 export default class MovieDetailPageComponent {
   private readonly location = inject(Location);
-  private readonly adapter = inject(MovieDetailAdapter);
-  private readonly effects = rxEffects();
   private readonly pageTitle = inject(PageTitle);
+  private readonly resources = routeResources<typeof movieDetailResources>();
+  private readonly params = routeParams();
 
-  private readonly movieCtx$ = this.adapter.routedMovieCtx$;
-  readonly ui = rxActions<{
-    dialog: 'show' | 'close';
-    iframe: 'load' | 'unload';
-  }>();
-  readonly loadIframe = toSignal(
-    this.ui.iframe$.pipe(
-      mergeWith(
-        this.movieCtx$.pipe(
-          // select changes of video nested property
-          selectSlice(['value'], { value: ({ video }) => video }),
-        ),
-      ),
-      map((e) => e === 'load'),
-    ),
-    { initialValue: false },
-  );
-  readonly movie = toSignal(
-    // Do not filter out empty emissions: when navigating between movies the
-    // selector emits `null` while the next movie loads. Letting that through
-    // clears the previously shown movie instead of leaving it on screen until
-    // the new one arrives.
-    this.movieCtx$.pipe(map((ctx) => ctx?.value || null)),
-  );
-  readonly castList = toSignal(
-    this.adapter.movieCastById$.pipe(
-      map((ctx) => ({
-        value: ctx.value ?? [],
-        loading: ctx.loading,
-      })),
-    ),
-    {
-      initialValue: {
-        value: [] as MovieCast[],
-        loading: true,
-      } satisfies CastListContext,
-    },
-  );
-  readonly recommendations = toSignal(
-    this.adapter.infiniteScrollRecommendations$.pipe(
-      map((ctx) => ({
-        results: ctx.results ?? [],
-        loading: ctx.loading,
-      })),
-    ),
-    {
-      initialValue: {
-        results: [] as Movie[],
-        loading: true,
-      } satisfies RecommendationContext,
-    },
+  protected readonly movie = this.resources.movie;
+  protected readonly cast = this.resources.cast;
+  protected readonly recommendations = this.resources.recommendations;
+
+  /** "More like this": the first page from the route, the next ones as it is scrolled. */
+  protected readonly moreLikeThis = pagedList(
+    this.recommendations,
+    (page) => recommendationsRequest(this.params()['identifier'] as string, page),
+    moviePage(),
   );
 
-  readonly trailerDialog = viewChild<ElementRef<HTMLDialogElement>>('trailerDialog');
+  /**
+   * Whether the trailer's iframe is in the page. It is put there when somebody
+   * reaches for the trailer button, and taken out when the dialog closes,
+   * which stops playback. Another movie starts without it.
+   */
+  protected readonly trailerLoaded = linkedSignal({
+    source: () => this.params()['identifier'] as string,
+    computation: () => false,
+  });
+
+  private readonly trailerDialog = viewChild<ElementRef<HTMLDialogElement>>('trailerDialog');
 
   constructor() {
     effect(() => {
-      const title = this.movie()?.title;
+      const title = this.movie.hasValue() ? this.movie.value().title : undefined;
       if (title) {
         this.pageTitle.set(title);
       }
     });
-
-    this.effects.register(this.ui.dialog$.pipe(map((v) => v === 'show')), (openDialog) =>
-      openDialog
-        ? this.trailerDialog()?.nativeElement?.showModal()
-        : this.trailerDialog()?.nativeElement.close(),
-    );
   }
 
-  back() {
+  protected showTrailer(): void {
+    this.trailerLoaded.set(true);
+    this.trailerDialog()?.nativeElement.showModal();
+  }
+
+  protected closeTrailer(): void {
+    this.trailerDialog()?.nativeElement.close();
+  }
+
+  protected back(): void {
     this.location.back();
-  }
-
-  paginateRecommendations() {
-    this.adapter.paginateRecommendations();
   }
 }

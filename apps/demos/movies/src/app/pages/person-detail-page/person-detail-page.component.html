@@ -1,36 +1,36 @@
 <article>
-  @defer (on immediate; hydrate when personCtx()?.value) {
-    @if (personCtx()?.value; as person) {
+  @defer (on immediate; hydrate when person.hasValue()) {
+    @if (person.hasValue() ? person.value() : undefined; as details) {
       <button type="button" class="back-button" data-uf="back" (click)="back()">
         <fast-svg name="back" size="18" />
         Back
       </button>
-      <ui-detail-hero [poster]="person" [posterAlt]="person.name">
+      <ui-detail-hero [poster]="details" [posterAlt]="details.name">
         <div detailHeroHeading>
-          <h1 class="hero-title" data-uf="header-main">{{ person.name }}</h1>
+          <h1 class="hero-title" data-uf="header-main">{{ details.name }}</h1>
           <ul class="hero-meta">
-            @if (person.meta.department) {
-              <li>{{ person.meta.department }}</li>
+            @if (details.meta.department) {
+              <li>{{ details.meta.department }}</li>
             }
-            @if (person.meta.born) {
-              <li>{{ person.meta.born }}</li>
+            @if (details.meta.born) {
+              <li>{{ details.meta.born }}</li>
             }
-            @if (person.meta.died) {
-              <li>{{ person.meta.died }}</li>
+            @if (details.meta.died) {
+              <li>{{ details.meta.died }}</li>
             }
-            @if (person.meta.birthplace) {
-              <li>{{ person.meta.birthplace }}</li>
+            @if (details.meta.birthplace) {
+              <li>{{ details.meta.birthplace }}</li>
             }
           </ul>
         </div>
 
-        @if (person.imdb_id) {
+        @if (details.imdb_id) {
           <div class="hero-actions">
             <a
               class="hero-action"
               target="_blank"
               rel="noopener noreferrer"
-              [href]="'https://www.imdb.com/name/' + person.imdb_id"
+              [href]="'https://www.imdb.com/name/' + details.imdb_id"
             >
               <fast-svg name="imdb" size="20" />
               IMDb
@@ -41,13 +41,13 @@
 
       <section class="detail-section">
         <h2 class="detail-section-title">Biography</h2>
-        @if (person.biography) {
+        @if (details.biography) {
           <p
             id="person-biography"
             class="detail-prose"
             [class.biography-clamped]="biographyClamped()"
           >
-            {{ person.biography }}
+            {{ details.biography }}
           </p>
           @if (biographyIsLong()) {
             <button
@@ -65,45 +65,53 @@
         }
       </section>
     } @else {
-      <div class="loader"></div>
+      <!-- Between two people: the route is kept, and the browser loads the next one. -->
+      <ui-detail-skeleton kind="person" />
     }
+  } @placeholder {
+    <ui-detail-skeleton kind="person" />
   }
 </article>
 <article>
   <h2 class="detail-section-title">Filmography</h2>
-  @if (sortingModel(); as sorting) {
-    <label for="sort">Sort</label>
-    <div class="select-wrapper">
-      <input
-        id="sort"
-        type="text"
-        readonly
-        class="select"
-        [value]="sorting.activeSorting"
-        (click)="toggleSorting(true)"
-      />
-      <ul class="options" [hidden]="!sorting.showSorting">
-        @for (option of sortOptions; track option) {
-          <li [class.selected]="option.name === sorting.activeSorting" class="option">
-            <button class="functionality-only-button" (click)="sortBy(option)">
-              {{ option.name }}
-            </button>
-          </li>
-        }
-      </ul>
-      <button
-        class="select-wrapper-overlay"
-        (click)="toggleSorting(false)"
-        [hidden]="!sorting.showSorting"
-      >
-        &nbsp;
-      </button>
-    </div>
-  }
-  @defer (on immediate; hydrate when !infiniteScrollRecommendations().loading) {
-    <ui-movie-list (paginate)="paginate()" [movies]="infiniteScrollRecommendations().results" />
-    @if (infiniteScrollRecommendations().loading) {
-      <div class="loader"></div>
+  <label for="sort">Sort</label>
+  <div class="select-wrapper">
+    <input
+      id="sort"
+      type="text"
+      readonly
+      class="select"
+      [value]="activeSorting().name"
+      (click)="sortingOpen.set(true)"
+    />
+    <ul class="options" [hidden]="!sortingOpen()">
+      @for (option of sortOptions; track option) {
+        <li [class.selected]="option === activeSorting()" class="option">
+          <button class="functionality-only-button" (click)="sortBy(option)">
+            {{ option.name }}
+          </button>
+        </li>
+      }
+    </ul>
+    <button
+      class="select-wrapper-overlay"
+      (click)="sortingOpen.set(false)"
+      [hidden]="!sortingOpen()"
+    >
+      &nbsp;
+    </button>
+  </div>
+  @defer (on immediate; hydrate when movies.hasValue()) {
+    @if (movies.hasValue()) {
+      <ui-movie-list (paginate)="filmography.loadNext()" [movies]="filmography.items()" />
+      @if (filmography.loadingMore()) {
+        <ui-movie-list-skeleton more [count]="6" />
+      }
+    } @else {
+      <!-- Another person, or another order: the browser loads the list. -->
+      <ui-movie-list-skeleton />
     }
+  } @placeholder {
+    <ui-movie-list-skeleton />
   }
 </article>

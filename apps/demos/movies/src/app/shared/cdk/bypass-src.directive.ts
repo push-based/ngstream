@@ -6,7 +6,7 @@ import { Directive, effect, ElementRef, inject, input } from '@angular/core';
  * Binding `[src]` on an iframe is a resource-URL context, so Angular rejects
  * any plain string and would need a `SafeResourceUrl` from `DomSanitizer` for
  * every trailer URL. The trailer URLs are built by the app from TMDB video
- * keys (see `video-tag.transform.ts`), never from user input, so this
+ * keys (see `movie-detail-page.resources.ts`), never from user input, so this
  * directive writes them to the element directly.
  *
  * `false` (no trailer) leaves the iframe untouched.

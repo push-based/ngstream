@@ -4,8 +4,8 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { tmdbContentTypeInterceptor } from './data-access/api/tmdbContentTypeInterceptor';
 import { tmdbReadAccessInterceptor } from './auth/tmdb-http-interceptor.feature';
 import { provideTmdbImageLoader } from './data-access/images/image-loader';
-import { provideRouter, TitleStrategy } from '@angular/router';
-import { platformRoutes } from '@push-based/ngstream-platform-router';
+import { provideRouter, TitleStrategy, withRouterResources } from '@angular/router';
+import { platformRoutes, providePlatformRouter } from '@push-based/ngstream-platform-router';
 import { PageTitleStrategy } from './shared/router/page-title';
 import { ROUTES } from './routes';
 import { provideStreamHydration, streamHttpInterceptor } from '@push-based/ngstream-core';
@@ -28,7 +28,15 @@ export const appConfig: ApplicationConfig = {
     provideFastSVG({ url: (name: string) => `assets/svg-icons/${name}.svg` }),
     // Every route, under one that fetches the next page's markup from the
     // server before the router shows it; `<platform-router-outlet />` hydrates it.
-    provideRouter(platformRoutes(ROUTES)),
+    provideRouter(
+      platformRoutes(ROUTES),
+      // The pages' data is their routes': see `routes.ts`.
+      withRouterResources(),
+    ),
+    // A link with `speculate` has its page rendered ahead of the click. Each of
+    // those renders asks TMDB up to three things and a list shows twenty
+    // posters, so only three are rendered at a time.
+    providePlatformRouter({ speculateAtOnce: 3 }),
     // Tab titles: "Fight Club · NgStream movie browser" (see
     // `shared/router/page-title.ts`).
     { provide: TitleStrategy, useClass: PageTitleStrategy },
