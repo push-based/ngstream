@@ -76,7 +76,7 @@ Or make that outlet a `<platform-router-outlet />` as well. A click that changes
 only the inner page then gets a fragment with that page alone, and the page
 around it stays as it is:
 
-<!-- code ../../../../demos/platform-router/src/app/pages/region.ts -->
+<!-- code ../../../../demos/platform-router-full/src/app/pages/region.ts -->
 
 The inner page is rendered without the page around it, so it cannot inject that
 component. [Render nested routes](../platform-router/nested-routes.md) has the

@@ -59,7 +59,7 @@ provideRouter(platformRoutes(routes), withRouterResources()),
 The demo's resources are `httpResource()`s, which go through `HttpClient`, so the
 server sees each request and the browser gets each response:
 
-<!-- code ../../../../demos/platform-router/src/app/trail-resources.ts -->
+<!-- code ../../../../demos/platform-router-full/src/app/trail-resources.ts -->
 
 The router binds a resource it waits for to an input of the page. One in
 `nonBlocking()` is not bound, so the page reads it off its route, which is what
@@ -74,7 +74,7 @@ The router binds a resource it waits for to an input of the page. One in
 
 Put what depends on a resource in a `@defer` block that hydrates when the
 resource has its value, and draw the block's loading state in its `@placeholder`.
-The demo's [trail page](../../../../demos/platform-router/src/app/pages/trail.ts),
+The demo's [trail page](../../../../demos/platform-router-full/src/app/pages/trail.ts),
 shortened:
 
 ```ts title="src/app/pages/trail.ts"
@@ -108,7 +108,7 @@ component and the resource loads again.
 > Draw a skeleton in the shape and the measures of what is coming: a bar as wide
 > as the heading, a box for each card. The page then does not move when the
 > content takes its place. The demo's are in
-> [`skeletons.ts`](../../../../demos/platform-router/src/app/pages/skeletons.ts).
+> [`skeletons.ts`](../../../../demos/platform-router-full/src/app/pages/skeletons.ts).
 > [Keep the page still](#keep-the-page-still) has what that takes when the
 > content's height depends on its data.
 
@@ -116,7 +116,7 @@ component and the resource loads again.
 
 Put [`routeSkeleton()`](../api/route-skeleton.md) in the route's `data`:
 
-<!-- code ../../../../demos/platform-router/src/app/routes.ts -->
+<!-- code ../../../../demos/platform-router-full/src/app/routes.ts -->
 
 With it you say two things about the route, and only the first can be checked
 for you:
@@ -141,7 +141,7 @@ Next to `data` of your own, spread it: `data: { ...routeSkeleton(), section: 'tr
 
 Import [`SpeculateLink`](../api/speculate-link.md) next to `RouterLink`, and add
 `speculate` to a link. From the demo's
-[first page](../../../../demos/platform-router/src/app/pages/catalog.ts):
+[first page](../../../../demos/platform-router-full/src/app/pages/catalog.ts):
 
 ```ts title="src/app/pages/catalog.ts"
 @Component({

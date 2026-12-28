@@ -31,7 +31,7 @@ not get in the way of keys of your own, and a page's inputs are not bound to it.
 
 ### Say it for a route
 
-<!-- code ../../../../demos/platform-router/src/app/routes.ts -->
+<!-- code ../../../../demos/platform-router-full/src/app/routes.ts -->
 
 The skeleton of `trail/:id` is the trail page with each `@defer` block showing
 its `@placeholder`. The browser fetches it once, and shows it for a click on a

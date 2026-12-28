@@ -37,7 +37,7 @@ does the rest. It works for a fragment that is sent whole, for one that is
 Put [`routeCache()`](../api/route-cache.md) in the route's `data`, with a time in
 seconds:
 
-<!-- code ../../../../demos/platform-router/src/app/routes.ts -->
+<!-- code ../../../../demos/platform-router-full/src/app/routes.ts -->
 
 With it you say one thing about the route, and it cannot be checked for you:
 
@@ -55,7 +55,7 @@ that asked has gone on: a link that leaves the view gives its request up. A
 Worker's runtime stops a request's work at that moment, unless it was told to
 wait. Pass the handler the Worker's `ctx`, and it tells it:
 
-<!-- code ../../../../demos/platform-router/src/worker.ts -->
+<!-- code ../../../../demos/platform-router-full/src/worker.ts -->
 
 Any object with a `waitUntil` function will do. Node stops nothing by itself,
 so there a function that does nothing is enough:

@@ -1,106 +1,76 @@
-import type { Routes } from '@angular/router';
-import { pagePerUrl, routeCache, routeSkeleton } from '@push-based/ngstream-platform-router';
-import {
-  catalogResources,
-  regionHutsResources,
-  regionTrailsResources,
-  todayResources,
-  trailResources,
-} from './trail-resources';
-
-/**
- * How long the server keeps what it rendered for a URL, in seconds. The trails
- * are the same for everyone, so the second visitor to ask for one gets the
- * first one's render.
- */
-const KEPT_FOR = 60;
+import { Service } from '@angular/core';
+import type { Data, PreloadingStrategy, Route, Routes } from '@angular/router';
+import { type Observable, of } from 'rxjs';
+import { renderOn, speculate } from '@push-based/ngstream-platform-router';
+import { BOTH, type By, CASES } from './cases';
+import { slowly } from './delays';
+import { DataPage } from './pages/data';
+import { Home } from './pages/home';
+import { InnerPage, NestedPage } from './pages/nested';
+import { PlainPage } from './pages/plain';
 
 /** Every title ends with whose page it is. */
 const DEMO = ' · platform router demo';
 
+/** What a case's page is told, and who renders it. */
+function about(path: string, by: By, more: Data = {}) {
+  const shown = CASES.find((one) => one.path === path);
+  return {
+    title: `${shown?.name}, ${by}${DEMO}`,
+    data: { ...renderOn(by), ...more, case: shown, by },
+  };
+}
+
+/** Loads the code of the routes that say `preload` as soon as the first page is up. */
+@Service()
+export class PreloadMarked implements PreloadingStrategy {
+  preload(route: Route, load: () => Observable<unknown>): Observable<unknown> {
+    return route.data?.['preload'] === true ? load() : of(null);
+  }
+}
+
+/** What is loaded ahead: for the browser only Angular can, and only the code. */
+const AHEAD = {
+  browser: { preload: true },
+  // The page's HTML, its data included, and its code. Used for five minutes.
+  server: speculate({ content: 'visible', maxAge: 300 }),
+};
+
 export const routes: Routes = [
-  {
-    path: '',
-    title: `Trails${DEMO}`,
-    loadComponent: () => import('./pages/catalog').then((m) => m.Catalog),
-    resources: catalogResources,
-    // What the page shows before the trails are here never changes.
-    data: { ...routeSkeleton(), ...routeCache({ maxAge: KEPT_FOR }) },
-  },
-  {
-    path: 'trail/:id',
-    title: `A trail${DEMO}`,
-    loadComponent: () => import('./pages/trail').then((m) => m.TrailPage),
-    resources: trailResources,
-    // Nor does it here: the same skeleton for every trail, fetched once.
-    data: { ...routeSkeleton(), ...routeCache({ maxAge: KEPT_FOR }) },
-  },
-  // #docregion walk
-  {
-    // Not in the menu. The same page, where each trail is a page of its own:
-    // the router does not keep the component from `/walk/1` to `/walk/2`, so
-    // the server renders the next trail and a link to it has it fetched ahead.
-    path: 'walk/:id',
-    title: `A trail${DEMO}`,
-    loadComponent: () => import('./pages/trail').then((m) => m.TrailPage),
-    resources: trailResources,
-    data: { ...routeSkeleton(), ...pagePerUrl(), ...routeCache({ maxAge: KEPT_FOR }) },
-  },
-  // #enddocregion walk
-  {
-    path: 'today',
-    title: `Open today${DEMO}`,
-    loadComponent: () => import('./pages/today').then((m) => m.Today),
-    // The one page the router waits for, and the one the server does not keep:
-    // what is open changes by the hour.
-    resources: todayResources,
-  },
-  // #docregion region
-  {
-    // A page with pages inside it: its own `<platform-router-outlet />` shows
-    // one of the routes below. A click between those two keeps this page, and
-    // the server renders the inner one alone.
-    path: 'region/:slug',
-    title: `A region${DEMO}`,
-    loadComponent: () => import('./pages/region').then((m) => m.RegionPage),
-    data: routeCache({ maxAge: KEPT_FOR }),
-    children: [
-      {
-        path: '',
-        loadComponent: () => import('./pages/region-trails').then((m) => m.RegionTrails),
-        resources: regionTrailsResources,
-        // With a skeleton, as a page of the root outlet can have, and kept for
-        // longer than the page around it: a fragment for this level alone is
-        // kept for as long as this route says.
-        data: { ...routeSkeleton(), ...routeCache({ maxAge: 5 * KEPT_FOR }) },
-      },
-      {
-        path: 'huts',
-        title: `Huts of a region${DEMO}`,
-        loadComponent: () => import('./pages/region-huts').then((m) => m.RegionHuts),
-        // Not kept: the beds that are free change by the hour. The page around
-        // it is, which does not matter to a fragment for this level alone.
-        resources: regionHutsResources,
-      },
-    ],
-  },
-  // #enddocregion region
-  {
-    // Not in the menu. A page whose inner outlet is Angular's own
-    // `<router-outlet />`, as in an application that takes up the platform
-    // router one outlet at a time: the browser renders what goes in there.
-    path: 'plain',
-    title: `A plain outlet${DEMO}`,
-    loadComponent: () => import('./pages/plain').then((m) => m.PlainPage),
-    children: [
-      { path: '', loadComponent: () => import('./pages/plain').then((m) => m.PlainFirst) },
-      { path: 'second', loadComponent: () => import('./pages/plain').then((m) => m.PlainSecond) },
-    ],
-  },
-  {
-    path: 'how',
-    title: `How it works${DEMO}`,
-    loadComponent: () => import('./pages/how').then((m) => m.How),
-  },
+  { path: '', title: `Pick a navigation${DEMO}`, component: Home, data: renderOn('browser') },
+  // Every case twice: all that differs is `renderOn`.
+  ...BOTH.flatMap((by): Routes => [
+    { path: `plain/${by}`, component: PlainPage, ...about('plain', by) },
+    {
+      path: `lazy/${by}`,
+      loadComponent: slowly(`/lazy/${by}`, () => import('./pages/lazy').then((m) => m.LazyPage)),
+      ...about('lazy', by),
+    },
+    { path: `data/${by}`, component: DataPage, ...about('data', by) },
+    {
+      path: `lazy-data/${by}`,
+      loadComponent: slowly(`/lazy-data/${by}`, () =>
+        import('./pages/lazy-data').then((m) => m.LazyDataPage),
+      ),
+      ...about('lazy-data', by),
+    },
+    {
+      path: `ahead/${by}`,
+      loadComponent: slowly(`/ahead/${by}`, () =>
+        import('./pages/lazy-data').then((m) => m.LazyDataPage),
+      ),
+      ...about('ahead', by, AHEAD[by]),
+    },
+    {
+      path: `nested/${by}`,
+      component: NestedPage,
+      ...about('nested', by),
+      children: [
+        { path: 'one', component: InnerPage, data: { name: 'Inner page one' } },
+        { path: 'two', component: InnerPage, data: { name: 'Inner page two' } },
+        { path: '', pathMatch: 'full', redirectTo: 'one' },
+      ],
+    },
+  ]),
   { path: '**', redirectTo: '' },
 ];

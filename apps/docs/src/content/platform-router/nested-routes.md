@@ -48,11 +48,11 @@ and the browser renders what goes in there.
 
 The region's route has two children:
 
-<!-- code ../../../../demos/platform-router/src/app/routes.ts region=region -->
+<!-- code ../../../../demos/platform-router-full/src/app/routes.ts region=region -->
 
 Its component shows them in a `<platform-router-outlet />`:
 
-<!-- code ../../../../demos/platform-router/src/app/pages/region.ts -->
+<!-- code ../../../../demos/platform-router-full/src/app/pages/region.ts -->
 
 The outlet works as the root one does: the inner page is placed after its
 element, and it takes [`[renderOn]`](outlet.md#choose-who-renders-its-pages) and

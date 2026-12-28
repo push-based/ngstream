@@ -46,7 +46,7 @@ run on Cloudflare Workers, in both demos.
 The fragment handler has an `assemble` function. Give it to what renders your
 pages:
 
-<!-- code ../../../../demos/platform-router/src/worker.ts -->
+<!-- code ../../../../demos/platform-router-full/src/worker.ts -->
 
 A page request still goes to `pages`. It asks `assemble` first, and renders the
 page itself when `assemble` has no shell or no page to give.
@@ -113,7 +113,7 @@ resource that is not `nonBlocking()`. Then the shell is sent ahead of it:
 In the demo, `/today` is such a page. Its route's resource holds the navigation
 up for 400 ms:
 
-<!-- code ../../../../demos/platform-router/src/app/trail-resources.ts -->
+<!-- code ../../../../demos/platform-router-full/src/app/trail-resources.ts -->
 
 ## The head
 

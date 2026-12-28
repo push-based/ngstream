@@ -39,7 +39,7 @@
     "implicitDependencies": [
       "example-node",
       "example-platform-router",
-      "demo-platform-router"
+      "demo-platform-router-full"
     ],
     "targets": {
       "build": {
@@ -47,7 +47,7 @@
           "production",
           "{workspaceRoot}/apps/examples/node/src/**/*",
           "{workspaceRoot}/apps/examples/platform-router/src/**/*",
-          "{workspaceRoot}/apps/demos/platform-router/src/**/*",
+          "{workspaceRoot}/apps/demos/platform-router-full/src/**/*",
           "^production",
           {
             "env": "DOCS_BASE"

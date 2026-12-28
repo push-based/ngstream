@@ -1,0 +1,43 @@
+{
+  "name": "demo-platform-router-full",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "cf-typegen": "cf workers types -o worker-configuration.d.ts"
+  },
+  "dependencies": {
+    "@ngstream/design-system": "workspace:*",
+    "@ngstream/press-kit": "workspace:*",
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@angular/platform-server": "22.3.4",
+    "@angular/router": "22.3.4",
+    "@push-based/ngstream-cloudflare": "workspace:*",
+    "@push-based/ngstream-core": "workspace:*",
+    "@push-based/ngstream-platform-router": "workspace:*",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/compiler-cli": "22.3.4",
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@push-based/vite-plugin-ngp": "^22.3.3",
+    "@types/node": "^26.6.12",
+    "cf": "^1.4.0",
+    "typescript": "~6.0.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite-plus": "1.11.1"
+  },
+  "nx": {
+    "tags": [
+      "type:app",
+      "runtime:cloudflare"
+    ]
+  }
+}

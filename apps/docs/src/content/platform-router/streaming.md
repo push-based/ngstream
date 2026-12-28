@@ -20,7 +20,7 @@ one of them, and the browser sends no request to the API.
 
 The two providers a streamed page needs, in the app config:
 
-<!-- code ../../../../demos/platform-router/src/app/app.config.ts -->
+<!-- code ../../../../demos/platform-router-full/src/app/app.config.ts -->
 
 - **`streamHttpInterceptor`** tells the server's render which requests are still
   out. In the browser it holds a request back while the server is making the
@@ -43,7 +43,7 @@ fragment comes in parts on a page that Angular rendered itself too.
 The rule is the one for a streamed page: what waits for data goes in a `@defer`
 block with a `hydrate` trigger, and the block shows a loading state until the
 data is there. This is the demo's
-[first page](../../../../demos/platform-router/src/app/pages/catalog.ts),
+[first page](../../../../demos/platform-router-full/src/app/pages/catalog.ts),
 shortened:
 
 ```ts title="src/app/pages/catalog.ts"
@@ -76,7 +76,7 @@ export class Catalog {
 The heading is in the first part. So is the block, showing "The trails are on
 their way." The list follows in a second part, and Angular hydrates the block
 then. Blocks can be nested: the demo's
-[trail page](../../../../demos/platform-router/src/app/pages/trail.ts) has one
+[trail page](../../../../demos/platform-router-full/src/app/pages/trail.ts) has one
 inside another, and arrives in three parts.
 
 [Making something stream](../guides/making-something-stream.md) has the rules for
