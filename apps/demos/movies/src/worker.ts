@@ -30,12 +30,14 @@ const fragments = createPlatformRouterHandler({ config, allowedHosts });
  * `./crawlers`.
  */
 export default {
-  fetch(request, env) {
+  fetch(request, env, ctx) {
     if (isCrawler(request.headers.get('user-agent'))) {
       return crawlerRefused();
     }
     return (
-      fragments(request) ??
+      // `ctx` for its `waitUntil`: a page that is to be kept is rendered to
+      // its end when the link that asked for it has left the view.
+      fragments(request, ctx) ??
       (isDisguisedCrawler(request) ? unrenderedPage(request, env.ASSETS) : page.fetch(request, env))
     );
   },

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { routeSkeleton, speculate } from '@push-based/ngstream-platform-router';
+import { routeCache, routeSkeleton, speculate } from '@push-based/ngstream-platform-router';
 import { movieDetailResources } from './pages/movie-detail-page/movie-detail-page.resources';
 import { movieListResources } from './pages/movie-list-page/movie-list-page.resources';
 import { personDetailResources } from './pages/person-detail-page/person-detail-page.resources';
@@ -13,8 +13,17 @@ import { personDetailResources } from './pages/person-detail-page/person-detail-
  *    for every URL of the route, so the browser fetches it once and shows it
  *    the moment a link is clicked;
  *  - `speculate('visible')`: a link with the `speculate` attribute has its page
- *    rendered on the server while the link is in view.
+ *    rendered on the server while the link is in view;
+ *  - `routeCache({ maxAge })`: the server renders none of these for a visitor.
+ *    They are the same for everyone, so it keeps what it rendered for a URL
+ *    and sends that again for as long as the route says. Fetching ahead asks
+ *    for many pages, and most of those requests are then answered from what
+ *    another visitor's click or scroll left there.
  */
+
+/** A list changes as films come and go; what is known of a film or a person hardly does. */
+const LIST_KEPT_FOR = 5 * 60;
+const DETAIL_KEPT_FOR = 30 * 60;
 
 export const ROUTES: Routes = [
   {
@@ -22,13 +31,21 @@ export const ROUTES: Routes = [
     loadComponent: () => import('./pages/movie-list-page/movie-list-page.component'),
     resources: movieListResources,
     // A search has no billboard, so the skeleton is another one for `type=search`.
-    data: { ...routeSkeleton({ vary: ['type'] }), ...speculate('visible') },
+    data: {
+      ...routeSkeleton({ vary: ['type'] }),
+      ...speculate('visible'),
+      ...routeCache({ maxAge: LIST_KEPT_FOR }),
+    },
   },
   {
     path: 'detail/movie/:identifier',
     loadComponent: () => import('./pages/movie-detail-page/movie-detail-page.component'),
     resources: movieDetailResources,
-    data: { ...routeSkeleton(), ...speculate('visible') },
+    data: {
+      ...routeSkeleton(),
+      ...speculate('visible'),
+      ...routeCache({ maxAge: DETAIL_KEPT_FOR }),
+    },
   },
   {
     path: 'detail/list/:identifier',
@@ -40,7 +57,11 @@ export const ROUTES: Routes = [
     loadComponent: () => import('./pages/person-detail-page/person-detail-page.component'),
     resources: personDetailResources,
     // The chosen order of the filmography is shown outside the page's blocks.
-    data: { ...routeSkeleton({ vary: ['sort_by'] }), ...speculate('visible') },
+    data: {
+      ...routeSkeleton({ vary: ['sort_by'] }),
+      ...speculate('visible'),
+      ...routeCache({ maxAge: DETAIL_KEPT_FOR }),
+    },
   },
   {
     path: 'account',
