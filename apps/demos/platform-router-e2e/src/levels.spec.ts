@@ -250,12 +250,19 @@ test.describe('a click that keeps the page around it', () => {
     await expect(answers(page)).toHaveText([FROM_SERVER]);
     expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(atTheEnd);
 
-    // Another region keeps the region's page as well.
-    await main(page)
+    // Another region keeps the region's page as well. Its text above may wrap to another number
+    // of lines, which changes `scrollY` by as much: what counts is that the links stay where
+    // they are in the window.
+    const onward = main(page).getByRole('navigation', { name: 'Other regions' });
+    const top = (): Promise<number> =>
+      onward.evaluate((nav) => Math.round(nav.getBoundingClientRect().top));
+    const place = await top();
+    await onward
       .getByRole('link', { name: 'Foothills' })
       .evaluate((link: HTMLElement) => link.click());
     await expect(title(page)).toHaveText('Foothills');
-    expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(atTheEnd);
+    expect(await top()).toBe(place);
+    expect(await page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(before);
 
     // A click that changes the page in the root outlet starts at the top, as before.
     await menu(page, 'Today').click();
