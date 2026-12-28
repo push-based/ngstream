@@ -129,6 +129,13 @@ together; the short version:
   from `docs/route-pieces/media/fetch-ahead.html`) hold the same measured
   times: change them together. Both demos load their pages' data as route
   `resources` in `nonBlocking()`, and mark their links with `speculate`.
+  Where nothing can hover (`(hover: none), (pointer: coarse)`), what is due at
+  `hover` is due when the link is seen (`speculateWithoutHover`), and a touch
+  is not a hover. A route with `pagePerUrl()` in its `data`
+  (`shared/page-per-url.ts`) is not kept by the router when its own part of
+  the URL changes: `providePlatformRouter()` provides
+  `PlatformRouteReuseStrategy` for that, and `Speculation.changedLevel()` goes
+  by the same rule, so such a click is a fragment and can be fetched ahead.
   A route with `routeCache({ maxAge })` in its `data` has its answers kept by
   the handler (`server/fragment-store.ts`, `shared/route-cache.ts`): a
   fragment holds for the shortest `maxAge` of the routed components in it, and

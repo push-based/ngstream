@@ -18,7 +18,7 @@
         <ui-movie-list-skeleton more [count]="6" />
       }
     } @else {
-      <!-- Between two lists: the route is kept, and the browser loads the next one. -->
+      <!-- A list the browser renders, while its data loads: one the server gave no fragment for. -->
       <ct-movies-list-skeleton [billboard]="withBillboard()" />
     }
   } @placeholder {

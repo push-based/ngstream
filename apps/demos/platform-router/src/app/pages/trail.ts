@@ -20,7 +20,9 @@ import { ReportsSkeleton, TrailSkeleton } from './skeletons';
  *
  * The link to the next trail keeps the component: the router reuses the
  * route, the resources load the next trail in the browser, and no fragment is
- * fetched.
+ * fetched. The same page under `/walk/:id` is the other way: that route says
+ * `pagePerUrl()`, so the next trail is a new component, rendered on the server
+ * and fetched ahead.
  */
 @Component({
   selector: 'demo-trail',
@@ -107,9 +109,11 @@ import { ReportsSkeleton, TrailSkeleton } from './skeletons';
 
         <nav class="onward" aria-label="More trails">
           <!-- Both say \`speculate\`. The list is fetched while its link is in view. The
-               next trail is not: its link keeps this page, which the browser renders. -->
+               next trail is not, under \`/trail\`: its link keeps this page, which the
+               browser renders. Under \`/walk\` each trail is a page of its own
+               (\`pagePerUrl()\`), and the next one is fetched like the list. -->
           <a class="pb-btn pb-btn-ghost" routerLink="/" speculate>All trails</a>
-          <a class="pb-btn pb-btn-ghost" [routerLink]="['/trail', loaded.next.id]" speculate>
+          <a class="pb-btn pb-btn-ghost" [routerLink]="['/', base, loaded.next.id]" speculate>
             Next: {{ loaded.next.name }}
           </a>
         </nav>
@@ -124,6 +128,8 @@ export class TrailPage {
   protected readonly trail = this.resources.trail;
   protected readonly reports = this.resources.reports;
 
+  /** The route this page is shown by: `trail`, or `walk`, where each trail is a page of its own. */
+  protected readonly base = inject(ActivatedRoute).snapshot.url[0]?.path ?? 'trail';
   private readonly id = toSignal(
     inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id') ?? '')),
     { initialValue: '' },

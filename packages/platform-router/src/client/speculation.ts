@@ -28,6 +28,7 @@ import {
   type FragmentRequest,
   NGH,
 } from '../shared/protocol';
+import { isPagePerUrl, sameSegments } from '../shared/page-per-url';
 import { skeletonKey, skeletonKeyOf } from '../shared/skeleton';
 import { FRAGMENT_LOADER, FRAGMENT_PARTS_LOADER } from './fragment-loader';
 import { FRAGMENT_OUTLETS } from './fragment-outlets';
@@ -565,16 +566,23 @@ export class Speculation {
    * component in, counted from the root outlet: what a fragment is fetched
    * for. Null when the router would keep every component that is up, as it
    * does when a route stays and only its parameters change; the browser
-   * renders such a navigation, so nothing fetched ahead would be used.
+   * renders such a navigation, so nothing fetched ahead would be used. A
+   * route that says `pagePerUrl()` does not stay when its part of the URL
+   * changes.
    *
-   * Told by the routes alone, which is what the router's own reuse strategy
-   * goes by; with another strategy the navigation finds out.
+   * Told by the routes and their URLs, which is what the reuse strategy of
+   * `providePlatformRouter()` goes by; with another strategy the navigation
+   * finds out.
    */
   private changedLevel(matched: MatchedRoutes): number | null {
     let now = primaryChild(this.router.routerState.snapshot.root);
     let level = 0;
-    for (const route of matched.routes) {
-      if (now === null || now.routeConfig !== route) {
+    for (const [index, route] of matched.routes.entries()) {
+      if (
+        now === null ||
+        now.routeConfig !== route ||
+        (isPagePerUrl(route) && !sameSegments(matched.segments[index] ?? [], now.url))
+      ) {
         return level;
       }
       if (route.component !== undefined || route.loadComponent !== undefined) {

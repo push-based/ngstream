@@ -14,26 +14,27 @@ or later, or 22. It needs none of this project's adapters.
 
 From `@push-based/ngstream-platform-router`:
 
-| API                                                            | Description                                                                    | Where it goes                           |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------- |
-| [`platformRoutes()`](../api/platform-routes.md)                | Wraps the routes, so that a navigation can be rendered by the server           | `provideRouter()`, in the app config    |
-| [`PlatformRouterOutlet`](../api/platform-router-outlet.md)     | Marks where pages are shown                                                    | The root component's template           |
-| [`providePlatformRouter()`](../api/provide-platform-router.md) | Configures it for the app: who renders a page by default                       | The app config's providers              |
-| [`renderOn()`](../api/render-on.md)                            | Says who renders a route's page, or one navigation's                           | A route's `data`, a navigation's `info` |
-| [`RenderOnLink`](../api/render-on-link.md)                     | Says who renders the page a link leads to                                      | On a `routerLink`                       |
-| [`RenderOnRule`](../api/render-on-rule.md)                     | A function that decides who renders, for each navigation                       | Wherever `renderOn` takes a value       |
-| [`serverUntilLoaded`](../api/server-until-loaded.md)           | A rule: the server, until the browser has the route's code                     | Wherever `renderOn` takes a value       |
-| [`transferResources()`](../api/transfer-resources.md)          | Sends the values of a route's resources between server and browser             | A route's `resources`                   |
-| [`RESOURCES_LOADER`](../api/resources-loader.md)               | Replaces how the values of server-only resources are fetched                   | The app config's providers              |
-| [`routeSkeleton()`](../api/route-skeleton.md)                  | Says that a route's loading state is the same for every URL, so it can be kept | A route's `data`                        |
-| [`routeCache()`](../api/route-cache.md)                        | Says for how long a route's rendered page holds, so the server renders it once | A route's `data`                        |
-| [`speculate()`](../api/speculate.md)                           | Says when the links to a route have their page fetched ahead                   | A route's `data`                        |
-| [`SpeculateLink`](../api/speculate-link.md)                    | Has the page a link leads to fetched ahead of the click                        | On a `routerLink`                       |
-| [`SPECULATION`](../api/speculation.md)                         | Fetches a page ahead from code, and drops what is out of date                  | `inject()`, anywhere                    |
-| [`PLATFORM_ROUTER`](../api/platform-router.md)                 | Tells what became of the latest navigation                                     | `inject()`, anywhere                    |
-| [`FRAGMENT_LOADER`](../api/fragment-loader.md)                 | Replaces how fragments are fetched                                             | The app config's providers              |
-| [`FRAGMENT_PARTS_LOADER`](../api/fragment-parts-loader.md)     | Replaces how a fragment's two halves are fetched                               | The app config's providers              |
-| [`fetchFragmentFromPage`](../api/fetch-fragment-from-page.md)  | A loader that takes a fragment out of the page's own HTML                      | The value of `FRAGMENT_LOADER`          |
+| API                                                            | Description                                                                                                  | Where it goes                           |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| [`platformRoutes()`](../api/platform-routes.md)                | Wraps the routes, so that a navigation can be rendered by the server                                         | `provideRouter()`, in the app config    |
+| [`PlatformRouterOutlet`](../api/platform-router-outlet.md)     | Marks where pages are shown                                                                                  | The root component's template           |
+| [`providePlatformRouter()`](../api/provide-platform-router.md) | Configures it for the app: who renders a page by default                                                     | The app config's providers              |
+| [`renderOn()`](../api/render-on.md)                            | Says who renders a route's page, or one navigation's                                                         | A route's `data`, a navigation's `info` |
+| [`RenderOnLink`](../api/render-on-link.md)                     | Says who renders the page a link leads to                                                                    | On a `routerLink`                       |
+| [`RenderOnRule`](../api/render-on-rule.md)                     | A function that decides who renders, for each navigation                                                     | Wherever `renderOn` takes a value       |
+| [`serverUntilLoaded`](../api/server-until-loaded.md)           | A rule: the server, until the browser has the route's code                                                   | Wherever `renderOn` takes a value       |
+| [`transferResources()`](../api/transfer-resources.md)          | Sends the values of a route's resources between server and browser                                           | A route's `resources`                   |
+| [`RESOURCES_LOADER`](../api/resources-loader.md)               | Replaces how the values of server-only resources are fetched                                                 | The app config's providers              |
+| [`routeSkeleton()`](../api/route-skeleton.md)                  | Says that a route's loading state is the same for every URL, so it can be kept                               | A route's `data`                        |
+| [`routeCache()`](../api/route-cache.md)                        | Says for how long a route's rendered page holds, so the server renders it once                               | A route's `data`                        |
+| [`pagePerUrl()`](../api/page-per-url.md)                       | Says that each URL of a route is a page of its own, so a click between two of them is rendered on the server | A route's `data`                        |
+| [`speculate()`](../api/speculate.md)                           | Says when the links to a route have their page fetched ahead                                                 | A route's `data`                        |
+| [`SpeculateLink`](../api/speculate-link.md)                    | Has the page a link leads to fetched ahead of the click                                                      | On a `routerLink`                       |
+| [`SPECULATION`](../api/speculation.md)                         | Fetches a page ahead from code, and drops what is out of date                                                | `inject()`, anywhere                    |
+| [`PLATFORM_ROUTER`](../api/platform-router.md)                 | Tells what became of the latest navigation                                                                   | `inject()`, anywhere                    |
+| [`FRAGMENT_LOADER`](../api/fragment-loader.md)                 | Replaces how fragments are fetched                                                                           | The app config's providers              |
+| [`FRAGMENT_PARTS_LOADER`](../api/fragment-parts-loader.md)     | Replaces how a fragment's two halves are fetched                                                             | The app config's providers              |
+| [`fetchFragmentFromPage`](../api/fetch-fragment-from-page.md)  | A loader that takes a fragment out of the page's own HTML                                                    | The value of `FRAGMENT_LOADER`          |
 
 ## On the server
 

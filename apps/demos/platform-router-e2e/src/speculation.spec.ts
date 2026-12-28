@@ -200,6 +200,61 @@ test.describe('a link to the route that is up', () => {
   });
 });
 
+test.describe('a link to the route that is up, where each URL is a page of its own', () => {
+  test('is fetched ahead, and the server renders the next page', async ({ page }) => {
+    const fragments = watchFragments(page);
+    await open(page, '/walk/1');
+    await expect(answers(page)).toHaveText([FROM_SERVER, FROM_SERVER]);
+    const first = await main(page).locator('demo-trail').elementHandle();
+    const onward = main(page).getByRole('navigation', { name: 'More trails' });
+    await onward.scrollIntoViewIfNeeded();
+
+    // The next trail is the same route, and it is fetched like the list.
+    await expect(held(page).filter({ hasText: 'ready' })).toHaveText(['ready/', 'ready/walk/2']);
+    expect(asked(fragments, 'skeleton').sort()).toEqual(['/', '/walk/2']);
+    expect(asked(fragments, 'content').sort()).toEqual(['/', '/walk/2']);
+    const before = fragments.length;
+
+    await onward.getByRole('link', { name: /^Next/ }).click();
+
+    await expect(title(page)).toHaveText('Three Tarns');
+    await expect(answers(page)).toHaveText([FROM_SERVER, FROM_SERVER]);
+    await expect(log(page).first()).toContainText('Fetched before the click');
+    expect(fragments.slice(before).filter((fragment) => fragment.page === '/walk/2')).toEqual([]);
+    // Another component, not the first one with new parameters.
+    expect(
+      await main(page)
+        .locator('demo-trail')
+        .evaluate((now, was) => now === was, first),
+    ).toBe(false);
+
+    await main(page).getByRole('button', { name: 'Save this trail' }).click();
+    await expect(main(page).getByRole('button', { name: 'Saved' })).toBeVisible();
+  });
+
+  test('keeps the component when the link leads to the page that is up', async ({ page }) => {
+    const fragments = watchFragments(page);
+    await open(page, '/walk/1');
+    await expect(answers(page)).toHaveText([FROM_SERVER, FROM_SERVER]);
+    const first = await main(page).locator('demo-trail').elementHandle();
+
+    await page.evaluate(() => {
+      history.pushState(history.state, '', '/walk/1?seen=1');
+      dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+    });
+    await expect(page).toHaveURL(/seen=1/);
+    await page.waitForTimeout(300);
+
+    // Only the query changed: the route's own part of the URL is what it was.
+    expect(
+      await main(page)
+        .locator('demo-trail')
+        .evaluate((now, was) => now === was, first),
+    ).toBe(true);
+    expect(asked(fragments, 'fragment')).toEqual([]);
+  });
+});
+
 test.describe('a link that says when', () => {
   test('never: the skeleton is shown with the click, and the page streams into it', async ({
     page,

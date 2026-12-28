@@ -11,6 +11,7 @@ import {
   FRAGMENT_LOADER,
   FRAGMENT_PARTS_LOADER,
   platformRoutes,
+  providePlatformRouter,
 } from '@push-based/ngstream-platform-router';
 import { provideStreamHydration, streamHttpInterceptor } from '@push-based/ngstream-core';
 import { DemoBackend } from './demo-backend';
@@ -34,6 +35,9 @@ export const appConfig: ApplicationConfig = {
       // A route inside a region's page reads the region off the route above it.
       withRouterConfig({ paramsInheritanceStrategy: 'always' }),
     ),
+    // With the defaults. It is also what tells the router not to keep the
+    // component of a route that says `pagePerUrl()`: see `/walk/:id`.
+    providePlatformRouter(),
     provideClientHydration(withEventReplay()),
     // After `provideClientHydration()`: it replaces a provider from there. The
     // page load is a streamed document, as in the streaming demo.

@@ -516,6 +516,14 @@ export const DOCS: DocSection[] = [
           },
           {
             dir: 'api',
+            slug: 'page-per-url',
+            title: 'pagePerUrl()',
+            description:
+              'Says of a route that each of its URLs is a page of its own: the router does not keep its component from one URL to the next, so the server renders that click and it can be fetched ahead.',
+            load: () => import('../../content/api/page-per-url.md'),
+          },
+          {
+            dir: 'api',
             slug: 'speculate',
             title: 'speculate()',
             description:

@@ -2461,6 +2461,64 @@ behind the links in view; a tap on one asks for nothing more. The tabs and the
 
 The last row of the table is section 24.
 
+## 24. A page for each URL of a route
+
+The last row of the table in section 23: from a list, the movie browser's menu
+fetched nothing ahead on any device, and a click on it never reached the
+server. Every list is one route, `list/:type/:identifier`, and Angular's
+router keeps a route's component when only its parameters change. The home
+page is a list, so that was every menu click from the home page.
+
+### 24.1 What was done
+
+- `pagePerUrl()` for a route's `data` (`shared/page-per-url.ts`): the router
+  does not keep the component when the route's own part of the URL changes.
+  The query alone, a page inside the route's page, and a link to the page that
+  is up keep it as before.
+- `providePlatformRouter()` provides `PlatformRouteReuseStrategy`, which is
+  `BaseRouteReuseStrategy` with that one exception. `keepsPage()` is the rule,
+  for a strategy of the app's own. The navigation already asked the router's
+  reuse strategy which level changes, so nothing changed there.
+- `Speculation.changedLevel()` goes by the same rule. `matchRoutes()` now also
+  says which segments each route took, to compare them with the page that is
+  up.
+- A route that says it and is kept all the same, because the strategy is not
+  provided, is named in a warning, once.
+- The movie browser's list route says it. The demo has the trail's page a
+  second time under `/walk/:id`, which says it, for the tests.
+
+### 24.2 What it measures
+
+The movie browser's production build, headless Chrome, 390x780 with touch
+events, the menu opened 2.5 s before the tap:
+
+| From a list, by the menu | Before                                                                              | After                                                |
+| ------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| When the menu opens      | Nothing asked                                                                       | Two skeletons and the lists in view, three at a time |
+| The tap                  | The browser asks TMDB twice                                                         | Nothing asked                                        |
+| The list is on screen    | 163 and 583 ms after the click, behind a skeleton (183 and 265 ms on the live site) | 16 ms after the click                                |
+
+With a mouse at 1440x900, resting 150 ms on the link: the list is asked for at
+the hover and on screen 10 to 13 ms after the click.
+
+### 24.3 Checks
+
+- The demo's suite, 64 tests: the next trail under `/walk` is fetched ahead,
+  shown without a request and in a new component; a change of the query alone
+  keeps the component; under `/trail` the router keeps the page as before.
+- The movie browser on the dev server, twice: three clicks from list to list
+  and Back twice, each a new component with its 245 elements hydrated, none
+  mismatched, no dehydrated view removed.
+- The walk of section 22 in five modes: no layout shift entry.
+- Not run: a real phone, and a browser other than Chrome.
+
+### 24.4 Seen on the way, not from this
+
+The frame sampler of section 22 shows the list's skeleton 18 px and the
+person's 11 px taller than their pages where the browser shows a skeleton
+itself. The live site shows the same before this change: it came with the
+skeleton's one band of light (commit 25673dc).
+
 ## Not verified / open
 
 - A redirect on the server that the browser's router does not make, a Trusted
