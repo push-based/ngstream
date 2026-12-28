@@ -1,5 +1,5 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, input } from '@angular/core';
+import { booleanAttribute, Component, input } from '@angular/core';
 import { BACKDROP_SIZES, BACKDROP_SRCSET } from '../../../data-access/images/image-sizes';
 import { ImageTag } from '../../../shared/cdk/image/image-tag.interface';
 
@@ -51,6 +51,7 @@ import { ImageTag } from '../../../shared/cdk/image/image-tag.interface';
   styleUrl: './detail-hero.component.scss',
   host: {
     '[class.detail-hero--photo]': '!!backdrop()',
+    '[class.detail-hero--tall]': 'tall() || !!backdrop()',
   },
 })
 export class DetailHeroComponent {
@@ -65,6 +66,13 @@ export class DetailHeroComponent {
    * soft brand tint, so it never shows a broken or empty image.
    */
   readonly backdrop = input<string | null | undefined>('');
+
+  /**
+   * Keeps the room a backdrop takes, with or without one. A page whose heroes
+   * mostly have a backdrop says it, so that the hero is as tall for a movie
+   * without a photo as for the others, and for the skeleton of both.
+   */
+  readonly tall = input(false, { transform: booleanAttribute });
 
   protected readonly backdropSrcset = BACKDROP_SRCSET;
   protected readonly backdropSizes = BACKDROP_SIZES;

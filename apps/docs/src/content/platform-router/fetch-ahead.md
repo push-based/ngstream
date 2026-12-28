@@ -109,6 +109,8 @@ component and the resource loads again.
 > as the heading, a box for each card. The page then does not move when the
 > content takes its place. The demo's are in
 > [`skeletons.ts`](../../../../demos/platform-router/src/app/pages/skeletons.ts).
+> [Keep the page still](#keep-the-page-still) has what that takes when the
+> content's height depends on its data.
 
 ## 3. Say that the route has a skeleton
 
@@ -300,6 +302,63 @@ const ahead = inject(SPECULATION).prerender('/checkout/payment');
 // When it is not wanted after all:
 ahead.cancel();
 ```
+
+## Keep the page still
+
+A skeleton that is shorter than the page that replaces it pushes everything
+under it down when the content arrives. A reader who had started on what was
+there loses the place, and the browser counts it as a layout shift. The same
+happens between two URLs of one route, when the router keeps the component and
+one movie takes the place of another.
+
+The page stays still when each part of it is as tall for every URL as it is in
+the skeleton. Where a part's height depends on its data, give it one height:
+
+| What varies                                 | What gives it one height                                                                        |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| A title of one line or of three             | `-webkit-line-clamp`, and the whole title in the tab's title                                    |
+| A text of a line or of a page               | So many lines of it, and the rest behind a "Read more" button                                   |
+| A row of tags or buttons that wraps         | One row that scrolls sideways, with a fixed `block-size`                                        |
+| A row that is not there for some URLs       | Render the row for every URL, empty where there is nothing to put in it                         |
+| An image whose file has measures of its own | `aspect-ratio` on the `<img>`, with `object-fit: cover`                                         |
+| A list of pages inside the page             | `min-block-size` on their place: see [nested routes](nested-routes.md#keep-the-scroll-position) |
+
+Say each height once and use it in the page and in its skeleton. The movie
+browser's detail pages take theirs from one file:
+
+<!-- code ../../../../demos/movies/src/app/ui/pattern/detail-hero/_detail-measures.scss -->
+
+> [!WARNING]
+> Give a skeleton its heights as `block-size` and `padding`, not as margins. The
+> bottom margin of a skeleton's last line runs into the margin of the section
+> around it, and the section is then shorter than the real one by the smaller of
+> the two. In the movie browser that was 11 px.
+
+To see whether a page moves, record the shifts while you click through it. A
+shift within half a second of a click is not counted against the page by
+Chrome, so look at every entry, not at the sum of those that count:
+
+```js title="DevTools console"
+new PerformanceObserver((list) => {
+  for (const shift of list.getEntries()) {
+    console.log(
+      shift.value.toFixed(4),
+      shift.hadRecentInput ? '(after a click)' : '',
+      shift.sources.map((s) => [s.node, s.previousRect.y, s.currentRect.y]),
+    );
+  }
+}).observe({ type: 'layout-shift', buffered: true });
+```
+
+It reports nodes that were there before and after. A part that is replaced by
+another of a different height is not one, so also compare where the part under
+it is in the skeleton and in the page, at a phone's width and at a desktop's.
+Hold the content back in DevTools (Network, "Slow 4G") to see the skeleton at
+all.
+
+In the movie browser, a walk of fourteen clicks through lists, movies, the pages
+inside a movie, a person and back recorded shifts of up to 0.026 before, and
+none after, at 390, 1440 and 1728 px, with and without pages fetched ahead.
 
 ## Keep skeletons on the server
 

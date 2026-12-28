@@ -1,15 +1,30 @@
 @use '../../component/skeleton/skeleton';
 @use '../../token/mixins/photo-surface';
 @use '../../token/mixins/media';
+@use './detail-measures' as measures;
 
 :host {
   @include skeleton.colors;
   display: block;
 }
 
+// Every bone: the grey and the band of light. Each has its size, and its
+// corners where they are not the usual ones, further down.
+.back,
+.poster,
+.title,
+.tagline,
+.meta,
+.chips span,
+.actions span,
+.section-title span,
+.line {
+  @include skeleton.bone;
+}
+
 // The back button's place: 40px high, 1.6rem below it.
 .back {
-  @include skeleton.bone(20px);
+  border-radius: 20px;
   width: 8.4rem;
   height: 40px;
   margin-bottom: 1.6rem;
@@ -20,7 +35,7 @@
 .hero {
   @include photo-surface.dark-surface;
   @include skeleton.colors;
-  --hero-poster-width: clamp(16rem, 22vw, 28rem);
+  --hero-poster-width: #{measures.$poster-width};
 
   display: grid;
   grid-template-columns: var(--hero-poster-width) minmax(0, 1fr);
@@ -41,7 +56,7 @@
   );
 
   @include media.isSmall {
-    --hero-poster-width: 11rem;
+    --hero-poster-width: #{measures.$poster-width-small};
 
     grid-template-rows: auto auto auto;
     grid-template-areas:
@@ -64,7 +79,7 @@
 }
 
 .poster {
-  @include skeleton.bone(1.2rem);
+  border-radius: 1.2rem;
   grid-area: poster;
   align-self: end;
   width: 100%;
@@ -79,23 +94,26 @@
   grid-area: heading;
   align-self: end;
   max-width: 72rem;
+
+  @include media.isSmall {
+    max-block-size: measures.$heading-small;
+    overflow: hidden;
+  }
 }
 
 .title {
-  @include skeleton.bone(0.8rem);
+  border-radius: 0.8rem;
   width: min(100%, 42rem);
   height: clamp(2.8rem, 4.2vw, 5.6rem);
 }
 
 .tagline {
-  @include skeleton.bone;
   width: min(80%, 34rem);
   height: 1.8rem;
   margin-top: 1.4rem;
 }
 
 .meta {
-  @include skeleton.bone;
   width: min(60%, 24rem);
   height: 1.6rem;
   margin-top: 1.6rem;
@@ -106,51 +124,88 @@
   max-width: 72rem;
 }
 
+// The hero's two rows, each of the height the real one has, with or without
+// anything in it.
 .chips,
 .actions {
   display: flex;
-  flex-wrap: wrap;
+  overflow: hidden;
 }
 
 .chips {
   gap: 0.8rem;
-  margin-top: 2rem;
+  block-size: measures.$chips-row;
+  margin-top: measures.$chips-gap;
 
   span {
-    @include skeleton.bone(999px);
+    border-radius: 999px;
+    flex: none;
     width: 9rem;
-    height: 32px;
+    height: measures.$chips-row;
   }
 }
 
 .actions {
   gap: 1.2rem;
-  margin-top: 2.4rem;
+  block-size: measures.$actions-row;
+  margin-top: measures.$actions-gap;
 
   span {
-    @include skeleton.bone(0.8rem);
+    border-radius: 0.8rem;
+    flex: none;
     width: 11.5rem;
-    height: 44px;
+    height: measures.$actions-row;
+  }
+
+  @include media.isSmall {
+    gap: 0.8rem;
+
+    span {
+      width: 9rem;
+    }
   }
 }
 
+// The text under the hero: a heading, so many lines, and the row of the
+// "Read more" button, in the heights of `ui-clamped-text`.
 .section {
   max-width: 120rem;
-  margin: 0 0 4rem;
+  margin: 0 0 measures.$after-text;
 }
 
 .section-title {
-  @include skeleton.bone;
-  width: 12rem;
-  height: 2.2rem;
-  margin-bottom: 1.6rem;
+  display: flex;
+  align-items: center;
+  block-size: measures.$section-title;
+  margin-bottom: measures.$section-title-gap;
+
+  span {
+    width: 12rem;
+    height: 2.2rem;
+  }
+}
+
+.lines {
+  --lines: #{measures.$prose-lines};
+
+  display: grid;
+  grid-auto-rows: measures.$prose-line;
+  align-items: center;
+  block-size: calc(var(--lines) * #{measures.$prose-line});
+  // The row of the "Read more" button. Padding, where a margin would run into
+  // the section's own and leave the section shorter than the real one.
+  box-sizing: content-box;
+  padding-bottom: measures.$more-row;
+  overflow: hidden;
+
+  @include media.isSmall {
+    --lines: #{measures.$prose-lines-small};
+  }
 }
 
 .line {
-  @include skeleton.bone;
   width: min(100%, 72ch);
   height: 1.5rem;
-  margin-top: 1rem;
 
   &--short {
     width: min(60%, 44ch);

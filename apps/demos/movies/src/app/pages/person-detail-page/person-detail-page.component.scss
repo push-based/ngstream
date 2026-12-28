@@ -5,35 +5,9 @@
   display: block;
 }
 
-// Six lines until "Read more" is pressed. Paragraph breaks are dropped
-// while clamped, so the cut never lands on a blank line.
-.biography-clamped {
-  display: -webkit-box;
-  white-space: normal;
-  overflow: hidden;
-  -webkit-line-clamp: 6;
-  -webkit-box-orient: vertical;
-}
-
-.biography-toggle {
-  min-height: 44px;
-  margin-top: 0.4rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--palette-secondary-main);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--palette-secondary-main);
-    outline-offset: 2px;
-  }
+// Born, died and where: three lines of it at most beside the portrait.
+.hero-meta--person {
+  --hero-meta-lines: 3;
 }
 
 .select-wrapper {

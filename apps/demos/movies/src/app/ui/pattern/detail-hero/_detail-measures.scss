@@ -1,0 +1,36 @@
+// The heights that a movie's or a person's page and its skeleton share.
+//
+// What is under the hero stays on screen when one movie takes another's place,
+// and when a movie takes its skeleton's: the links to the pages inside it, and
+// the page inside. It only stays where it is if everything above it is as tall
+// for one movie as for the next, and for no movie at all. So each part of the
+// top has one height, said here once, and its text is cut to fit.
+
+/// A section's heading: one line.
+$section-title: 3.6rem;
+$section-title-gap: 1.2rem;
+
+/// A line of the long text under the hero (synopsis, biography): 1.5rem at 1.8.
+$prose-line: 2.7rem;
+/// How many of them are shown until "Read more" is pressed.
+$prose-lines: 5;
+/// On a phone, where a line holds half as much.
+$prose-lines-small: 7;
+/// The row of the "Read more" button, there or not.
+$more-row: 4.4rem;
+/// What is left under that row before the next part of the page.
+$after-text: 1.2rem;
+
+/// The hero's two rows under the heading: genres, then buttons.
+$chips-row: 3.2rem;
+$chips-gap: 2rem;
+$actions-row: 4.4rem;
+$actions-gap: 2.4rem;
+/// Room around those rows for a focus ring, which a row that scrolls would cut off.
+$ring: 0.6rem;
+
+/// The poster, beside the heading on every screen.
+$poster-width: clamp(16rem, 22vw, 28rem);
+$poster-width-small: 12rem;
+/// The heading's height on a phone: the poster's, which is 2:3.
+$heading-small: 18rem;

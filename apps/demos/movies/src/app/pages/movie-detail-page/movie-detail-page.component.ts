@@ -15,6 +15,7 @@ import { filter, map } from 'rxjs';
 import { FastSvgComponent } from '@push-based/ngx-fast-svg';
 import { BypassSrcDirective } from '../../shared/cdk/bypass-src.directive';
 import { PageTitle } from '../../shared/router/page-title';
+import { ClampedTextComponent } from '../../ui/component/clamped-text/clamped-text.component';
 import { routeParams, routeResources } from '../../shared/router/route-resources';
 import { DetailHeroComponent } from '../../ui/pattern/detail-hero/detail-hero.component';
 import { DetailSkeletonComponent } from '../../ui/pattern/detail-hero/detail-skeleton.component';
@@ -51,6 +52,7 @@ const PAGE_INSIDE: Record<string, string | undefined> = {
     RouterLinkActive,
     SpeculateLink,
     PlatformRouterOutlet,
+    ClampedTextComponent,
     DetailHeroComponent,
     DetailSkeletonComponent,
     BypassSrcDirective,
@@ -58,7 +60,7 @@ const PAGE_INSIDE: Record<string, string | undefined> = {
   ],
   selector: 'ct-movie',
   templateUrl: './movie-detail-page.component.html',
-  styleUrl: './movie-detail-page.component.scss',
+  styleUrls: ['./movie-detail-page.component.scss', './movie-detail-pages.scss'],
 })
 export default class MovieDetailPageComponent {
   private readonly location = inject(Location);

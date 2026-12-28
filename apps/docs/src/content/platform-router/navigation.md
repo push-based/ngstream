@@ -200,6 +200,37 @@ bound, from a property of the component:
 
 [`RenderOnRule`](../api/render-on-rule.md) has what a rule is told.
 
+## Where a page starts
+
+The platform router does not scroll. Angular's router does, when it is told to,
+and without that a page opens wherever the last one was scrolled to:
+
+<!-- code ../../../../demos/movies/src/app/app.config.ts region=scrolling -->
+
+With `scrollPositionRestoration: 'enabled'`:
+
+- **A click starts the page at its top.**
+- **Back and forward return to where the page was left.**
+- **A link that keeps the page it is on says `scroll="manual"`**, such as a tab
+  of a page inside it. [Nested routes](nested-routes.md#keep-the-scroll-position)
+  has that, and what else it takes.
+
+Back returns to the right place only if the page is as long as it was. A list
+that loads more as it is scrolled is its first page again when it is shown
+again, and the browser stops at the end of that. Two things in the movie browser
+bring it back:
+
+- The list remembers the pages it had loaded, by the request of its first page,
+  and starts with them when it is opened again
+  ([`paged-list.ts`](../../../../demos/movies/src/app/shared/cdk/paged-list.ts)).
+- The router scrolls as soon as it shows the page, which is before those rows
+  are rendered. So the app scrolls once more when the page is long enough:
+
+<!-- code ../../../../demos/movies/src/app/shared/router/scroll-back.ts -->
+
+None of it is the platform router's: a page from a fragment scrolls as a page
+the browser rendered does.
+
 ## Show that a page is loading
 
 The old page stays on the screen until the new one is there. Say that something is
