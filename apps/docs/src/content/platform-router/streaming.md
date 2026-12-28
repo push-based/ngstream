@@ -194,8 +194,10 @@ answers `500`, and the browser renders the page.
   can be, is loaded by the browser too. On a route whose resources
   [load on the server only](data.md#load-on-the-server-only), the browser asks
   the server for its value instead.
-- **A fragment in parts can be read once.** A loader that keeps fragments, to
-  [fetch a page ahead of the click](navigation.md#fetch-a-page-ahead-of-the-click)
-  for instance, hands each out once.
+- **A fragment in parts can be read once.** A loader of your own that keeps
+  fragments hands each out once.
+- **The first part can be there before the click.** It is the same for every
+  URL of a route whose data does not hold the navigation up, so the browser can
+  keep it: [Fetch pages ahead](fetch-ahead.md).
 
-Next: [How a navigation works](how-it-works.md).
+Next: [Fetch pages ahead](fetch-ahead.md).

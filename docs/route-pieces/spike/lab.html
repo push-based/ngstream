@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Route pieces: the lab</title>
+    <style>
+      :root {
+        --stored: #1f9d55;
+        --rendered: #d97706;
+        --browser: #7c3aed;
+        --ink: #16181d;
+        --muted: #6b7280;
+        --line: #e2e5ea;
+        --paper: #ffffff;
+        --wash: #f1f3f6;
+        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        color: var(--ink);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--wash);
+        font-size: 13px;
+        line-height: 1.4;
+      }
+      .lab {
+        display: grid;
+        grid-template-columns: 276px 1fr;
+        gap: 12px;
+        padding: 12px;
+        max-width: 1280px;
+        margin: 0 auto;
+      }
+      .panel {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0 0 2px;
+      }
+      h2 {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin: 14px 0 6px;
+      }
+      h2:first-child {
+        margin-top: 0;
+      }
+      .presets {
+        display: grid;
+        gap: 4px;
+      }
+      button {
+        font: inherit;
+        text-align: left;
+        padding: 6px 9px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: #fff;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: #9aa3b2;
+      }
+      button.on {
+        border-color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--ink);
+      }
+      button small {
+        color: var(--muted);
+        margin-left: 6px;
+      }
+      .presets button {
+        padding: 5px 9px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 4px 0;
+      }
+      select,
+      input[type='number'] {
+        font: inherit;
+        padding: 3px 5px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        width: 108px;
+      }
+      table.knobs {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      table.knobs th {
+        font-weight: 500;
+        color: var(--muted);
+        text-align: left;
+        padding: 2px 0;
+      }
+      table.knobs input {
+        width: 58px;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .row button {
+        flex: 1;
+        text-align: center;
+      }
+      .caption {
+        font-size: 16px;
+        font-weight: 600;
+        margin: 0 0 2px;
+      }
+      .sub {
+        color: var(--muted);
+        margin: 0 0 10px;
+      }
+      iframe {
+        width: 100%;
+        height: 404px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+      }
+      .plan {
+        display: flex;
+        gap: 8px;
+        margin: 10px 0 4px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        border: 1.5px solid var(--source);
+        border-radius: 8px;
+        padding: 4px 8px;
+        font:
+          12px/1.35 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        background: color-mix(in srgb, var(--source) 8%, #fff);
+      }
+      .chip b {
+        color: var(--source);
+      }
+      .stored {
+        --source: var(--stored);
+      }
+      .rendered {
+        --source: var(--rendered);
+      }
+      .browser {
+        --source: var(--browser);
+      }
+      .timeline {
+        position: relative;
+        margin-top: 8px;
+        padding: 18px 0 4px;
+      }
+      .lane {
+        display: grid;
+        grid-template-columns: 150px 1fr 190px;
+        align-items: center;
+        height: 26px;
+      }
+      .lane .said {
+        padding-left: 12px;
+        white-space: nowrap;
+        font-size: 12px;
+      }
+      .lane .name {
+        font:
+          12px ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .track {
+        position: relative;
+        height: 16px;
+        background: repeating-linear-gradient(90deg, #eef0f4 0 1px, transparent 1px 100%);
+        background-size: var(--tick) 100%;
+        border-radius: 4px;
+      }
+      .bar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        min-width: 6px;
+        border-radius: 4px;
+        background: var(--source);
+      }
+      .bar.pending {
+        background: repeating-linear-gradient(
+          -45deg,
+          color-mix(in srgb, var(--source) 55%, #fff) 0 6px,
+          color-mix(in srgb, var(--source) 30%, #fff) 6px 12px
+        );
+      }
+      .dot {
+        position: absolute;
+        top: -4px;
+        width: 3px;
+        height: 24px;
+        margin-left: 2px;
+        border-radius: 2px;
+        background: var(--ink);
+      }
+      .mark {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 0;
+        border-left: 1.5px dashed #64748b;
+        pointer-events: none;
+      }
+      .mark i {
+        position: absolute;
+        top: 0;
+        left: 4px;
+        font-style: normal;
+        font-size: 11px;
+        color: #475569;
+        white-space: nowrap;
+      }
+      .mark.end i {
+        top: auto;
+        bottom: -14px;
+      }
+      .axis {
+        display: grid;
+        grid-template-columns: 150px 1fr 190px;
+        color: var(--muted);
+        font-size: 11px;
+        margin-top: 14px;
+      }
+      .axis div:nth-child(2) {
+        display: flex;
+        justify-content: space-between;
+      }
+      .store {
+        font:
+          11.5px/1.5 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        max-height: 150px;
+        overflow: auto;
+      }
+      .store li {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .facts {
+        display: flex;
+        gap: 16px;
+        margin-top: 10px;
+        color: var(--muted);
+        flex-wrap: wrap;
+      }
+      .facts b {
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      .legend {
+        display: flex;
+        gap: 12px;
+        color: var(--muted);
+        font-size: 11.5px;
+        margin-top: 4px;
+        flex-wrap: wrap;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        background: var(--source);
+        margin-right: 4px;
+        vertical-align: -1px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lab">
+      <div class="panel">
+        <h1>Route pieces</h1>
+        <p class="sub">One response, a piece at a time.</p>
+
+        <h2>Try</h2>
+        <div class="presets" id="presets"></div>
+
+        <h2>Who asks</h2>
+        <label
+          >Visitor
+          <select id="user">
+            <option>Ada</option>
+            <option>Bob</option>
+            <option>Cy</option>
+            <option>guest</option>
+          </select></label
+        >
+        <label
+          >Language
+          <select id="locale">
+            <option>en</option>
+            <option>de</option>
+          </select></label
+        >
+        <label
+          >Page
+          <select id="path">
+            <option>/account/orders/7</option>
+            <option>/account/orders/8</option>
+            <option>/account/profile</option>
+            <option>/about</option>
+            <option>/</option>
+          </select></label
+        >
+
+        <h2>What each piece costs</h2>
+        <table class="knobs">
+          <tr>
+            <th></th>
+            <th>data, ms</th>
+            <th>work, ms</th>
+          </tr>
+          <tr>
+            <td>shell</td>
+            <td><input type="number" step="100" min="0" id="wait-0" /></td>
+            <td><input type="number" step="100" min="0" id="cpu-0" /></td>
+          </tr>
+          <tr>
+            <td>layout</td>
+            <td><input type="number" step="100" min="0" id="wait-1" /></td>
+            <td><input type="number" step="100" min="0" id="cpu-1" /></td>
+          </tr>
+          <tr>
+            <td>page</td>
+            <td><input type="number" step="100" min="0" id="wait-2" /></td>
+            <td><input type="number" step="100" min="0" id="cpu-2" /></td>
+          </tr>
+        </table>
+        <label><span>A renderer for each piece</span><input type="checkbox" id="spread" /></label>
+        <label><span>Use the store</span><input type="checkbox" id="store" /></label>
+        <label><span>Wait for the whole head</span><input type="checkbox" id="waitHead" /></label>
+        <label><span>The page's render dies</span><input type="checkbox" id="fail" /></label>
+        <label
+          ><span>Script is late by, ms</span><input type="number" step="500" min="0" id="hold"
+        /></label>
+        <div class="row">
+          <button id="load">Load</button>
+          <button id="clear">Empty the store</button>
+        </div>
+
+        <h2>The store</h2>
+        <ul class="store" id="storeList"></ul>
+        <div class="facts">
+          <span>renders <b id="jobs">0</b></span>
+          <span>from the store <b id="hits">0</b></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <p class="caption" id="caption">Pick a case on the left.</p>
+        <p class="sub" id="sub">
+          The page below is a real Angular app. Every outlined box is one route level, sent as a
+          piece of its own.
+        </p>
+        <iframe id="frame" title="The page"></iframe>
+        <div class="plan" id="plan"></div>
+        <div class="timeline" id="timeline"></div>
+        <div class="axis">
+          <div></div>
+          <div><span>0</span><span id="scale"></span></div>
+          <div></div>
+        </div>
+        <div class="legend">
+          <span class="stored"><i></i>from the store</span>
+          <span class="rendered"><i></i>rendered for this request</span>
+          <span class="browser"><i></i>rendered in the browser</span>
+          <span><i style="background: var(--ink); width: 4px"></i>hydrated</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const ORDER = 'account/orders/:id';
+      const ids = ['shell', 'account', ORDER];
+      const $ = (id) => document.getElementById(id);
+      const frame = $('frame');
+
+      const presets = [
+        {
+          name: 'cold',
+          label: 'The first request',
+          small: 'nothing is stored',
+          caption: 'The first request: nothing is stored',
+          sub: 'Every piece is rendered, and each goes out when its own data is in.',
+          clear: 'all',
+          set: { user: 'Ada', path: '/account/orders/7', wait: [200, 700, 1300] },
+        },
+        {
+          name: 'warm',
+          label: 'The same request again',
+          small: 'all stored',
+          caption: 'The same request again: everything is stored',
+          sub: 'No renderer is asked. Angular does not start on the server at all.',
+          set: { user: 'Ada', path: '/account/orders/7', wait: [200, 700, 1300] },
+        },
+        {
+          name: 'visitor',
+          label: 'Another visitor',
+          small: 'only the layout is theirs',
+          caption: 'Another visitor: only the layout is theirs',
+          sub: 'The shell and the order are sent at once. One piece is rendered, between them.',
+          set: { user: 'Bob', path: '/account/orders/7', wait: [200, 900, 1300] },
+        },
+        {
+          name: 'order',
+          label: 'Another order',
+          small: 'only the page is new',
+          caption: 'Another order: only the page is new',
+          sub: 'What is around the page is stored. The hole is the page.',
+          set: { user: 'Ada', path: '/account/orders/8', wait: [200, 700, 1100] },
+        },
+        {
+          name: 'one',
+          label: 'One renderer',
+          small: '400 ms of work per piece',
+          caption: 'One renderer does all three: the work adds up',
+          sub: 'Each piece costs 400 ms of work. One process can only do one at a time.',
+          set: { user: 'Ada', path: '/account/orders/7', cpu: [400, 400, 400], store: false },
+        },
+        {
+          name: 'spread',
+          label: 'A renderer per piece',
+          small: 'the work, at once',
+          caption: 'A renderer for each piece: the same work, at once',
+          sub: 'Three processes, as three Durable Objects would be. The gateway sends what arrives.',
+          set: {
+            user: 'Ada',
+            path: '/account/orders/7',
+            cpu: [400, 400, 400],
+            store: false,
+            spread: true,
+          },
+        },
+        {
+          name: 'late',
+          label: 'A slow script',
+          small: 'pieces show before Angular',
+          caption: 'The script is slow: the pieces are on screen before Angular runs',
+          sub: 'A piece is placed by a few lines of inline script. Hydration comes later.',
+          clear: 'store',
+          set: { user: 'Ada', path: '/account/orders/7', wait: [200, 600, 1000], hold: 2200 },
+        },
+        {
+          name: 'dies',
+          label: 'A render dies',
+          small: 'the browser fills the hole',
+          caption: 'The page\u2019s render dies: the browser renders that level itself',
+          sub: 'The response ends without the piece. Nothing around it is touched.',
+          set: {
+            user: 'Ada',
+            path: '/account/orders/7',
+            wait: [200, 500, 0],
+            store: false,
+            fail: true,
+          },
+        },
+        {
+          name: 'crawler',
+          label: 'A reader without scripts',
+          small: 'sent whole',
+          caption: 'For a reader that runs no scripts: wait, then send it whole',
+          sub: 'The head has the page\u2019s title and description, and every piece is in its place.',
+          set: {
+            user: 'Ada',
+            path: '/account/orders/7',
+            wait: [200, 500, 900],
+            store: false,
+            waitHead: true,
+          },
+        },
+      ];
+
+      const defaults = {
+        user: 'Ada',
+        locale: 'en',
+        path: '/account/orders/7',
+        wait: [0, 0, 0],
+        cpu: [0, 0, 0],
+        spread: false,
+        store: true,
+        waitHead: false,
+        fail: false,
+        hold: 0,
+      };
+
+      function write(settings) {
+        const all = { ...defaults, ...settings };
+        $('user').value = all.user;
+        if ($('user').value !== all.user) {
+          $('user').add(new Option(all.user));
+          $('user').value = all.user;
+        }
+        $('locale').value = all.locale;
+        $('path').value = all.path;
+        all.wait.forEach((value, index) => ($(`wait-${index}`).value = value));
+        all.cpu.forEach((value, index) => ($(`cpu-${index}`).value = value));
+        for (const name of ['spread', 'store', 'waitHead', 'fail']) {
+          $(name).checked = all[name];
+        }
+        $('hold').value = all.hold;
+      }
+
+      function read() {
+        // A knob is for a level: every route's piece at that level costs the same.
+        const levelOf = {
+          shell: 0,
+          account: 1,
+          about: 1,
+          '(index)': 1,
+          [ORDER]: 2,
+          'account/profile': 2,
+        };
+        const numbers = (prefix) =>
+          Object.fromEntries(
+            Object.entries(levelOf).map(([id, level]) => [
+              id,
+              Number($(`${prefix}-${level}`).value) || 0,
+            ]),
+          );
+        return {
+          user: $('user').value,
+          locale: $('locale').value,
+          path: $('path').value,
+          lab: {
+            wait: numbers('wait'),
+            cpu: numbers('cpu'),
+            spread: $('spread').checked,
+            store: $('store').checked,
+            waitHead: $('waitHead').checked,
+            fail: $('fail').checked ? [ORDER] : [],
+            hold: Number($('hold').value) || 0,
+          },
+        };
+      }
+
+      let loadedAt = 0;
+      function load() {
+        const { user, locale, path, lab } = read();
+        document.cookie = `user=${encodeURIComponent(user)}; path=/`;
+        document.cookie = `locale=${locale}; path=/`;
+        document.cookie = `lab=${encodeURIComponent(JSON.stringify(lab))}; path=/`;
+        loadedAt = performance.now();
+        frame.src = `${path}?t=${Date.now()}`;
+      }
+
+      async function run(name) {
+        const preset = presets.find((entry) => entry.name === name);
+        for (const button of $('presets').children) {
+          button.classList.toggle('on', button.dataset.name === name);
+        }
+        $('caption').textContent = preset.caption;
+        $('sub').textContent = preset.sub;
+        if (preset.clear !== undefined) {
+          await fetch(`/_store${preset.clear === 'all' ? '?plans' : ''}`, { method: 'DELETE' });
+        }
+        write(preset.set);
+        load();
+      }
+      window.run = run;
+
+      for (const preset of presets) {
+        const button = document.createElement('button');
+        button.dataset.name = preset.name;
+        button.innerHTML = `${preset.label}<small>${preset.small}</small>`;
+        button.onclick = () => run(preset.name);
+        $('presets').append(button);
+      }
+      $('load').onclick = load;
+      $('clear').onclick = () => fetch('/_store?plans', { method: 'DELETE' });
+      write({});
+
+      // --- what is drawn ----------------------------------------------------------
+
+      const short = (id) => ({ shell: 'shell', account: 'layout' })[id] ?? 'page';
+      const keyText = (key) =>
+        key === null ? 'no key' : key.split('|')[2] || 'the same for everyone';
+
+      /** The last thing the page was sent: its own response, or the pieces of the last click. */
+      function snapshot() {
+        const view = frame.contentWindow;
+        const P = view?.__pieces;
+        if (P === undefined) {
+          return null;
+        }
+        const nav = view.__navs?.at(-1);
+        if (nav !== undefined && nav.levels !== null) {
+          return {
+            click: nav.url,
+            levels: nav.levels,
+            arrived: new Map(nav.pieces.map((piece) => [piece.level, piece])),
+            hydrated: new Map(nav.pieces.map((piece) => [piece.level, piece.hydratedAt])),
+            bootedAt: null,
+            endedAt: nav.endedAt,
+            now: view.performance.now() - nav.startedAt,
+            document: view.document,
+          };
+        }
+        return {
+          click: null,
+          levels: P.levels,
+          arrived: new Map(P.log.map((entry) => [entry.level, entry])),
+          hydrated: new Map([
+            [0, P.bootedAt],
+            ...Object.entries(P.hydrated).map(([l, at]) => [Number(l), at]),
+          ]),
+          bootedAt: P.bootedAt ?? null,
+          endedAt: P.ended ? P.endedAt : null,
+          now: view.performance.now() - P.startedAt,
+          document: view.document,
+        };
+      }
+
+      function draw() {
+        const state = snapshot();
+        if (state === null) {
+          return;
+        }
+        const times = [
+          ...[...state.arrived.values()].map((entry) => entry.at),
+          ...[...state.hydrated.values()].filter((at) => at != null),
+          state.bootedAt ?? 0,
+          state.endedAt ?? state.now ?? 0,
+          600,
+        ];
+        const max = Math.ceil((Math.max(...times) * 1.25) / 500) * 500;
+        const at = (ms) => `${Math.min(100, (ms / max) * 100)}%`;
+        $('scale').textContent = `${max} ms`;
+
+        $('plan').replaceChildren(
+          ...state.levels.map((level) => {
+            const chip = document.createElement('div');
+            chip.className = `chip ${level.source}`;
+            chip.innerHTML = `<b>${short(level.id)}</b> ${level.source === 'stored' ? 'stored' : 'to render'}<br>${keyText(level.key)}`;
+            return chip;
+          }),
+        );
+
+        const lanes = state.levels.map((level) => {
+          const lane = document.createElement('div');
+          lane.className = 'lane';
+          const arrived = state.arrived.get(level.level);
+          const inBrowser =
+            arrived === undefined &&
+            state.document.querySelector(
+              `[data-piece-level="${level.level}"][data-piece-source="browser"]`,
+            ) !== null;
+          const source = inBrowser ? 'browser' : level.source;
+          const end = arrived?.at ?? state.endedAt ?? state.now ?? 0;
+          let text = '';
+          if (arrived !== undefined) {
+            text =
+              arrived.source === 'stored'
+                ? `from the store \u00b7 ${arrived.at} ms`
+                : `renderer ${arrived.renderer + 1} \u00b7 ${arrived.at} ms`;
+          } else if (inBrowser) {
+            text = 'never came: rendered in the browser';
+          } else {
+            text = 'rendering\u2026';
+          }
+          const hydratedAt = state.hydrated.get(level.level);
+          lane.innerHTML =
+            `<div class="name">${short(level.id)}</div>` +
+            `<div class="track ${source}" style="--tick: ${(500 / max) * 100}%">` +
+            `<div class="bar ${arrived === undefined && !inBrowser ? 'pending' : ''}" style="width: ${at(end)}"></div>` +
+            (hydratedAt != null
+              ? `<div class="dot" style="left: ${at(hydratedAt)}" title="hydrated"></div>`
+              : '') +
+            `</div><div class="said">${text}</div>`;
+          return lane;
+        });
+
+        const marks = [];
+        const mark = (ms, label, extra = '') => {
+          const element = document.createElement('div');
+          element.className = `mark ${extra}`;
+          element.style.left = `calc(150px + (100% - 340px) * ${Math.min(1, ms / max)})`;
+          element.innerHTML = `<i>${label}</i>`;
+          marks.push(element);
+        };
+        if (state.bootedAt !== null) {
+          mark(state.bootedAt, `Angular runs \u00b7 ${state.bootedAt} ms`);
+        }
+        if (state.endedAt !== null) {
+          mark(
+            state.endedAt,
+            `${state.click === null ? 'response' : 'pieces'} ended \u00b7 ${state.endedAt} ms`,
+            'end',
+          );
+        }
+        $('timeline').replaceChildren(...lanes, ...marks);
+        if (state.click !== null) {
+          $('sub').textContent =
+            `A click to ${state.click}: only the levels that change are asked for.`;
+        }
+      }
+
+      async function drawStore() {
+        try {
+          const state = await (await fetch('/_store')).json();
+          $('jobs').textContent = state.stats.jobs;
+          $('hits').textContent = state.stats.hits;
+          $('storeList').replaceChildren(
+            ...state.store.map((entry) => {
+              const item = document.createElement('li');
+              const [, id, key] = entry.key.split('|');
+              item.textContent = `${short(id)}  ${key || '(everyone)'}`;
+              item.title = entry.key;
+              return item;
+            }),
+          );
+        } catch {}
+      }
+      setInterval(draw, 60);
+      setInterval(drawStore, 400);
+
+      const start = new URLSearchParams(location.search).get('run');
+      if (start !== null) {
+        run(start);
+      }
+    </script>
+  </body>
+</html>

@@ -112,7 +112,23 @@ together; the short version:
   in parts (`application/x-ndjson`, a line of JSON each: the component first,
   then a `FragmentChunk` per flush), rendered with core's `RequestTracker` and
   `ChunkRenderer` and applied through `StreamHydrationClient.join()`; without
-  them, and for a request that does not accept that type, it is whole. It supports Angular from 21.2.13 on:
+  them, and for a request that does not accept that type, it is whole.
+  A route with `routeSkeleton()` in its `data` (its navigation waits for no
+  data; `vary` names the parameters its loading state differs by) is also
+  rendered in two halves, asked for with `x-fragment-only: skeleton` and
+  `content`: the skeleton is the first part with every request held back
+  (`RequestTracker.hold()`), the same for every URL of the route, and the
+  content is the parts after it. A link with `speculate` (`SpeculateLink`) has
+  the skeleton fetched once for its route and the content for its URL while it
+  is in view or pointed at; `speculate()` in a route's `data` and
+  `providePlatformRouter({ speculate, speculateAtOnce, speculateKept })` say
+  when and how much. `Speculation` (`SPECULATION`) keeps both, and
+  `PlatformRouter.prepare()` asks it before it fetches. Its docs are
+  `content/platform-router/fetch-ahead.md`, whose table, figure
+  (`figures/fetch-ahead.ts`) and video (`public/media/fetch-ahead.mp4`, recorded
+  from `docs/route-pieces/media/fetch-ahead.html`) hold the same measured
+  times: change them together. Both demos load their pages' data as route
+  `resources` in `nonBlocking()`, and mark their links with `speculate`. It supports Angular from 21.2.13 on:
   before that, `createApplication()` cannot be given a server platform. The
   compat matrix checks a navigation with it, to a page whose fragment comes in
   two parts, and one with `<router-outlet />` on 19 and 20. What was measured and what does not work yet is in
@@ -121,7 +137,9 @@ together; the short version:
   `apps/docs/src/content/platform-router/`, a page per API in `content/api/`, and
   their overview in `reference/platform-router.md`. The guides show
   `apps/examples/platform-router`, an `ng new --ssr` app without an adapter: the pages
-  take its files in with `<!-- code … -->`, so change the app, not a copy.
+  take its files in with `<!-- code … -->`, so change the app, not a copy. That
+  app has no `provideStreamHydration()`, so what needs a streamed app (parts,
+  skeletons) is shown from `apps/demos/platform-router` the same way.
 - **Server render cache (experimental)**: `packages/ssr-cache`
   (`@push-based/ngstream-ssr-cache`) keeps the HTML of a component marked with
   `*ssrCache="key"` and writes it into the next response with that key:
@@ -263,6 +281,11 @@ together; the short version:
   Their numbers and the page's change together, from a new recording. A
   fourth, `analog-patch`, follows an Angular change from the build to the
   reader in both, read from their source rather than measured.
+  Four belong to the research page `content/caching/route-pieces.md`, whose
+  feature is in no package: `piece-store`, `piece-renderers`, `piece-arrival`
+  and `piece-click`, drawn with `figures/piece-sketch.ts`. They show what the
+  spike in `docs/route-pieces/` does, with made-up content and times; change
+  them with that record.
   A docs page is a Markdown file plus an entry in `src/app/docs/nav.ts`; a
   runtime's setup page is listed under "Runtimes" there, with its `runtime`
   facts (its adapter, if any, and its example app). Read

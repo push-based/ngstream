@@ -1,0 +1,102 @@
+/* The frame, the steps and the caption are the `response` figure's. */
+@import './response-player.css';
+
+:host {
+  --stored: var(--color-primary-700);
+  --stored-bg: var(--color-primary-50);
+}
+
+.panes {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.store {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Every entry has its row from the start, so the list does not grow as it fills. */
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-height: calc(1.25rem + 2 * var(--space-2) + 2px);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-neutral-300);
+  border-radius: var(--radius-md);
+}
+
+.entry--absent {
+  background: none;
+  border-style: dashed;
+}
+
+.entry--new {
+  border-color: var(--server);
+  background: var(--server-bg);
+}
+
+.entry--used {
+  border-color: var(--stored);
+  background: var(--stored-bg);
+}
+
+.entry-piece {
+  font-weight: 500;
+  color: var(--color-text-heading);
+}
+
+.entry-key,
+.entry-use {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-neutral-600);
+}
+
+.entry-use {
+  margin-left: auto;
+}
+
+.entry--new .entry-use {
+  color: var(--server);
+}
+
+.entry--used .entry-use {
+  color: var(--stored);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--color-neutral-600);
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-heading);
+}
+
+.note {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--color-neutral-600);
+}

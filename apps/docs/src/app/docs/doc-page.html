@@ -114,6 +114,21 @@
           @case ('analog-patch') {
             <docs-analog-patch class="figure" />
           }
+          @case ('piece-store') {
+            <docs-piece-store class="figure" />
+          }
+          @case ('piece-renderers') {
+            <docs-piece-renderers class="figure" />
+          }
+          @case ('piece-arrival') {
+            <docs-piece-arrival class="figure" />
+          }
+          @case ('piece-click') {
+            <docs-piece-click class="figure" />
+          }
+          @case ('fetch-ahead') {
+            <docs-fetch-ahead class="figure" />
+          }
           @default {
             <div class="prose" [innerHTML]="part.html"></div>
           }

@@ -75,15 +75,15 @@ anything for a click:
 
 ### Fetch a page ahead of the click
 
-[The navigation guide](../platform-router/navigation.md#fetch-a-page-ahead-of-the-click)
-has a loader that answers from fragments fetched when the pointer reaches a link.
+That needs no loader: mark the link with [`speculate`](speculate-link.md), and see
+[Fetch pages ahead](../platform-router/fetch-ahead.md).
 
 ## Good to know
 
 - **A fragment holds data as it was when it was fetched.** If you keep one, decide how
   long it may be used.
 - **A fragment in parts can be used once**, because its `chunks` can be read once.
-  Hand each out one time, as the prefetching loader does.
+  Hand each out one time.
 - **A loader that fetches the URL itself gets a whole fragment**, unless it sends
   `Accept: application/x-ndjson` and reads the lines. Go through `fetchFragment` to
   get parts.
@@ -95,5 +95,7 @@ has a loader that answers from fragments fetched when the pointer reaches a link
 
 ## See also
 
+- [`FRAGMENT_PARTS_LOADER`](fragment-parts-loader.md), which fetches a fragment in
+  its two halves
 - [The wire format](../reference/platform-router.md#the-wire-format), for what a
   `FragmentPayload` holds

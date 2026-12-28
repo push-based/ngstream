@@ -8,6 +8,9 @@ import {
 
 ```ts title="Signature"
 function renderFragment(options: RenderFragmentOptions): Promise<FragmentPayload | null>;
+function renderFragment(
+  options: RenderFragmentOptions & { part: 'content' },
+): Promise<FragmentContent | null>;
 
 interface RenderFragmentOptions {
   config: ApplicationConfig;
@@ -16,23 +19,28 @@ interface RenderFragmentOptions {
   timeoutMs?: number;
   resources?: readonly TransferredResources[];
   stream?: boolean;
+  part?: 'skeleton' | 'content';
 }
 
 function acceptsFragmentParts(request: Request): boolean;
 
-function fragmentResponse(fragment: FragmentPayload): Response;
+function fragmentResponse(
+  fragment: FragmentPayload | FragmentContent,
+  options?: { maxAge?: number },
+): Response;
 ```
 
 ## Options
 
-| Option              | Type                     | Default  | Description                                                                                                                                                                          |
-| ------------------- | ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `config`            | `ApplicationConfig`      | Required | The app's server config, the one its pages are rendered with                                                                                                                         |
-| `url`               | `string`                 | Required | The page's URL, absolute and without `/_fragment`                                                                                                                                    |
-| `platformProviders` | `StaticProvider[]`       | None     | Providers for this render only, such as the request                                                                                                                                  |
-| `timeoutMs`         | `number`                 | `10_000` | How long the render may take, in milliseconds, before it is given up                                                                                                                 |
-| `resources`         | `TransferredResources[]` | None     | The values a browser sent with its request: the `resources` of the `POST`'s JSON body. Only routes with [`transferResources(…, { toServer: true })`](transfer-resources.md) take any |
-| `stream`            | `boolean`                | `false`  | Whether the fragment may come in parts, in an app set up for streaming                                                                                                               |
+| Option              | Type                      | Default  | Description                                                                                                                                                                          |
+| ------------------- | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `config`            | `ApplicationConfig`       | Required | The app's server config, the one its pages are rendered with                                                                                                                         |
+| `url`               | `string`                  | Required | The page's URL, absolute and without `/_fragment`                                                                                                                                    |
+| `platformProviders` | `StaticProvider[]`        | None     | Providers for this render only, such as the request                                                                                                                                  |
+| `timeoutMs`         | `number`                  | `10_000` | How long the render may take, in milliseconds, before it is given up                                                                                                                 |
+| `resources`         | `TransferredResources[]`  | None     | The values a browser sent with its request: the `resources` of the `POST`'s JSON body. Only routes with [`transferResources(…, { toServer: true })`](transfer-resources.md) take any |
+| `stream`            | `boolean`                 | `false`  | Whether the fragment may come in parts, in an app set up for streaming                                                                                                               |
+| `part`              | `'skeleton' \| 'content'` | None     | One half of the fragment, for a route with [`routeSkeleton()`](route-skeleton.md); see [below](#one-half-of-a-fragment)                                                              |
 
 ## Returns
 
@@ -53,14 +61,34 @@ The render goes on until `chunks` has been read to its end, or until reading sto
 `chunks` is not a field to send as it is: write each part on a line of its own, which
 is what `fragmentResponse()` does.
 
+## One half of a fragment
+
+With `part`, the render holds every request back until the page's first part has
+been taken, so that part is the same whatever the API's pace:
+
+- **`'skeleton'`** resolves with that first part, as a `FragmentPayload` with two
+  more fields: `skeleton`, the skeleton's name, and `mark`, a fingerprint of it.
+  The requests are never made.
+- **`'content'`** takes the first part, does not send it, and lets the requests
+  go. It resolves with a `FragmentContent`: the `mark` of the skeleton, the
+  `pending` requests, and the `chunks` that follow.
+
+Both resolve with `null` for a route without `routeSkeleton()`, and in an app
+without `provideStreamHydration()`. A route whose navigation waits for a request
+makes the render run out of time, and it rejects.
+
+`createPlatformRouterHandler()` passes `part` from the request's
+`x-fragment-only` header.
+
 ## The two helpers
 
 - **`acceptsFragmentParts(request)`** says whether whoever asks can read a fragment
   in parts, which is what to pass as `stream`. The browser's `fetchFragment` can, and
   says so in its `Accept` header. A browser tab and `curl` cannot.
 - **`fragmentResponse(fragment)`** makes the response for either kind: JSON for a
-  whole fragment, a line of JSON per part for one in parts, both with
-  `Cache-Control: no-store`.
+  whole fragment and for a skeleton, a line of JSON per part for one in parts and
+  for content, all with `Cache-Control: no-store`. With `{ maxAge }`, a skeleton is
+  sent with `Cache-Control: public, max-age` instead.
 
 ## Usage
 

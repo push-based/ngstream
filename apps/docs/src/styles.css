@@ -1048,6 +1048,18 @@ details[open] > summary.sidebar-title::after {
   max-width: 100%;
 }
 
+/* A recording of a drawing that plays: as wide as the text, at its own shape. */
+.prose video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: 0 0 var(--space-4);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
 .prose hr {
   margin: var(--space-10) 0;
   border: 0;

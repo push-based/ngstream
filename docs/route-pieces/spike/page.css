@@ -1,0 +1,171 @@
+:root {
+  --stored: #1f9d55;
+  --rendered: #d97706;
+  --browser: #7c3aed;
+  --ink: #16181d;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --paper: #ffffff;
+  --wash: #f6f7f9;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--ink);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--wash);
+  font-size: 14px;
+  line-height: 1.4;
+}
+a {
+  color: #1d4ed8;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 19px;
+}
+
+/* A piece: the component of one route level. Where it came from is on its edge. */
+[data-piece-level] {
+  display: block;
+  position: relative;
+  margin: 8px;
+  padding: 24px 12px 10px;
+  border: 2px solid var(--source, var(--line));
+  border-radius: 10px;
+  background: var(--paper);
+  animation: arrive 900ms ease-out;
+}
+[data-piece-source='stored'] {
+  --source: var(--stored);
+}
+[data-piece-source='rendered'] {
+  --source: var(--rendered);
+}
+[data-piece-source='browser'] {
+  --source: var(--browser);
+}
+[data-piece-level]::before {
+  content: attr(data-piece) ' \00b7  ' attr(data-piece-source) ' \00b7  ' attr(data-piece-at) ' ms';
+  position: absolute;
+  top: -2px;
+  left: 14px;
+  padding: 2px 8px;
+  border-radius: 0 0 6px 6px;
+  background: var(--source, var(--muted));
+  color: #fff;
+  font:
+    600 11px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: 0.02em;
+}
+[data-piece-source='browser']::before {
+  content: 'rendered in the browser';
+}
+@keyframes arrive {
+  from {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--source, transparent) 45%, transparent);
+    background: color-mix(in srgb, var(--source, transparent) 14%, var(--paper));
+  }
+  to {
+    box-shadow: 0 0 0 0 transparent;
+    background: var(--paper);
+  }
+}
+
+/* A hole: an outlet whose piece is not here yet. */
+piece-outlet {
+  display: contents;
+}
+piece-root,
+piece-outlet:empty:not(:has(+ [data-piece-level]))::after {
+  content: '';
+  display: block;
+  margin: 8px;
+  min-height: 96px;
+  border: 2px dashed #cbd5e1;
+  border-radius: 10px;
+  background: linear-gradient(100deg, #eef1f5 30%, #f8fafc 50%, #eef1f5 70%) 0 0 / 300% 100%;
+  animation: wait 1.2s linear infinite;
+}
+piece-root {
+  min-height: 260px;
+}
+@keyframes wait {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 4px 4px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--ink);
+}
+.top nav {
+  display: flex;
+  gap: 14px;
+  flex: 1;
+}
+.locale {
+  color: var(--muted);
+  font-size: 13px;
+}
+footer {
+  padding: 10px 4px 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+app-account[data-piece-level],
+app-account {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 4px;
+}
+aside ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+p {
+  margin: 0 0 8px;
+}
+.who {
+  margin: 0;
+}
+table {
+  border-collapse: collapse;
+  margin-bottom: 10px;
+}
+td {
+  padding: 3px 18px 3px 0;
+  border-bottom: 1px solid var(--line);
+}
+.price {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.count {
+  font: inherit;
+  font-size: 13px;
+  padding: 3px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}

@@ -1,0 +1,18 @@
+/* The states and their colours are the page sketch's; only the nesting is this drawing's own. */
+@import './page-sketch.css';
+
+.mock-part {
+  background: var(--color-surface);
+}
+
+/* The next level, in the outlet of this one. */
+.inside {
+  flex: 0 0 100%;
+  display: grid;
+  min-width: 0;
+  margin-top: var(--space-1);
+}
+
+.mock--stacked .mock-label {
+  flex-basis: 100%;
+}

@@ -215,55 +215,17 @@ If another link is clicked meanwhile, the first fetch is aborted.
 
 ## Fetch a page ahead of the click
 
-`FRAGMENT_LOADER` is the function that fetches a fragment. Provide your own to
-answer from one that was fetched earlier:
-
-```ts title="src/app/fragment-prefetch.ts"
-import { Injectable, inject } from '@angular/core';
-import { type FragmentLoader, fetchFragment } from '@push-based/ngstream-platform-router';
-
-/** Fragments fetched ahead of a click, each used once. */
-@Injectable({ providedIn: 'root' })
-export class FragmentPrefetch {
-  private readonly ahead = new Map<string, ReturnType<FragmentLoader>>();
-
-  /** `url` is the page's path and query, as the router has it: `/trail/1`. */
-  prefetch(url: string): void {
-    if (!this.ahead.has(url)) {
-      this.ahead.set(
-        url,
-        fetchFragment(url).catch(() => null),
-      );
-    }
-  }
-
-  take(url: string): ReturnType<FragmentLoader> | undefined {
-    const fragment = this.ahead.get(url);
-    this.ahead.delete(url);
-    return fragment;
-  }
-}
-
-export function prefetchingLoader(): FragmentLoader {
-  const prefetched = inject(FragmentPrefetch);
-  return (url, signal) => prefetched.take(url) ?? fetchFragment(url, signal);
-}
-```
-
-```ts title="src/app/app.config.ts"
-providers: [
-  // …
-  { provide: FRAGMENT_LOADER, useFactory: prefetchingLoader },
-];
-```
+Add `speculate` to a link, and its page is fetched while the link is in view:
 
 ```html
-<a routerLink="/trail/1" (mouseenter)="fragments.prefetch('/trail/1')">Larch Saddle</a>
+<a routerLink="/trail/1" speculate>Larch Saddle</a>
 ```
 
-Each prefetch is a render on your server, whether the link is clicked or not. A
-fragment also holds data as it was when it was fetched, and this one is kept
-until it is used: drop old ones if your data changes often.
+A click then shows the page without waiting for the server. For a route that
+says what its loading state looks like, the browser keeps that skeleton for
+every link to the route, so a click shows it at once where the page itself was
+not fetched. [Fetch pages ahead](fetch-ahead.md) has the setup, when each part
+is fetched, and what it costs.
 
 ## See what a navigation did
 
@@ -279,6 +241,8 @@ has every reason and what to do about it.
 
 - [Stream a page that waits for data](streaming.md), so that a slow page is
   there at once.
+- [Fetch pages ahead](fetch-ahead.md), so that a click does not wait for the
+  server.
 - [How a navigation works](how-it-works.md), from the click to the hydrated page.
 - [`renderOn()`](../api/render-on.md), [`RenderOnLink`](../api/render-on-link.md),
   [`RenderOnRule`](../api/render-on-rule.md),

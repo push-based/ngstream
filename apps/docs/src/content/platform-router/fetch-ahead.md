@@ -1,0 +1,419 @@
+A click does not have to wait for the server. The platform router can fetch what
+the next page needs while its link is on the screen, in two halves:
+
+- **The skeleton** is the page as it is before any of its data has arrived, with
+  a placeholder where the data goes. It is the same for every URL of a route:
+  one skeleton serves every trail. The browser fetches it once and keeps it.
+- **The content** is what goes into the skeleton for one URL: each `@defer`
+  block, rendered by the server with its data.
+
+A link that is in view has both fetched. The click then shows the whole page,
+with no request. Where only the skeleton is there, the click shows the skeleton
+at once, and the server streams the content into it. Either way Angular hydrates
+the server's markup, and the browser makes no request to your API.
+
+<video controls muted playsinline preload="metadata" poster="media/fetch-ahead.png" width="1920" height="1080" aria-label="Six links come into view. The browser fetches one skeleton for their route and the content for each link. A click on a link that was fetched shows the page at once. A click on a link without content shows the skeleton at once, and the content is streamed into it.">
+  <source src="media/fetch-ahead.mp4" type="video/mp4" />
+</video>
+
+In [the demo](https://ngstream-fragments-demo.chris-holder.workers.dev/), a
+trail's page makes two requests, which take 250 and 600 ms. One trail, opened in
+four ways, measured in Chrome against a local server with every request to the
+server held back for 150 ms:
+
+| What was fetched before the click           | The page is shown after | With the trail after | With its reports after |
+| ------------------------------------------- | ----------------------- | -------------------- | ---------------------- |
+| Nothing                                     | about 210 ms            | about 450 ms         | about 795 ms           |
+| The skeleton                                | about 50 ms             | about 430 ms         | about 780 ms           |
+| The skeleton, and the content from a hover¹ | about 30 ms             | about 120 ms         | about 460 ms           |
+| The skeleton and the content                | about 50 ms             | about 50 ms          | about 50 ms            |
+
+¹ The pointer reached the link 300 ms before the click.
+
+The 30 to 50 ms are the browser's own: the router runs and Angular hydrates the
+page. No request is in them.
+
+<!-- figure fetch-ahead -->
+
+## What it needs
+
+- **A page that is [streamed in parts](streaming.md)**: `provideStreamHydration()`
+  and `streamHttpInterceptor` in the app config. The skeleton is the first of
+  those parts, and the content is the rest.
+- **A route that does not wait for data.** A skeleton is rendered without making
+  a single request, so nothing on the way to the page may wait for one: no
+  `resolve`, no guard that asks the server, no resource that blocks.
+
+The server needs no change. `createPlatformRouterHandler()` answers the two new
+requests as it is.
+
+## 1. Load the route's data without waiting for it
+
+Angular's [route resources](data.md#route-resources) do that with `nonBlocking()`.
+Turn them on with `withRouterResources()`:
+
+```ts title="src/app/app.config.ts"
+provideRouter(platformRoutes(routes), withRouterResources()),
+```
+
+The demo's resources are `httpResource()`s, which go through `HttpClient`, so the
+server sees each request and the browser gets each response:
+
+<!-- code ../../../../demos/platform-router/src/app/trail-resources.ts -->
+
+The router binds a resource it waits for to an input of the page. One in
+`nonBlocking()` is not bound, so the page reads it off its route, which is what
+`routeResources()` above is for.
+
+> [!TIP]
+> Read each parameter through a `computed()`, as `id` is above. A resource that
+> reads `params()` itself loads again on every navigation that keeps the route,
+> a change of the query included.
+
+## 2. Give each `@defer` block a `@placeholder`
+
+Put what depends on a resource in a `@defer` block that hydrates when the
+resource has its value, and draw the block's loading state in its `@placeholder`.
+The demo's [trail page](../../../../demos/platform-router/src/app/pages/trail.ts),
+shortened:
+
+```ts title="src/app/pages/trail.ts"
+@Component({
+  selector: 'demo-trail',
+  imports: [TrailSkeleton],
+  template: `
+    @defer (on immediate; hydrate when trail.hasValue()) {
+      @if (trail.hasValue() ? trail.value() : undefined; as loaded) {
+        <h1>{{ loaded.trail.name }}</h1>
+        <p>{{ loaded.trail.description }}</p>
+      } @else {
+        <demo-trail-skeleton />
+      }
+    } @placeholder {
+      <demo-trail-skeleton />
+    }
+  `,
+})
+export class TrailPage {
+  protected readonly trail = routeResources<typeof trailResources>().trail;
+}
+```
+
+The `@placeholder` is what the server sends first, and so it is the skeleton. The
+`@else` inside the block shows the same thing when the browser loads the data
+itself: when a visitor goes from one trail to the next, the router keeps the
+component and the resource loads again.
+
+> [!TIP]
+> Draw a skeleton in the shape and the measures of what is coming: a bar as wide
+> as the heading, a box for each card. The page then does not move when the
+> content takes its place. The demo's are in
+> [`skeletons.ts`](../../../../demos/platform-router/src/app/pages/skeletons.ts).
+
+## 3. Say that the route has a skeleton
+
+Put [`routeSkeleton()`](../api/route-skeleton.md) in the route's `data`:
+
+<!-- code ../../../../demos/platform-router/src/app/routes.ts -->
+
+With it you say two things about the route, and only the first can be checked
+for you:
+
+- **Its navigation does not wait for data**, as above. If it does, the server
+  gives no skeleton, and the page is fetched as one fragment, as before.
+- **Nothing outside its `@defer` blocks shows the URL**: no id in a heading, no
+  class that depends on a parameter. The skeleton of `/trail/1` is shown for
+  `/trail/2`.
+
+Where the page does differ by a parameter outside its blocks, name the parameter
+in `vary`. One skeleton is then kept for each of its values:
+
+```ts
+// `/list/category/popular` has a billboard above the list, `/list/search/alien` has none.
+{ path: 'list/:type/:identifier', component: MovieList, data: routeSkeleton({ vary: ['type'] }) }
+```
+
+Next to `data` of your own, spread it: `data: { ...routeSkeleton(), section: 'trails' }`.
+
+## 4. Mark the links
+
+Import [`SpeculateLink`](../api/speculate-link.md) next to `RouterLink`, and add
+`speculate` to a link. From the demo's
+[first page](../../../../demos/platform-router/src/app/pages/catalog.ts):
+
+```ts title="src/app/pages/catalog.ts"
+@Component({
+  selector: 'demo-catalog',
+  imports: [RouterLink, SpeculateLink],
+  template: `
+    @for (trail of list.trails; track trail.id) {
+      <a [routerLink]="['/trail', trail.id]" speculate>{{ trail.name }}</a>
+    }
+  `,
+})
+export class Catalog {}
+```
+
+That is all of it. When such a link has been in view for a moment, the browser
+asks for:
+
+1. **the skeleton of its route**, unless it has it. Six links to six trails make
+   one request;
+2. **the content for its URL**. Six links make six requests, four at a time;
+3. **the route's code**, if it is lazy and not loaded yet.
+
+A link that leaves the view before its content has arrived gives it up: the
+request is aborted, and the server stops rendering. So does a link the pointer
+leaves, for what the pointer asked for.
+
+> [!IMPORTANT]
+> Only links with `speculate` take part, and only with `SpeculateLink` imported.
+> Without the import the attribute does nothing, and the template still compiles.
+
+## Choose when a page is fetched
+
+`speculate` can be said in three places. For each link the first one that has an
+answer wins:
+
+| Where   | It decides for                     | How                                        |
+| ------- | ---------------------------------- | ------------------------------------------ |
+| A link  | That link                          | `speculate="hover"`, `[speculate]="{ … }"` |
+| A route | Every marked link that leads to it | `data: speculate(…)`                       |
+| The app | Every other marked link            | `providePlatformRouter({ speculate: … })`  |
+
+Each takes one of three moments:
+
+| Value       | The page is fetched                                             |
+| ----------- | --------------------------------------------------------------- |
+| `'visible'` | When the link has been in view for a moment. The default        |
+| `'hover'`   | When the pointer reaches the link, or the keyboard's focus does |
+| `'never'`   | Not before the click                                            |
+
+Or an object, to say it for each half, and for how long a page may be used:
+
+```ts
+speculate({ skeleton: 'visible', content: 'hover', maxAge: 10 });
+```
+
+| Property   | What it is for                                                              | Default     |
+| ---------- | --------------------------------------------------------------------------- | ----------- |
+| `skeleton` | When the route's skeleton is fetched                                        | `'visible'` |
+| `content`  | When the page for the link's URL is rendered                                | `'visible'` |
+| `maxAge`   | For how many seconds a page that was fetched ahead may be shown for a click | `30`        |
+
+A half that one place leaves out is decided by the next. The demo has one trail
+behind three links, each fetched at another moment:
+
+```html
+<a routerLink="/trail/6" speculate>In view</a>
+<a routerLink="/trail/6" [speculate]="{ content: 'hover' }">On hover</a>
+<a routerLink="/trail/6" [speculate]="{ content: 'never' }">On the click</a>
+```
+
+All three have the skeleton when they are clicked. The first also has the trail.
+
+### Which to choose
+
+A skeleton costs one small request for a route, and no API request at all.
+Leave it at `'visible'`.
+
+The content costs what the page costs: a render on your server, and every API
+request the page makes, whether the link is clicked or not.
+
+- **`'visible'`** for the few links most visitors follow, and where the API is
+  cheap or cached.
+- **`'hover'`** for long lists. A hover comes about 100 to 300 ms before its
+  click, and most links that are pointed at are clicked.
+- **`'never'`** where a render is expensive or the data must be fresh at the
+  click. The visitor still sees the skeleton at once.
+
+For a whole route, say it once on the route:
+
+```ts
+{
+  path: 'trail/:id',
+  component: TrailPage,
+  resources: trailResources,
+  data: { ...routeSkeleton(), ...speculate({ content: 'hover' }) },
+}
+```
+
+And for the app, with the limits on how much is fetched:
+
+```ts title="src/app/app.config.ts"
+providePlatformRouter({
+  speculate: { content: 'hover' },
+  // How many pages the server renders ahead at once. Default: 4.
+  speculateAtOnce: 2,
+  // How many pages that were fetched ahead are kept. Default: 20.
+  speculateKept: 10,
+}),
+```
+
+A link that asks while that many pages are on their way waits for its turn. A
+click does not wait: its page is asked for at once.
+
+## Keep data fresh
+
+A page that was fetched ahead holds data as it was then. Three things keep that
+short:
+
+- **`maxAge`**: after 30 seconds, or what you set, the page is dropped, and a
+  click fetches it anew, into the skeleton. A link that is still in view does
+  not ask again by itself. Pointing at it does.
+- **The time runs from when the page arrived**, not from when it was shown. Going
+  back to a page within its `maxAge` shows it again without a request. The same
+  holds for a page that was fetched with the click, into a skeleton.
+- **`forget()`**: after the visitor changed something, drop what was fetched
+  before the change:
+
+  ```ts
+  import { SPECULATION } from '@push-based/ngstream-platform-router';
+
+  private readonly speculation = inject(SPECULATION);
+
+  save(): void {
+    this.http.post('/api/saved', { trail: 6 }).subscribe(() => {
+      this.speculation.forget('/saved'); // Or `forget()`, for every page.
+    });
+  }
+  ```
+
+A skeleton has no data in it, so it does not age. It is kept until the tab is
+closed or the app is deployed anew.
+
+## Fetch a page from code
+
+[`SPECULATION`](../api/speculation.md) is what the links call. Call it yourself
+for a page that no link leads to, such as the next step of a form:
+
+```ts
+const ahead = inject(SPECULATION).prerender('/checkout/payment');
+// When it is not wanted after all:
+ahead.cancel();
+```
+
+## Keep skeletons on the server
+
+By default the server renders a skeleton each time one is asked for, which is
+once for each visitor and route. Where a skeleton is the same for every visitor,
+let the handler keep it:
+
+```ts title="src/server.ts"
+createPlatformRouterHandler({ config, allowedHosts, skeletonMaxAge: 3600 });
+```
+
+The handler then renders each skeleton once an hour, and sends it with
+`Cache-Control: public, max-age=3600`, so a CDN and the browser may keep it too.
+
+A kept skeleton is sent to every visitor of that host. It has no API data in
+it, and `createPlatformRouterHandler()` does not pass the request to the render,
+so it cannot differ by cookie.
+
+> [!WARNING]
+> In a [handler of your own](routes.md#pass-the-request-to-the-app) that does
+> pass the request, a skeleton can show what the page reads from it: a name from
+> a cookie, a menu that differs by role. `fragmentResponse(fragment, { maxAge })`
+> is what lets a skeleton be kept there. Leave it out unless every visitor gets
+> the same one.
+
+## See what happened
+
+The report on a navigation says what was there before the click:
+
+```ts
+readonly navigation = inject(PLATFORM_ROUTER).last;
+// { url: '/trail/2', source: 'fragment', streamed: true, speculated: 'content', loadMs: 0, … }
+```
+
+| `speculated` | What it means                                                      |
+| ------------ | ------------------------------------------------------------------ |
+| `'content'`  | The page was fetched ahead, or was on its way. No request was made |
+| `'skeleton'` | The skeleton was there. The content was asked for with the click   |
+| not there    | Nothing was. The fragment was fetched with the click               |
+
+`SPECULATION.held()` is a signal with what is there for the next click: the
+skeletons by name, and the pages by URL with how far each is. The demo lists it
+under "Here for the next click".
+
+In the Network panel, the requests go to the same URL as a fragment's,
+`/_fragment/trail/2`, with a header that says which half is asked for:
+
+```bash
+curl -H 'x-fragment-only: skeleton' http://localhost:4200/_fragment/trail/2
+```
+
+```text
+{"url":"/trail/2","skeleton":"/trail/:id","mark":"1evgnuy","markup":"<demo-trail …><demo-trail-skeleton …>…",…}
+```
+
+```bash
+curl -N -H 'accept: application/x-ndjson' -H 'x-fragment-only: content' http://localhost:4200/_fragment/trail/2
+```
+
+```text
+{"url":"/trail/2","mark":"1evgnuy","pending":["GET /api/trails/2","GET /api/trails/2/reports"]}
+{"chunk":{"b":[{"id":"d0",…}],…},"markup":{"d0":"…<h1>Three Tarns</h1>…"}}
+{"chunk":{"b":[{"id":"d1",…}],"done":true,…},"markup":{"d1":"…<ul class=\"reports\">…"}}
+```
+
+`skeleton` names the skeleton: the route's path, and the values it varies by.
+`mark` is a fingerprint of it. The content says which skeleton it was rendered
+after, and the browser puts the two together only when the marks are equal.
+
+## When nothing is fetched ahead
+
+- **The visitor asked for less data**, with the browser's Save-Data setting, or
+  is on a 2G connection.
+- **The route has no skeleton.** A marked link then has the whole fragment
+  fetched ahead, at the moment `content` says, and a click uses that.
+- **The page is one the browser renders**, by [`renderOn`](navigation.md#choose-who-renders-a-page)
+  on its route, the route list or the app.
+- **The link leads to the route that is on the screen**, as a link from one
+  trail to the next does. The router keeps the component then, and the browser
+  loads the new data. Such a link is asked again after the next navigation.
+- **As many pages as are kept are still wanted.** With more marked links in
+  view than `speculateKept`, the first ones get a page. A page whose link has
+  left the view makes room for the next.
+- **The app does not hydrate**, or the page is rendered on the server.
+
+## When a skeleton is not used
+
+The click then fetches a whole fragment, or the browser renders the page.
+Nothing breaks, and [the report](#see-what-happened) says which it was.
+
+- **The server gave none**: the route's navigation waits for data, or the app is
+  not set up for [streaming](streaming.md). The browser asks again a minute later.
+- **The content does not fit the skeleton**, because the app was deployed in
+  between, or the page differs by something `vary` does not name. The browser
+  drops the skeleton, renders the blocks itself, and logs a warning that names
+  the route.
+- **The server redirected.** The content says where the router ended up, and
+  the browser goes there.
+
+## Good to know
+
+- **Guards run at the click, not before.** Nothing runs them in the browser
+  when a page is fetched ahead. On the server they run as they do for any
+  fragment: a URL a guard refuses there has no content.
+- **A page is fetched with a `GET`**, so a link must be safe to follow. Do not
+  mark a link whose page changes something when it is rendered, such as one
+  that signs the visitor out.
+- **Every request is held back until the content says which ones the server
+  makes.** Between a click that shows a skeleton and the first line of its
+  content, a request from anywhere in the app waits. That is one round trip to
+  your server.
+- **The first load is not changed.** A page that is loaded in the browser's tab
+  is streamed as before.
+- **Back and forward use what is there** for the URL, like a click.
+- **`renderOn` on a link is asked at the click.** A link that says
+  `renderOn="browser"` and `speculate` has a page fetched that it does not use.
+- **One skeleton for a route is enough in most apps.** If a page's layout
+  depends on its data, put that part in a block, where it is content.
+
+## Where to go next
+
+- [How a navigation works](how-it-works.md), from the click to the hydrated page.
+- [`routeSkeleton()`](../api/route-skeleton.md), [`speculate()`](../api/speculate.md),
+  [`SpeculateLink`](../api/speculate-link.md), [`SPECULATION`](../api/speculation.md)
+  and [`FRAGMENT_PARTS_LOADER`](../api/fragment-parts-loader.md) in the API.

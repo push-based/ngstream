@@ -103,6 +103,25 @@ what is missing; see
   [Pass the request to the app](routes.md#pass-the-request-to-the-app) has a
   handler that does.
 
+### Pages fetched ahead
+
+- **A skeleton is for a route whose navigation does not wait for data.** With a
+  `resolve`, a guard that asks the server or a blocking resource, the server
+  gives none, and the page is fetched as one fragment.
+- **It holds what is outside the page's `@defer` blocks**, which has to be the
+  same for every URL of the route, apart from what
+  [`vary`](../api/route-skeleton.md#vary-it-by-a-parameter) names.
+- **Every request waits between a click and the content's first line**, when
+  the click shows a skeleton whose content was not fetched: the browser does not
+  know yet which requests the server makes.
+- **A page fetched ahead is a render on your server**, with the API requests
+  the page makes, whether the link is clicked or not.
+  [Which to choose](fetch-ahead.md#which-to-choose) has what limits it.
+- **Guards do not run in the browser for a page that is fetched ahead.** They
+  run at the click.
+- **Not with prerendered pages.** [`fetchFragmentFromPage`](../api/fetch-fragment-from-page.md)
+  cuts a whole fragment out of a file, which has no halves.
+
 ### Prerendered pages
 
 - **A tab that started from the app's empty shell does not hydrate.** On a host
