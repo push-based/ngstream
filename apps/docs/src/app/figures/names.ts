@@ -24,6 +24,7 @@ export const FIGURES = [
   'fetch-ahead',
   'kept-pages',
   'kept-shell',
+  'route-levels',
 ] as const;
 
 export type FigureName = (typeof FIGURES)[number];

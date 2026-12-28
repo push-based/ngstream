@@ -53,7 +53,9 @@ what is missing; see
   once, as it is before the data arrives, and the browser renders the rest of
   it; see [What is not in a block](streaming.md#what-is-not-in-a-block).
 - **It is what the root outlet shows.** A layout route with an outlet of its own
-  is sent whole, layout included.
+  is sent whole, layout included. A click that changes only what is inside the
+  layout brings a fragment when that outlet is a `<platform-router-outlet />`
+  too; see [Route levels](#route-levels).
 - **The same route with other parameters gets none**, because the router keeps
   its component.
 
@@ -67,7 +69,7 @@ what is missing; see
   and interaction triggers once, when the app starts, and not for a fragment: a
   block with only one of those stays inert.
 - **The primary outlet.** Named outlets and `[routerOutletData]` are not supported
-  in the root outlet. They are in
+  by `<platform-router-outlet />`. They are in
   a page's own `<router-outlet />`. [What it supports](outlet.md#what-it-supports)
   has the whole list, and what to do instead.
 - **`withEnabledBlockingInitialNavigation()` does not work with it.** Without a
@@ -122,6 +124,26 @@ what is missing; see
 - **Not with prerendered pages.** [`fetchFragmentFromPage`](../api/fetch-fragment-from-page.md)
   cuts a whole fragment out of a file, which has no halves.
 
+### Route levels
+
+For a page inside a page, in a `<platform-router-outlet />` of its own; see
+[Render nested routes](nested-routes.md).
+
+- **The inner page is rendered without the page around it.** One that injects
+  that component, or a service the component provides, fails on the server with
+  a `500`, and the browser renders it. That route is then not asked for again
+  for a minute.
+- **The routes above still run on the server** for each render of a level:
+  their guards, resolvers and resources. A resource above that the router
+  waits for holds the level's render up.
+- **A page load takes no levels.** The document is rendered whole, or put
+  together from the shell and the root outlet's fragment.
+- **A `routeSkeleton()` on an inner route gives the whole page no skeleton.** It
+  speaks for its own component. Say it on the outer route too for one.
+- **A loader of your own has to send the level**, or the inner page is rendered
+  by the browser.
+- **An outlet with a `name` is not one.** Use `<router-outlet />` for those.
+
 ### Pages the server keeps
 
 - **The default store is the memory of one process.** Several processes keep a
@@ -160,6 +182,11 @@ what is missing; see
   first.
 - **It needs pages that NgStream streams.** A server that renders pages with
   Angular's own engine cannot use it. It has been run on Cloudflare Workers.
+- **On Cloudflare Workers, `dur` in `Server-Timing` is 0 or 1** unless the
+  server waited for a request: a Worker's clock stands still while it computes.
+- **Each instance of a Worker has its own shell** and its own list of URLs that
+  had a page. A page load can say `rendered` while another instance has had
+  the shell for minutes.
 
 ### Prerendered pages
 

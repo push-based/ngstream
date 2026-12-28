@@ -207,7 +207,9 @@ server-timing: shell;desc="kept; age=7";dur=0, page;desc="kept; age=7";dur=0
 | `page`  | `after-shell` | The shell went out before the page was there; see [above](#when-the-shell-goes-first) |
 
 `dur` is how long the server waited for that piece before it sent the
-response's headers, in milliseconds.
+response's headers, in milliseconds. On Cloudflare Workers it is 0 or 1 unless
+the server waited for a request: a Worker's clock stands still while it
+computes.
 
 The developer tools show the entries under the request's Timing tab, and the
 page can read them. The demo's log does:
@@ -241,7 +243,10 @@ empty outlet, and the browser renders the route when it hydrates.
 - **Shells are in the memory of one process**, not in the
   [fragment store](keep-pages.md#choose-the-store). Several processes render
   one each, and a Cloudflare Worker keeps its shell for as long as the runtime
-  keeps that Worker.
+  keeps that Worker. A Worker runs as several instances, so a page load can say
+  `rendered` after others said `kept`.
+- **The page is the root outlet's fragment**, with the pages inside it. A page
+  load is not put together from [route levels](nested-routes.md).
 - **A document is `no-store`.** It is put together for each request. What is
   kept is its two pieces.
 - **A page load with nothing kept is two renders**, the shell and the page,

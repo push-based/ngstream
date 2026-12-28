@@ -90,7 +90,8 @@ cannot be rendered with it.
  export class App {}
 ```
 
-Outlets inside a page stay `<router-outlet />`. `(activate)` and the other
+An outlet inside a page can stay `<router-outlet />`, or become one too: see
+[Render nested routes](nested-routes.md). `(activate)` and the other
 outputs keep working, and so does `withComponentInputBinding()`. Named outlets and
 `[routerOutletData]` do not: see [what it supports](outlet.md#what-it-supports).
 

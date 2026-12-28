@@ -122,6 +122,10 @@ export class App {
 
 A link or a route that says `'server'` still gets a fragment: they are asked first.
 
+A page can have a `<platform-router-outlet />` of its own, for the
+[pages inside it](nested-routes.md). The outlet that is asked is the one the
+new page goes in: the inner one, for a click that changes only the inner page.
+
 ### For the whole app
 
 `providePlatformRouter()` sets what holds when nothing else answers. Turn the

@@ -20,6 +20,7 @@ import { AnalogTimeline } from '../figures/analog-timeline';
 import { FetchAhead } from '../figures/fetch-ahead';
 import { KeptPages } from '../figures/kept-pages';
 import { KeptShell } from '../figures/kept-shell';
+import { RouteLevels } from '../figures/route-levels';
 import { FIGURES, type FigureName } from '../figures/names';
 import { PieceArrival } from '../figures/piece-arrival';
 import { PieceClick } from '../figures/piece-click';
@@ -46,6 +47,7 @@ import { headlineOf, referenceOf, setupsOf } from './nav';
     FetchAhead,
     KeptPages,
     KeptShell,
+    RouteLevels,
     PieceArrival,
     PieceClick,
     PieceRenderers,

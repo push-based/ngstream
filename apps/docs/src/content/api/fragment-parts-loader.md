@@ -10,11 +10,17 @@ import {
 const FRAGMENT_PARTS_LOADER: InjectionToken<FragmentPartsLoader>;
 
 interface FragmentPartsLoader {
-  skeleton(url: string, key: string, signal?: AbortSignal): Promise<FragmentPayload | null>;
+  skeleton(
+    url: string,
+    key: string,
+    signal?: AbortSignal,
+    level?: number,
+  ): Promise<FragmentPayload | null>;
   content(
     url: string,
     signal?: AbortSignal,
     request?: FragmentRequest,
+    level?: number,
   ): Promise<FragmentContent | null>;
 }
 
@@ -30,11 +36,12 @@ fragments do not come from `/_fragment` on your own origin.
 
 ### `skeleton()`
 
-| Parameter | Type          | Description                                                                                |
-| --------- | ------------- | ------------------------------------------------------------------------------------------ |
-| `url`     | `string`      | A URL that leads to the route: the page's path and query                                   |
-| `key`     | `string`      | The skeleton the browser expects, by name: `/trail/:id`. An answer for another is not used |
-| `signal`  | `AbortSignal` | Aborts the request                                                                         |
+| Parameter | Type          | Description                                                                                 |
+| --------- | ------------- | ------------------------------------------------------------------------------------------- |
+| `url`     | `string`      | A URL that leads to the route: the page's path and query                                    |
+| `key`     | `string`      | The skeleton the browser expects, by name: `/trail/:id`. An answer for another is not used  |
+| `signal`  | `AbortSignal` | Aborts the request                                                                          |
+| `level`   | `number`      | The [route level](../platform-router/nested-routes.md) it is of, when not the root outlet's |
 
 It resolves with the skeleton, or with `null` when the server has none.
 
@@ -45,6 +52,7 @@ It resolves with the skeleton, or with `null` when the server has none.
 | `url`     | `string`          | The page's path and query                                                         |
 | `signal`  | `AbortSignal`     | Aborts when the page is given up: the link left the view, or the visitor moved on |
 | `request` | `FragmentRequest` | What goes to the server with it, as for [`FRAGMENT_LOADER`](fragment-loader.md)   |
+| `level`   | `number`          | The route level it is for, when not the root outlet's                             |
 
 It resolves with what the server says first: the URL its router ended up on,
 the `mark` of the skeleton the parts were rendered after, and the requests it is

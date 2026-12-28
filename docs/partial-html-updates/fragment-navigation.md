@@ -2105,6 +2105,127 @@ The shell's render took 22 to 27 ms. The movie browser on its dev server:
   movie browser had before. The movie browser's pages have a shell block `d0`
   and a page block `d1` in one document.
 
+## 20. A fragment for one route level
+
+Added on 2026-12-28. Until here a fragment was what the root outlet shows, and
+a click that changed only a page inside a page got none: the router kept the
+outer component, and the browser rendered the inner one. This is step 3 of
+what was left in [`docs/route-pieces/README.md`](../route-pieces/README.md):
+an outlet below the root that takes a fragment, and a key, a lifetime and a
+skeleton per level.
+
+### 20.1 The choice
+
+A level is one outlet of the primary chain, counted in routed components: 0
+is the root outlet, 1 the outlet in the page it shows. Routes without a
+component are no level. Two ways to render level 1 on the server were weighed:
+
+- **A. The level's component alone.** The router runs for the whole URL, and
+  the component is created from the route and the injector the router has for
+  that level. Nothing above it is constructed.
+- **B. The pages above it constructed, and the level's markup cut out.** An
+  inner page could then inject the page around it. It costs the outer
+  component's render each time, the outer page's requests run again, and its
+  views take part in the numbering of the level's hydration data, which the
+  browser's outer component, hydrated long ago, does not expect.
+
+A was built. It is what the root outlet's fragment already is, one level up:
+the root component does not exist there either. Its limit is the same too: a
+level cannot inject what is around it.
+
+### 20.2 What was built
+
+- **The request** says the level in `x-fragment-level`, which is in `Vary`. A
+  value that is no whole number from 0 to 16 is answered with `400`, a URL
+  that does not lead that deep with `404`. The answer has `level`, and no
+  `component` or `head`: those are for a document.
+- **The server** (`render-fragment.ts`) walks `ChildrenOutletContexts` down
+  `level` steps. The router fills those contexts for every level of the URL
+  whether or not an outlet exists, with the route and its environment
+  injector, so a route's `providers` reach the level. A component that cannot
+  be created is reported with the level and the URL, with the original error
+  as its cause, and the handler answers `500`.
+- **The store's key** has the level. `lifetimeOf()` skips the components above
+  the level, so an inner page is kept by its own `routeCache()`.
+- **The browser** has a registry of outlets (`client/fragment-outlets.ts`):
+  each `<platform-router-outlet />` adds its `ChildrenOutletContexts`. The
+  router's resolver finds the first level whose component changes, asks for a
+  fragment only if that level's outlet is registered, and stages it for those
+  contexts alone, so the root outlet does not take an inner page's fragment.
+  A `<router-outlet />` at that level is reported as `route reused`, as it
+  was.
+- **A route that gave no fragment for a level is not asked again for a
+  minute.** An inner page that injects its parent would otherwise cost a
+  failed render on every click.
+- **Fetching ahead** goes by level: a link's page is fetched for the level its
+  click would change from where the visitor is, pages are held by URL and
+  level, and after each navigation the links in view are looked at again.
+- **Skeletons.** `routeSkeleton()` now speaks for its route's component and
+  what is inside it, and not for a component above it. Before, the nearest
+  route to the page decided for the whole page, which let an inner route's
+  word stand for a layout that shows the URL. A skeleton exists when a route
+  says it that is the outermost component of what is rendered, or above it,
+  and `vary` is the sum of what the routes from there down name. A level's
+  skeleton is named `#1/region/:slug`.
+
+### 20.3 What it measured
+
+The demo's region page, `vp preview`, Chrome, nothing fetched ahead:
+
+| Click                             | Level | Answer     | Shown after | Server CPU, Node |
+| --------------------------------- | ----- | ---------- | ----------- | ---------------- |
+| `/today` to a region's huts       | 0     | 4851 bytes | 370–380 ms  | 14.3 ms          |
+| The region's trails to its huts   | 1     | 1858 bytes | 376–383 ms  | 9.7 ms           |
+| Back to the trails, kept          | 1     | 1506 bytes | 7 ms        | none             |
+| Back to the trails, not kept      | 1     | 1506 bytes | 320 ms      | 10.3 ms          |
+| The trails from outside, not kept | 0     | 4469 bytes | 330 ms      | 15.8 ms          |
+
+The API's delay (350 and 300 ms) is most of every render, so a level is no
+faster to arrive. It is a third of the bytes and about a third less CPU, the
+outer component is not created again, and it can be kept where the page
+around it cannot.
+
+### 20.4 What broke on the way
+
+- **The example app's tabs inject their page** (`inject(TrailPage)`), which a
+  level render cannot give. The example keeps `<router-outlet />`, and the
+  guide quotes the demo's region page.
+- **A child route read its parent's `:slug` as undefined** in its resources:
+  `paramsInheritanceStrategy: 'always'` is needed for that.
+- **A skeleton at level 0 for the region's page** would have shown one
+  region's name for another, by the old rule. Found while writing the guide's
+  section on skeletons, and the reason for the rule above.
+- **A loader that drops arguments** (the demo's switch) got the root outlet's
+  fragment for a level. The browser now takes only an answer of the level it
+  asked for.
+
+### 20.5 Limits
+
+- An inner page cannot inject the component around it, or what that component
+  provides.
+- The routes above a level run on the server for each of its renders: guards,
+  resolvers, resources. A blocking resource above holds the level up.
+- A page load takes the root outlet's fragment. It is not put together by
+  level.
+- Named outlets are not levels.
+
+### 20.6 Checks
+
+- `apps/demos/platform-router-e2e/src/levels.spec.ts`, 17 tests: the level's
+  component alone, `404` and `400`, a level kept by itself, the skeleton of a
+  level and none for the page around it, the page around staying with what it
+  holds, an inner page in parts, kept and fetched ahead, an answer for another
+  level, a page load, back and forward, and a page's own `<router-outlet />`.
+  The whole suite, 60 tests.
+- The demo's dev server in headless Chrome, twice: every click on the region
+  pages with no element mismatched, the inner page hydrated, no dehydrated
+  view removed, the console empty. The older pages and the movie browser the
+  same.
+- A service in the `providers` of the region's route reaches an inner page
+  that is rendered alone, and `inject(RegionPage)` in it gives the `500`, the
+  log line and a browser render, with no second request. Both tried and taken
+  out again.
+
 ## Not verified / open
 
 - A redirect on the server that the browser's router does not make, a Trusted

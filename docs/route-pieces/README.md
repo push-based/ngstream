@@ -826,6 +826,13 @@ What is left of this document, in the order it is planned:
    switched in, no Angular runs when both are kept, and the shell goes out
    ahead of a page that waits. Section 19 of
    [`fragment-navigation.md`](../partial-html-updates/fragment-navigation.md).
-3. Pieces at deeper levels: an outlet below the root that takes a fragment, a
-   key and a lifetime per level, and a click that fetches only the levels that
-   change.
+3. ~~Pieces at deeper levels.~~ Built on 2026-12-28: a page can have a
+   `<platform-router-outlet />` of its own, the browser asks for the first
+   route level that changes, and the server renders that level's component
+   alone. A level has its own key, lifetime and skeleton. Section 20 of
+   [`fragment-navigation.md`](../partial-html-updates/fragment-navigation.md).
+
+Still open after these three: a page load put together level by level (it
+takes the root outlet's fragment whole), a level render with the pages above
+it constructed, for an inner page that injects the one around it, and a store
+that instances of a Worker share.
