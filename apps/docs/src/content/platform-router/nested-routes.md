@@ -74,6 +74,27 @@ navigation: `router.navigate(['huts'], { relativeTo: route, scroll: 'manual' })`
 A link that changes the page in the root outlet is best left as it is, so its
 page starts at the top.
 
+The window still moves when the inner page that comes in is shorter than the
+one that leaves. The document gets shorter, and a browser does not stay
+scrolled past its end: it moves the window up, to the top when the shorter page
+fits the window. No router does that, and none can prevent it. Give the place
+of the inner page the height of the tallest one:
+
+```html
+<div class="inner"><platform-router-outlet /></div>
+```
+
+```css
+.inner {
+  display: grid;
+  align-content: start;
+  min-block-size: 26rem;
+}
+```
+
+The demo's huts are up to 410 px tall and its trails 158 px, so it reserves
+26rem, and more on a phone, where the cards are in one column.
+
 ## What the browser asks for
 
 The router compares where it is with where the click leads, from the root
