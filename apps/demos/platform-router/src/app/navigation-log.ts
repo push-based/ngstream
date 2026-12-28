@@ -87,7 +87,11 @@ export class NavigationLog {
               ...describe(report, fragmentSwitch.on()),
               shownMs: Math.round(performance.now() - started),
               requests: null,
-              fragment: report.source === 'fragment' ? fragmentUrl(report.url) : null,
+              // A link cannot say which level it wants: the URL alone is the whole page.
+              fragment:
+                report.source === 'fragment' && report.level === undefined
+                  ? fragmentUrl(report.url)
+                  : null,
             };
       this.entries.update((entries) => [...entries, entry]);
 
@@ -146,14 +150,18 @@ function describe(
   switchedOn: boolean,
 ): Pick<LogEntry, 'source' | 'text'> {
   const described = describeSource(report, switchedOn);
-  return report.kept === undefined
-    ? described
-    : {
-        ...described,
-        text:
-          `${described.text} The server rendered nothing for it: it sent what it had kept ` +
-          `for this URL, ${report.kept} s old.`,
-      };
+  // A fragment for a page inside another: say so first, since it is why the
+  // page around it did not change.
+  const inside =
+    report.source === 'fragment' && report.level !== undefined
+      ? 'Only the page inside this one was asked for; the page around it stayed as it was. '
+      : '';
+  const kept =
+    report.kept === undefined
+      ? ''
+      : ` The server rendered nothing for it: it sent what it had kept for this URL, ` +
+        `${report.kept} s old.`;
+  return { ...described, text: `${inside}${described.text}${kept}` };
 }
 
 function describeSource(
@@ -169,11 +177,11 @@ function describeSource(
           `link was pointed at. The router showed it without asking again.`
         : report.speculated === 'content'
           ? `Fetched before the click. The route's skeleton was here, ${skeleton}, the same for ` +
-            `every trail, and the server had been asked for this trail before it was clicked. ` +
-            `The router waited for nothing.`
+            `every URL of the route, and the server had been asked for this page before it was ` +
+            `clicked. The router waited for nothing.`
           : `The route's skeleton was here before the click, ${skeleton}, the same for every ` +
-            `trail, so the router showed it without waiting for the server. The trail itself ` +
-            `was asked for with the click, and streamed into the skeleton.`,
+            `URL of the route, so the router showed it without waiting for the server. The page ` +
+            `itself was asked for with the click, and streamed into the skeleton.`,
     };
   }
   if (report.source === 'fragment') {
@@ -259,9 +267,12 @@ function describeSource(
           @for (skeleton of held().skeletons; track skeleton) {
             <li><span class="tag tag--fragment">skeleton</span><code>{{ skeleton }}</code></li>
           }
-          @for (page of held().pages; track page.url) {
+          @for (page of held().pages; track page.url + ' ' + page.level) {
             <li>
               <span class="tag tag--document">{{ page.state }}</span><code>{{ page.url }}</code>
+              @if (page.level) {
+                <span class="hint">inner page</span>
+              }
             </li>
           }
         </ul>

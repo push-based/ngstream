@@ -58,8 +58,82 @@ export interface TodayResponse {
   answeredBy: AnsweredBy;
 }
 
+/** A part of the mountains, with a page of its own: see `REGIONS`. */
+export interface Region {
+  /** What its URL has: `/region/<slug>`. */
+  slug: string;
+  name: string;
+  about: string;
+}
+
+export interface RegionTrailsResponse {
+  trails: TrailSummary[];
+  answeredBy: AnsweredBy;
+}
+
+export interface Hut {
+  name: string;
+  altitudeM: number;
+  beds: number;
+  /** How many of them are free tonight: this is what changes by the hour. */
+  bedsFree: number;
+}
+
+export interface HutsResponse {
+  huts: Hut[];
+  answeredBy: AnsweredBy;
+}
+
 /** How long each endpoint takes, in milliseconds: on the server and in the browser alike. */
-export const DELAYS = { trails: 150, trail: 250, reports: 600, today: 400 } as const;
+export const DELAYS = {
+  trails: 150,
+  trail: 250,
+  reports: 600,
+  today: 400,
+  regionTrails: 300,
+  huts: 350,
+} as const;
+
+/**
+ * The regions. Not behind the API: a region's page needs its name the moment
+ * it is created, and the same on the server and in the browser.
+ */
+export const REGIONS: readonly Region[] = [
+  {
+    slug: 'north-range',
+    name: 'North range',
+    about: 'The high ground: two long days above the tree line, and the only glacier in view.',
+  },
+  {
+    slug: 'foothills',
+    name: 'Foothills',
+    about: 'Villages, meadows and streams. Every walk here ends near a bus stop.',
+  },
+  {
+    slug: 'east-wall',
+    name: 'East wall',
+    about: 'One face of rock, with steps cut into it. For dry days and steady feet.',
+  },
+  {
+    slug: 'lowlands',
+    name: 'Lowlands',
+    about: 'Reed beds and open water, flat all the way, and best early in the day.',
+  },
+];
+
+const HUTS: Record<string, Hut[]> = {
+  'north-range': [
+    { name: 'Saddle Hut', altitudeM: 2140, beds: 36, bedsFree: 4 },
+    { name: 'Tarn Bivouac', altitudeM: 2410, beds: 8, bedsFree: 0 },
+    { name: 'Glacier View Lodge', altitudeM: 1890, beds: 52, bedsFree: 17 },
+  ],
+  foothills: [
+    { name: 'Mill House', altitudeM: 640, beds: 24, bedsFree: 9 },
+    { name: 'Spring Barn', altitudeM: 910, beds: 14, bedsFree: 2 },
+  ],
+  'east-wall': [{ name: 'Wall Foot Refuge', altitudeM: 1320, beds: 18, bedsFree: 0 }],
+  lowlands: [],
+};
 
 const TRAILS: Trail[] = [
   {
@@ -156,6 +230,8 @@ const REPORTS: TrailReport[] = [
  *   GET /api/trails/<id>          one trail
  *   GET /api/trails/<id>/reports  what walkers said about it, slowest of them
  *   GET /api/today                which trails are open today
+ *   GET /api/regions/<slug>/trails  the trails of one region
+ *   GET /api/regions/<slug>/huts    its huts, and the beds that are free tonight
  *
  * Requests still go through `HttpClient` and its interceptors, so the transfer
  * cache stores them exactly as it would for a real API.
@@ -188,6 +264,19 @@ export class DemoBackend implements HttpBackend {
       timer(delayMs).pipe(
         map(() => new HttpResponse({ status, url: request.urlWithParams, body })),
       );
+
+    if (path.startsWith('/api/regions/')) {
+      const [slug, what] = path.slice('/api/regions/'.length).split('/');
+      const region = REGIONS.find((one) => one.slug === slug);
+      if (what === 'huts') {
+        const huts = HUTS[slug ?? ''] ?? [];
+        return answer(DELAYS.huts, { huts, answeredBy } satisfies HutsResponse);
+      }
+      const trails = TRAILS.filter((trail) => trail.region === region?.name).map(
+        ({ id, name, region: of, km }) => ({ id, name, region: of, km }),
+      );
+      return answer(DELAYS.regionTrails, { trails, answeredBy } satisfies RegionTrailsResponse);
+    }
 
     if (path === '/api/today') {
       const trails = TRAILS.map(({ id, name, region, km }, index) => ({

@@ -1,6 +1,12 @@
 import type { Routes } from '@angular/router';
 import { routeCache, routeSkeleton } from '@push-based/ngstream-platform-router';
-import { catalogResources, todayResources, trailResources } from './trail-resources';
+import {
+  catalogResources,
+  regionHutsResources,
+  regionTrailsResources,
+  todayResources,
+  trailResources,
+} from './trail-resources';
 
 /**
  * How long the server keeps what it rendered for a URL, in seconds. The trails
@@ -36,6 +42,46 @@ export const routes: Routes = [
     // The one page the router waits for, and the one the server does not keep:
     // what is open changes by the hour.
     resources: todayResources,
+  },
+  {
+    // A page with pages inside it: its own `<platform-router-outlet />` shows
+    // one of the routes below. A click between those two keeps this page, and
+    // the server renders the inner one alone.
+    path: 'region/:slug',
+    title: `A region${DEMO}`,
+    loadComponent: () => import('./pages/region').then((m) => m.RegionPage),
+    data: routeCache({ maxAge: KEPT_FOR }),
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/region-trails').then((m) => m.RegionTrails),
+        resources: regionTrailsResources,
+        // With a skeleton, as a page of the root outlet can have, and kept for
+        // longer than the page around it: a fragment for this level alone is
+        // kept for as long as this route says.
+        data: { ...routeSkeleton(), ...routeCache({ maxAge: 5 * KEPT_FOR }) },
+      },
+      {
+        path: 'huts',
+        title: `Huts of a region${DEMO}`,
+        loadComponent: () => import('./pages/region-huts').then((m) => m.RegionHuts),
+        // Not kept: the beds that are free change by the hour. The page around
+        // it is, which does not matter to a fragment for this level alone.
+        resources: regionHutsResources,
+      },
+    ],
+  },
+  {
+    // Not in the menu. A page whose inner outlet is Angular's own
+    // `<router-outlet />`, as in an application that takes up the platform
+    // router one outlet at a time: the browser renders what goes in there.
+    path: 'plain',
+    title: `A plain outlet${DEMO}`,
+    loadComponent: () => import('./pages/plain').then((m) => m.PlainPage),
+    children: [
+      { path: '', loadComponent: () => import('./pages/plain').then((m) => m.PlainFirst) },
+      { path: 'second', loadComponent: () => import('./pages/plain').then((m) => m.PlainSecond) },
+    ],
   },
   {
     path: 'how',

@@ -2,7 +2,14 @@ import { httpResource } from '@angular/common/http';
 import { computed, inject } from '@angular/core';
 import { ActivatedRoute, type ResourceContext, nonBlocking } from '@angular/router';
 import { transferResources } from '@push-based/ngstream-platform-router';
-import type { ReportsResponse, TodayResponse, TrailResponse, TrailsResponse } from './demo-backend';
+import type {
+  HutsResponse,
+  RegionTrailsResponse,
+  ReportsResponse,
+  TodayResponse,
+  TrailResponse,
+  TrailsResponse,
+} from './demo-backend';
 
 /**
  * What the catalogue's route loads. `nonBlocking()`: the router shows the page
@@ -40,6 +47,30 @@ export function trailResources({ params }: ResourceContext) {
 export const todayResources = transferResources(() => ({
   today: httpResource<TodayResponse>(() => '/api/today'),
 }));
+
+/**
+ * What the page inside a region's page loads when it lists the trails. It does
+ * not hold the navigation up, so this route has a skeleton too. `slug` is the
+ * parameter of the route above: the router passes it down (see
+ * `paramsInheritanceStrategy` in `app.config.ts`).
+ */
+export function regionTrailsResources({ params }: ResourceContext) {
+  const slug = computed(() => params()['slug'] as string);
+  return {
+    trails: nonBlocking(httpResource<RegionTrailsResponse>(() => `/api/regions/${slug()}/trails`)),
+  };
+}
+
+/**
+ * What the page inside a region's page loads when it lists the huts. The
+ * router waits for it, as it does for `todayResources`.
+ */
+export const regionHutsResources = transferResources(({ params }: ResourceContext) => {
+  const slug = computed(() => params()['slug'] as string);
+  return {
+    huts: httpResource<HutsResponse>(() => `/api/regions/${slug()}/huts`),
+  };
+});
 
 /**
  * A route's resources, for its page. The router binds the ones it waits for to

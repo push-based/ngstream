@@ -45,6 +45,13 @@ const REPO = 'https://github.com/push-based/ngstream';
           <a routerLink="/today" routerLinkActive ariaCurrentWhenActive="page" [speculate]="ahead()"
             >Today</a
           >
+          <a
+            routerLink="/region/north-range"
+            routerLinkActive
+            ariaCurrentWhenActive="page"
+            [speculate]="ahead()"
+            >Regions</a
+          >
           <a routerLink="/how" routerLinkActive ariaCurrentWhenActive="page" [speculate]="ahead()"
             >How it works</a
           >
