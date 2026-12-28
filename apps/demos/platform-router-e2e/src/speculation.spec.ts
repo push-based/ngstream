@@ -294,6 +294,34 @@ test.describe('a link that says when', () => {
   });
 });
 
+test.describe('where nothing can hover, as on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('a link that says hover is fetched when it is in view', async ({ page }) => {
+    const fragments = watchFragments(page);
+    await open(page, '/');
+    expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+    await expect(held(page).filter({ hasText: 'skeleton' })).toHaveCount(1);
+    const link = main(page).getByRole('link', { name: 'Cold Spring, on hover' });
+    await link.scrollIntoViewIfNeeded();
+
+    // Nobody pointed at it.
+    await expect(held(page).filter({ hasText: '/trail/6?fetched=on-hover' })).toContainText(
+      'ready',
+    );
+    // What says `never` still waits for its click.
+    expect(asked(fragments, 'content')).not.toContain('/trail/6?fetched=on-click');
+    const before = fragments.length;
+
+    await link.tap();
+
+    await expect(title(page)).toHaveText('Cold Spring Traverse');
+    await expect(log(page).first()).toContainText('Fetched before the click');
+    // The finger asked for nothing, and gave nothing up.
+    expect(fragments.slice(before)).toEqual([]);
+  });
+});
+
 test.describe('a visitor who asked to save data', () => {
   test('has nothing fetched ahead', async ({ page }) => {
     await page.addInitScript(() => {

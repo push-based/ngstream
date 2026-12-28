@@ -17,6 +17,13 @@ export interface PlatformRouterOptions {
    */
   speculate?: SpeculateChoice;
   /**
+   * What `hover` comes to where nothing can hover, as on a phone or a tablet:
+   * `visible` fetches for such a link when it is in view, `never` leaves it
+   * at the click. A touch is not a hover: it comes with the click, or with a
+   * scroll. Default: `visible`.
+   */
+  speculateWithoutHover?: 'visible' | 'never';
+  /**
    * How many pages are rendered ahead at once. A link that asks while that
    * many are on their way waits for one of them to finish. A skeleton does not
    * count: there is one for a route. Default: 4.

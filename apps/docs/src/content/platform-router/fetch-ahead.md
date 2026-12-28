@@ -191,6 +191,9 @@ Each takes one of three moments:
 | `'hover'`   | When the pointer reaches the link, or the keyboard's focus does |
 | `'never'`   | Not before the click                                            |
 
+On a phone or a tablet nothing can hover, and `'hover'` is taken as
+`'visible'` there: see [Where nothing can hover](#where-nothing-can-hover).
+
 Or an object, to say it for each half, and for how long a page may be used:
 
 ```ts
@@ -258,6 +261,50 @@ providePlatformRouter({
 
 A link that asks while that many pages are on their way waits for its turn. A
 click does not wait: its page is asked for at once.
+
+### Where nothing can hover
+
+A finger does not hover. It touches a link about 100 ms before the click, and
+it touches one just as well to scroll the page. So on a device whose main
+pointer cannot hover, a link that says `'hover'` has its page fetched when the
+link is in view, as if it said `'visible'`. Nothing changes for a mouse.
+
+A menu that is out of view until it is opened then needs nothing more. In the
+movies app the menu is always in view on a wide window, so its links say
+`'hover'`. On a phone the menu slides in, and the lists behind its links are
+fetched when it opens:
+
+```html title="src/app/app-shell/app-shell.component.html"
+<a
+  class="navigation--link"
+  [routerLink]="['/list', 'category', 'popular']"
+  routerLinkActive="active"
+  speculate="hover"
+  ariaCurrentWhenActive="page"
+>
+  …
+</a>
+```
+
+A closed menu counts as out of view when it is moved off the screen or has
+`display: none`. One that is only transparent, or behind something, is in
+view: an `IntersectionObserver` does not look at what covers a link.
+
+More links are fetched for on a phone that way than on a desktop. Leave such
+links at the click instead with:
+
+```ts title="src/app/app.config.ts"
+providePlatformRouter({ speculateWithoutHover: 'never' }),
+```
+
+| `speculateWithoutHover`  | A link that says `'hover'`, where nothing can hover |
+| ------------------------ | --------------------------------------------------- |
+| `'visible'`, the default | Has its page fetched when it is in view             |
+| `'never'`                | Has it fetched with the click                       |
+
+The browser says which kind of device it is with the media query
+`(hover: none), (pointer: coarse)`. A laptop with a touch screen has a mouse as
+its main pointer and is not one of them.
 
 ## Keep data fresh
 

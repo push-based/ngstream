@@ -2414,6 +2414,53 @@ fetching ahead.
   the rest created.
 - Not run: a browser other than Chrome, and a real phone.
 
+## 23. Fetching ahead where nothing can hover
+
+Asked on 2026-12-28: the movie browser's menu should fetch its pages when it
+is opened, and on a phone everything should be fetched when it is in view.
+
+### 23.1 What was there
+
+A walk through the live movie browser at 390x780 with touch events, and at
+1440x900 with a mouse that rests on a link for 150 ms before the click:
+
+| Link                                            | Says      | Mouse                    | Touch                                                            |
+| ----------------------------------------------- | --------- | ------------------------ | ---------------------------------------------------------------- |
+| A poster on a list, a cast member, a genre chip | `visible` | here before the click    | here before the click                                            |
+| The menu, from a movie's page                   | `hover`   | asked for at the hover   | asked for at the touch, 90 ms before the click                   |
+| A movie's tabs, a "More like this" poster       | `hover`   | asked for at the hover   | asked for at the touch, given up, asked for again with the click |
+| The menu, from a list                           | `hover`   | never: the route is kept | never: the route is kept                                         |
+
+Opening the menu on a phone asked for nothing. A page that was fetched ahead
+was still used 45 s and 120 s later: the server keeps a movie for 30 minutes
+and says so, and the browser keeps it as long.
+
+The request that was given up is `pointerenter` and `pointerleave`: a finger
+fires the first when it comes down and the second when it is lifted, before
+the click. A scroll that starts on a link did the same.
+
+### 23.2 What was done
+
+- Where the media query `(hover: none), (pointer: coarse)` matches, what is
+  due at `hover` is due when the link is seen. `speculateWithoutHover: 'never'`
+  in `providePlatformRouter()` leaves it at the click.
+- `pointerenter` from a touch is not a hover any more.
+- The movie browser keeps 40 pages (`speculateKept`), not 20: a phone's open
+  menu shows about thirteen links over the posters of the list behind it.
+
+The closed menu is moved off the screen (`translateX(-100%)`) and its content
+is skipped (`content-visibility: auto`), so its links are out of view until it
+opens, and nothing else was needed for "when the menu opens".
+
+### 23.3 What it measures now
+
+The same walk against `vp preview`, 390x780 with touch: opening the menu on a
+movie's page asks for the list's skeleton and, three at a time, the lists
+behind the links in view; a tap on one asks for nothing more. The tabs and the
+"More like this" posters are here before the tap. No request is given up.
+
+The last row of the table is section 24.
+
 ## Not verified / open
 
 - A redirect on the server that the browser's router does not make, a Trusted

@@ -24,7 +24,8 @@ import { type movieSimilarResources, recommendationsRequest } from './movie-deta
         <!--
           \`speculate="hover"\`: twenty posters are in view at once, and each
           leads to a page the server would render. One is fetched when its
-          poster is pointed at.
+          poster is pointed at. A phone shows a few at a time and nothing
+          can hover there: those are fetched while they are in view.
         -->
         <ui-movie-list
           (paginate)="moreLikeThis.loadNext()"

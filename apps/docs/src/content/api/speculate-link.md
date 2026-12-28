@@ -24,6 +24,11 @@ It has the page a link leads to fetched ahead of the click. It goes on a
 | It leaves the view, or is removed         | A page that is still on its way, and that no other link wants, is given up    |
 | It is clicked                             | The router navigates. The platform router takes what is there for the URL     |
 
+A touch does not count as the pointer reaching a link: it comes with the click,
+or with a scroll. Where nothing can hover, as on a phone, what is due at
+`'hover'` is fetched when the link has been in view, unless the app says
+[`speculateWithoutHover: 'never'`](provide-platform-router.md).
+
 One `IntersectionObserver` serves every link in the app.
 
 ## Good to know

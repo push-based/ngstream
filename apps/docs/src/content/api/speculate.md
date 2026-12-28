@@ -101,6 +101,10 @@ So a route can say `{ content: 'hover' }` and leave the skeleton to the app.
   whole fragment is fetched, and `skeleton` is not used.
 - **`'hover'` includes what is due at `'visible'`.** A link that is pointed at
   before it was seen long enough has both fetched then.
+- **`'hover'` is `'visible'` where nothing can hover.** On a phone or a tablet
+  a link that says `'hover'` is fetched for when it is in view.
+  [`speculateWithoutHover: 'never'`](provide-platform-router.md) leaves it at
+  the click instead.
 - **`maxAge: 0` keeps nothing.** The content is fetched with every click.
 
 ## See also
