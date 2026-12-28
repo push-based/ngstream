@@ -110,7 +110,7 @@ resource that is not `nonBlocking()`. Then the shell is sent ahead of it:
   URL waits for its page, because a URL can turn out to have none: it
   redirects, or no route matches. After that the server knows.
 
-In the demo, `/today` is such a page. Its route's resource holds the navigation
+In the example app, `/today` is such a page. Its route's resource holds the navigation
 up for 400 ms:
 
 <!-- code ../../../../demos/platform-router-full/src/app/trail-resources.ts -->
@@ -250,7 +250,7 @@ empty outlet, and the browser renders the route when it hydrates.
 - **A document is `no-store`.** It is put together for each request. What is
   kept is its two pieces.
 - **A page load with nothing kept is two renders**, the shell and the page,
-  where it was one. In the demo the shell takes about 20 ms, once every five
+  where it was one. In the example app the shell takes about 20 ms, once every five
   minutes.
 - **The shell's render gets no request.** Like every render of
   `createPlatformRouterHandler()`, it cannot read a cookie or a header.

@@ -170,7 +170,7 @@ Or leave that page to the browser, with
 outlet a `<router-outlet />`.
 
 To read a parameter of a route above in a route's `resources`, turn on
-`paramsInheritanceStrategy`, as the demo does for the region's `slug`:
+`paramsInheritanceStrategy`, as the example app does for the region's `slug`:
 
 ```ts title="src/app/app.config.ts"
 provideRouter(platformRoutes(routes), withRouterConfig({ paramsInheritanceStrategy: 'always' }));
