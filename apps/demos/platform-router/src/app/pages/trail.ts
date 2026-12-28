@@ -1,31 +1,37 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { map, startWith, switchMap } from 'rxjs';
-import type { ReportsResponse, TrailResponse } from '../demo-backend';
+import { map } from 'rxjs';
+import { SpeculateLink } from '@push-based/ngstream-platform-router';
+import { routeResources, type trailResources } from '../trail-resources';
+import { ReportsSkeleton, TrailSkeleton } from './skeletons';
 
 /**
- * One trail. Its data comes from two requests of different speed, and the
- * slower one fills a `@defer` block nested in the page's own: a fragment for a
- * page like this comes in three parts, the component with what the outer block
- * shows meanwhile, then each block with the response it was rendered from.
+ * One trail. Its data is the route's: two resources of different speed (see
+ * `trailResources`), and the slower one fills a `@defer` block nested in the
+ * page's own. Each block has a `@placeholder`, which is what the server sends
+ * while the block's resource loads: a fragment for a page like this comes in
+ * three parts, the component with its placeholder, then each block with the
+ * response it was rendered from.
  *
- * The component follows the route's `id`, so the link to the next trail keeps
- * it: the router reuses the route, and no fragment is fetched.
+ * The first of those parts is the same for every trail. The route says so
+ * with `routeSkeleton()`, and a browser that has it shows it the moment a link
+ * to any trail is clicked.
+ *
+ * The link to the next trail keeps the component: the router reuses the
+ * route, the resources load the next trail in the browser, and no fragment is
+ * fetched.
  */
 @Component({
   selector: 'demo-trail',
-  imports: [RouterLink],
+  imports: [RouterLink, SpeculateLink, TrailSkeleton, ReportsSkeleton],
   styleUrl: './trail.css',
   template: `
-    @defer (on immediate; hydrate when trail() !== undefined) {
-      @let loaded = trail();
+    @defer (on immediate; hydrate when trail.hasValue()) {
+      @let loaded = trail.hasValue() ? trail.value() : undefined;
       @if (loaded === undefined) {
-        <div class="placeholder">
-          <span class="loader" aria-hidden="true"></span>
-          <p>This trail is on its way.</p>
-        </div>
+        <!-- Between two trails: the route is kept, and the browser loads the next one. -->
+        <demo-trail-skeleton />
       } @else if (loaded === null) {
         <header class="intro">
           <h1 class="text-hero-title">No such trail</h1>
@@ -73,18 +79,16 @@ import type { ReportsResponse, TrailResponse } from '../demo-backend';
           </p>
         </section>
 
-        <section class="part" aria-labelledby="reports-title">
+        <section class="part" aria-label="Trail reports">
           <!-- The whole section, the tag included: all of it depends on the slower response. -->
-          @defer (on immediate; hydrate when reports()) {
-            <div class="part-head">
-              <h2 id="reports-title" class="text-section-title">Trail reports</h2>
-              @if (reports(); as list) {
+          @defer (on immediate; hydrate when reports.hasValue()) {
+            @if (reports.hasValue() ? reports.value() : undefined; as list) {
+              <div class="part-head">
+                <h2 class="text-section-title">Trail reports</h2>
                 <span [class]="'tag tag--' + list.answeredBy">
                   data from the {{ list.answeredBy }}
                 </span>
-              }
-            </div>
-            @if (reports(); as list) {
+              </div>
               <ul class="reports">
                 @for (report of list.reports; track report.author) {
                   <li class="box">
@@ -94,47 +98,36 @@ import type { ReportsResponse, TrailResponse } from '../demo-backend';
                 }
               </ul>
             } @else {
-              <div class="placeholder">
-                <span class="loader" aria-hidden="true"></span>
-                <p>The reports are on their way.</p>
-              </div>
+              <demo-reports-skeleton />
             }
+          } @placeholder {
+            <demo-reports-skeleton />
           }
         </section>
 
         <nav class="onward" aria-label="More trails">
-          <a class="pb-btn pb-btn-ghost" routerLink="/">All trails</a>
-          <a class="pb-btn pb-btn-ghost" [routerLink]="['/trail', loaded.next.id]">
+          <!-- Both say \`speculate\`. The list is fetched while its link is in view. The
+               next trail is not: its link keeps this page, which the browser renders. -->
+          <a class="pb-btn pb-btn-ghost" routerLink="/" speculate>All trails</a>
+          <a class="pb-btn pb-btn-ghost" [routerLink]="['/trail', loaded.next.id]" speculate>
             Next: {{ loaded.next.name }}
           </a>
         </nav>
       }
+    } @placeholder {
+      <demo-trail-skeleton />
     }
   `,
 })
 export class TrailPage {
-  private readonly http = inject(HttpClient);
-  private readonly id$ = inject(ActivatedRoute).paramMap.pipe(
-    map((params) => params.get('id') ?? ''),
-  );
-  private readonly id = toSignal(this.id$, { initialValue: '' });
+  private readonly resources = routeResources<typeof trailResources>();
+  protected readonly trail = this.resources.trail;
+  protected readonly reports = this.resources.reports;
 
-  /** Undefined while it loads, null for an id there is no trail for. */
-  protected readonly trail = toSignal(
-    this.id$.pipe(
-      switchMap((id) =>
-        this.http.get<TrailResponse | null>(`/api/trails/${id}`).pipe(startWith(undefined)),
-      ),
-    ),
+  private readonly id = toSignal(
+    inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id') ?? '')),
+    { initialValue: '' },
   );
-  protected readonly reports = toSignal(
-    this.id$.pipe(
-      switchMap((id) =>
-        this.http.get<ReportsResponse | null>(`/api/trails/${id}/reports`).pipe(startWith(null)),
-      ),
-    ),
-  );
-
   private readonly savedIds = signal<ReadonlySet<string>>(new Set());
   protected readonly saved = computed(() => this.savedIds().has(this.id()));
   protected readonly savedCount = computed(() => this.savedIds().size);

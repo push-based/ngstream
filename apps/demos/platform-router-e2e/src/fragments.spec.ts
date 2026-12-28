@@ -11,10 +11,15 @@ import {
   test,
   title,
   watchFragments,
+  withoutFetchingAhead,
 } from './demo';
 
 const FROM_SERVER = 'data from the server';
 const FROM_BROWSER = 'data from the browser';
+
+// What a click does by itself. The demo's links also fetch their pages ahead
+// of it: `speculation.spec.ts`.
+test.beforeEach(({ page }) => withoutFetchingAhead(page));
 
 test.describe('a page load', () => {
   test('is a streamed document that Angular hydrates', async ({ page }) => {

@@ -1,7 +1,8 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { PlatformRouterOutlet } from '@push-based/ngstream-platform-router';
+import { PlatformRouterOutlet, SpeculateLink } from '@push-based/ngstream-platform-router';
+import { FragmentSwitch } from './fragment-switch';
 // `?no-inline`: Vite would inline an asset this small as a data: URI, which NgOptimizedImage rejects.
 import logo from '@ngstream/press-kit/symbol/ngstream-symbol.svg?no-inline';
 import { NavigationLogPanel } from './navigation-log';
@@ -20,6 +21,7 @@ const REPO = 'https://github.com/push-based/ngstream';
     RouterLink,
     RouterLinkActive,
     PlatformRouterOutlet,
+    SpeculateLink,
     NavigationLogPanel,
   ],
   template: `
@@ -31,14 +33,18 @@ const REPO = 'https://github.com/push-based/ngstream';
           NgStream <span>platform router</span>
         </a>
         <nav class="top-nav text-link-mono" aria-label="Pages">
+          <!-- A menu is always in view: its pages are fetched when a link is pointed at. -->
           <a
             routerLink="/"
             routerLinkActive
             ariaCurrentWhenActive="page"
             [routerLinkActiveOptions]="{ exact: true }"
+            [speculate]="ahead()"
             >Trails</a
           >
-          <a routerLink="/how" routerLinkActive ariaCurrentWhenActive="page">How it works</a>
+          <a routerLink="/how" routerLinkActive ariaCurrentWhenActive="page" [speculate]="ahead()"
+            >How it works</a
+          >
           <a [href]="repo">Source</a>
         </nav>
       </div>
@@ -70,5 +76,7 @@ export class App {
   protected readonly logo = logo;
 
   private readonly router = inject(Router);
+  private readonly switches = inject(FragmentSwitch);
+  protected readonly ahead = (): 'hover' | 'never' => (this.switches.ahead() ? 'hover' : 'never');
   protected readonly navigating = computed(() => this.router.currentNavigation() !== null);
 }

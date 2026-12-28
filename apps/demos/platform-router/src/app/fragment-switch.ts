@@ -1,18 +1,37 @@
 import { Service, inject, signal } from '@angular/core';
-import { type FragmentLoader, fetchFragment } from '@push-based/ngstream-platform-router';
+import {
+  type FragmentLoader,
+  type FragmentPartsLoader,
+  fetchFragment,
+  fetchFragmentParts,
+} from '@push-based/ngstream-platform-router';
 
 /**
- * The demo's switch: with fragments off, the browser renders every page
- * itself, the way an Angular app does without them. Flip it and repeat a
- * navigation to compare.
+ * The demo's switches. With fragments off, the browser renders every page
+ * itself, the way an Angular app does without them. With fetching ahead off,
+ * a fragment is asked for when a link is clicked, and not before. Flip one
+ * and repeat a navigation to compare.
  */
 @Service()
 export class FragmentSwitch {
   readonly on = signal(true);
+  /** Whether the links fetch their pages ahead of a click. */
+  readonly ahead = signal(true);
 }
 
 /** `FRAGMENT_LOADER` for the demo: the library's own, behind the switch. */
 export function switchedFragmentLoader(): FragmentLoader {
   const fragments = inject(FragmentSwitch);
   return async (url, signal) => (fragments.on() ? fetchFragment(url, signal) : null);
+}
+
+/** `FRAGMENT_PARTS_LOADER` for the demo, behind the same switch. */
+export function switchedFragmentPartsLoader(): FragmentPartsLoader {
+  const fragments = inject(FragmentSwitch);
+  return {
+    skeleton: async (url, key, signal) =>
+      fragments.on() ? fetchFragmentParts.skeleton(url, key, signal) : null,
+    content: async (url, signal, request) =>
+      fragments.on() ? fetchFragmentParts.content(url, signal, request) : null,
+  };
 }
