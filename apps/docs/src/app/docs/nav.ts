@@ -375,6 +375,15 @@ export const DOCS: DocSection[] = [
           },
           {
             dir: 'platform-router',
+            slug: 'fetch-ahead',
+            title: 'Fetch pages ahead',
+            headline: 'Skeletons and pages fetched ahead of the click',
+            description:
+              "A route's skeleton is fetched once and shown the moment a link is clicked, and the links in view have their pages rendered ahead: routeSkeleton(), speculate and what each costs.",
+            load: () => import('../../content/platform-router/fetch-ahead.md'),
+          },
+          {
+            dir: 'platform-router',
             slug: 'how-it-works',
             title: 'How a navigation works',
             headline: 'One navigation through the platform router, step by step',
@@ -464,6 +473,38 @@ export const DOCS: DocSection[] = [
           },
           {
             dir: 'api',
+            slug: 'route-skeleton',
+            title: 'routeSkeleton()',
+            description:
+              'Says of a route that what its page shows while its data loads is the same for every URL, so the browser can keep it and show it the moment a link is clicked.',
+            load: () => import('../../content/api/route-skeleton.md'),
+          },
+          {
+            dir: 'api',
+            slug: 'speculate',
+            title: 'speculate()',
+            description:
+              'Says when the links that lead to a route have their page fetched ahead of the click: in view, on hover or never, for the skeleton and the content each.',
+            load: () => import('../../content/api/speculate.md'),
+          },
+          {
+            dir: 'api',
+            slug: 'speculate-link',
+            title: 'SpeculateLink',
+            description:
+              'The speculate attribute for a routerLink: the page the link leads to is fetched while the link is in view, or when it is pointed at.',
+            load: () => import('../../content/api/speculate-link.md'),
+          },
+          {
+            dir: 'api',
+            slug: 'speculation',
+            title: 'SPECULATION',
+            description:
+              'What was fetched ahead of a click. Fetch a page from code, drop what is out of date, and read what is held.',
+            load: () => import('../../content/api/speculation.md'),
+          },
+          {
+            dir: 'api',
             slug: 'transfer-resources',
             title: 'transferResources()',
             description:
@@ -491,8 +532,16 @@ export const DOCS: DocSection[] = [
             slug: 'fragment-loader',
             title: 'FRAGMENT_LOADER',
             description:
-              'The function that fetches a fragment. Provide your own to answer from a prefetch or a cache, or to have none for some pages.',
+              'The function that fetches a fragment. Provide your own to answer from a cache, or to have none for some pages.',
             load: () => import('../../content/api/fragment-loader.md'),
+          },
+          {
+            dir: 'api',
+            slug: 'fragment-parts-loader',
+            title: 'FRAGMENT_PARTS_LOADER',
+            description:
+              'How the two halves of a fragment are fetched, the skeleton and the content. Provide your own to send them another way, or to turn skeletons off.',
+            load: () => import('../../content/api/fragment-parts-loader.md'),
           },
           {
             dir: 'api',
@@ -583,6 +632,20 @@ export const DOCS: DocSection[] = [
             description:
               'What has to be kept besides the HTML, the three kinds of key that were tried, what each one saved, and where it is going.',
             load: () => import('../../content/caching/design.md'),
+          },
+        ],
+      },
+      {
+        title: 'Research',
+        pages: [
+          {
+            dir: 'caching',
+            slug: 'route-pieces',
+            title: 'Route pieces',
+            headline: 'Route pieces: a page kept and rendered a level at a time',
+            description:
+              'Research, not in a package: each level of a route kept under what it depends on, rendered on its own when it is missing, sent in any order and hydrated as one page.',
+            load: () => import('../../content/caching/route-pieces.md'),
           },
         ],
       },

@@ -74,6 +74,13 @@ contentful paint at 60 ms, Angular attached at 62 ms, last chunk at 122 ms,
 and everything hydrated by 142 ms. Every chunk lands before the shell has
 finished hydrating, so the blocks hydrate straight after it.
 
+> [!NOTE]
+> This page load was recorded before the movie browser's loading states became
+> skeletons and its pages took their data from route resources. The steps, the
+> order of the chunks and how each block hydrates are the same today. The
+> placeholder markup is not: where the mockups say `div.loader`, the page now
+> sends a skeleton in the shape of what is coming, and the sizes differ.
+
 In the mockups below, each region is labelled with its state:
 
 - **not sent**: the document has only the block's anchor comment, nothing in front of it

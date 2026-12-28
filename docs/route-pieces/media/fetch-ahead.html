@@ -1,0 +1,1265 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fetching ahead: one skeleton for a route, the content for each link</title>
+    <!--
+      A drawing that plays: a list of four links to trails, the browser's store of what was
+      fetched ahead, the server and its API. The links come into view, two clicks follow.
+      The times are the ones measured in the demo (apps/demos/platform-router) in Chrome,
+      with every request held back for 150 ms on its way to the server; a second of the drawing is
+      150 ms of the page. Every frame is a function of the time alone, so it can be
+      scrubbed, and recorded a frame at a time:
+        node ../spike/record-video.mjs "$PWD/fetch-ahead.html"
+      Open with ?record for the bare stage, as the recorder does.
+    -->
+    <style>
+      :root {
+        --skeleton: #697586;
+        --skeleton-mid: #cdd5df;
+        --skeleton-bg: #eef2f6;
+        --trail: #2563eb;
+        --trail-mid: #bfdbfe;
+        --trail-bg: #eff6ff;
+        --reports: #d97706;
+        --reports-mid: #fde68a;
+        --reports-bg: #fffbeb;
+        --reports-ink: #b45309;
+        --ask: #7839ee;
+        --ask-bg: #f5f3ff;
+        --hit: #16a34a;
+        --hit-bg: #f0fdf4;
+        --ink: #121926;
+        --muted: #4b5565;
+        --faint: #697586;
+        --line: #cdd5df;
+        --soft: #eef2f6;
+        --stage: #f8fafc;
+        --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--stage);
+        color: var(--ink);
+        font:
+          14px/1.4 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      #fit {
+        position: relative;
+        width: 100%;
+        max-width: 1280px;
+        aspect-ratio: 16 / 9;
+        margin: 0 auto;
+        overflow: hidden;
+      }
+      #stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1280px;
+        height: 720px;
+        transform-origin: 0 0;
+        background: var(--stage);
+        overflow: hidden;
+      }
+      /* Everything in the stage is placed by hand. No weight, so any rule below can say otherwise. */
+      :where(#stage) * {
+        position: absolute;
+      }
+
+      #head-n {
+        left: 36px;
+        top: 22px;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+      #head-text {
+        left: 36px;
+        top: 60px;
+        width: 1208px;
+        font-size: 16px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      #head-text b {
+        position: static;
+        color: var(--ink);
+      }
+      #legend {
+        right: 36px;
+        top: 30px;
+        display: flex;
+        gap: 18px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      #legend span {
+        position: static;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #legend i {
+        position: static;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+      }
+
+      .box {
+        background: #fff;
+        border: 1.5px solid var(--line);
+        border-radius: 12px;
+      }
+      .box.on {
+        border-color: var(--ink);
+        box-shadow: 0 4px 18px rgba(18, 25, 38, 0.1);
+      }
+      .box.idle {
+        background: transparent;
+        border-style: dashed;
+      }
+      .box > .bt {
+        left: 14px;
+        top: 10px;
+        font: 600 11px/1 var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--faint);
+        white-space: nowrap;
+      }
+      .box > .bs {
+        right: 14px;
+        top: 9px;
+        font-size: 12px;
+        color: var(--faint);
+        white-space: nowrap;
+      }
+
+      /* The page in the browser: the list of links, or a trail. */
+      .view {
+        left: 14px;
+        top: 34px;
+        width: 372px;
+        height: 500px;
+        border-radius: 8px;
+        background: #fff;
+        border: 1px solid var(--soft);
+        overflow: hidden;
+      }
+      .view h1 {
+        left: 18px;
+        top: 14px;
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+      .link {
+        left: 18px;
+        width: 336px;
+        height: 84px;
+        border: 1.5px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+      }
+      .link.seen {
+        border-color: var(--hit);
+      }
+      .link.pressed {
+        border-color: var(--ink);
+        background: var(--soft);
+      }
+      .link b {
+        left: 14px;
+        top: 11px;
+        font-size: 15px;
+        color: var(--trail);
+        text-decoration: underline;
+        white-space: nowrap;
+      }
+      .link code {
+        left: 14px;
+        top: 38px;
+        font: 11.5px var(--mono);
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .link .eye {
+        right: 12px;
+        top: 12px;
+        padding: 1px 8px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--hit);
+        background: var(--hit-bg);
+        border-radius: 999px;
+      }
+      .link .has {
+        left: 14px;
+        top: 58px;
+        font-size: 11.5px;
+        color: var(--faint);
+        white-space: nowrap;
+      }
+
+      /* A trail's page: bones, and over them the two blocks once they are there. */
+      .bone {
+        border-radius: 5px;
+        background: linear-gradient(100deg, #e3e8ef 40%, #f4f6f9 50%, #e3e8ef 60%) 0 0 / 300% 100%;
+      }
+      .block {
+        border-radius: 8px;
+        border: 1.5px solid;
+      }
+      .block.trail {
+        border-color: var(--trail);
+        background: var(--trail-bg);
+      }
+      .block.reports {
+        border-color: var(--reports);
+        background: var(--reports-bg);
+      }
+      .block .tag {
+        right: 8px;
+        top: 6px;
+        font: 600 10px/1 var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .block.trail .tag {
+        color: var(--trail);
+      }
+      .block.reports .tag {
+        color: var(--reports-ink);
+      }
+      .block h2 {
+        left: 10px;
+        top: 30px;
+        margin: 0;
+        font-size: 22px;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+      .block p {
+        left: 14px;
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .fact {
+        top: 126px;
+        width: 100px;
+        height: 50px;
+        border-radius: 6px;
+        background: #fff;
+        border: 1px solid var(--trail-mid);
+        font-size: 12px;
+        color: var(--muted);
+        padding: 6px 8px;
+        line-height: 1.35;
+      }
+      .fact b {
+        position: static;
+        display: block;
+        color: var(--ink);
+        font-size: 14px;
+      }
+      .report {
+        left: 10px;
+        width: 334px;
+        height: 30px;
+        border-radius: 6px;
+        background: #fff;
+        border: 1px solid var(--reports-mid);
+        font-size: 12px;
+        color: var(--muted);
+        padding: 5px 8px;
+        white-space: nowrap;
+      }
+
+      /* What the browser keeps. */
+      .slot {
+        left: 12px;
+        width: 336px;
+        border-radius: 8px;
+        border: 1.5px dashed var(--line);
+      }
+      .slot.full {
+        border-style: solid;
+        border-color: var(--skeleton);
+        background: var(--skeleton-bg);
+      }
+      .slot.used {
+        box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.35);
+      }
+      .slot .k {
+        left: 12px;
+        top: 8px;
+        font: 600 12.5px var(--mono);
+        white-space: nowrap;
+      }
+      .slot .s {
+        left: 12px;
+        top: 28px;
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .row {
+        left: 12px;
+        width: 336px;
+        height: 36px;
+        border-radius: 8px;
+        border: 1.5px dashed var(--line);
+      }
+      .row.live {
+        border-style: solid;
+        background: #fff;
+      }
+      .row.ready {
+        border-color: var(--hit);
+        background: var(--hit-bg);
+      }
+      .row.used {
+        box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.35);
+      }
+      .row .k {
+        left: 12px;
+        top: 8px;
+        font: 600 12.5px var(--mono);
+        white-space: nowrap;
+      }
+      .row .s {
+        left: 96px;
+        top: 9px;
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .row i {
+        top: 9px;
+        width: 26px;
+        height: 16px;
+        border-radius: 4px;
+        border: 1.5px dashed var(--line);
+      }
+      .row i.t.in {
+        border: 1.5px solid var(--trail);
+        background: var(--trail-mid);
+      }
+      .row i.r.in {
+        border: 1.5px solid var(--reports);
+        background: var(--reports-mid);
+      }
+
+      /* What travels. */
+      .packet {
+        height: 26px;
+        padding: 0 11px;
+        border-radius: 999px;
+        font: 600 12px/26px var(--mono);
+        white-space: nowrap;
+        transform: translate(-50%, -50%);
+        box-shadow: 0 3px 10px rgba(18, 25, 38, 0.18);
+      }
+      .packet.ask {
+        color: #fff;
+        background: var(--ask);
+      }
+      .packet.skeleton {
+        color: #fff;
+        background: var(--skeleton);
+      }
+      .packet.trail {
+        color: #fff;
+        background: var(--trail);
+      }
+      .packet.reports {
+        color: #fff;
+        background: var(--reports-ink);
+      }
+      .wire {
+        height: 0;
+        border-top: 2px dashed var(--line);
+        transform-origin: 0 0;
+      }
+      .wire-label {
+        font-size: 12px;
+        color: var(--faint);
+        white-space: nowrap;
+      }
+
+      /* The server and its API. */
+      .work {
+        left: 14px;
+        width: 340px;
+        font-size: 14px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .work b {
+        position: static;
+        color: var(--ink);
+      }
+      .endpoint {
+        left: 14px;
+        width: 340px;
+        height: 40px;
+        border-radius: 8px;
+        border: 1.5px solid var(--line);
+        background: #fff;
+      }
+      .endpoint.busy {
+        border-color: var(--ink);
+      }
+      .endpoint code {
+        left: 12px;
+        top: 10px;
+        font: 12px var(--mono);
+        white-space: nowrap;
+      }
+      .endpoint span {
+        right: 12px;
+        top: 10px;
+        font-size: 12px;
+        color: var(--faint);
+        white-space: nowrap;
+      }
+      .endpoint .fill {
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 6px;
+        opacity: 0.28;
+      }
+      .held {
+        left: 14px;
+        width: 340px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--skeleton);
+        background: var(--skeleton-bg);
+        border: 1.5px solid var(--skeleton-mid);
+      }
+
+      /* The clock of a click. */
+      #watch .t {
+        left: 0;
+        top: 0;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--faint);
+        white-space: nowrap;
+      }
+      #watch .ms {
+        left: 0;
+        top: 16px;
+        font: 700 44px/1 var(--mono);
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+      }
+      #watch .bar {
+        left: 0;
+        top: 70px;
+        width: 360px;
+        height: 14px;
+        border-radius: 7px;
+        background: var(--soft);
+        overflow: hidden;
+      }
+      #watch .bar i {
+        left: 0;
+        top: 0;
+        bottom: 0;
+        background: var(--ink);
+      }
+      #watch .mark {
+        top: 92px;
+        font-size: 12.5px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      #watch .mark b {
+        position: static;
+        font-family: var(--mono);
+        color: var(--ink);
+      }
+      #watch .none {
+        left: 0;
+        top: 150px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--hit);
+        background: var(--hit-bg);
+        border: 1.5px solid var(--hit);
+        white-space: nowrap;
+      }
+      #tally {
+        font-size: 13px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      #tally b {
+        position: static;
+        font-family: var(--mono);
+        color: var(--ink);
+      }
+      #cursor {
+        width: 22px;
+        height: 22px;
+        z-index: 5;
+      }
+
+      #controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 12px 16px 20px;
+      }
+      #controls button {
+        font: inherit;
+        color: inherit;
+        padding: 6px 14px;
+        background: #fff;
+        border: 1.5px solid var(--line);
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      #controls button[aria-pressed='true'] {
+        border-color: var(--ink);
+        font-weight: 600;
+      }
+      #controls button:focus-visible,
+      #controls input:focus-visible {
+        outline: 2px solid var(--ask);
+        outline-offset: 2px;
+      }
+      #play {
+        min-width: 84px;
+        background: var(--ink) !important;
+        color: #fff !important;
+        border-color: var(--ink) !important;
+      }
+      #scrub {
+        flex: 1 1 260px;
+        accent-color: var(--ink);
+      }
+      #now {
+        font: 13px var(--mono);
+        min-width: 92px;
+        text-align: right;
+      }
+      .record #controls {
+        display: none;
+      }
+      .record #fit {
+        margin: 0;
+        width: 1280px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="fit"><div id="stage"></div></div>
+    <div id="controls">
+      <button id="play" type="button">Play</button>
+      <input id="scrub" type="range" min="0" step="0.01" value="0" aria-label="Time" />
+      <span id="now"></span>
+      <span id="jump" role="group" aria-label="Scene"></span>
+    </div>
+
+    <script>
+      // ---- Helpers. ----
+      const stage = document.getElementById('stage');
+      function make(parent, tag, className, html) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (html !== undefined) element.innerHTML = html;
+        parent.appendChild(element);
+        return element;
+      }
+      function place(element, x, y, w, h) {
+        element.style.left = `${x}px`;
+        element.style.top = `${y}px`;
+        if (w !== undefined) element.style.width = `${w}px`;
+        if (h !== undefined) element.style.height = `${h}px`;
+        return element;
+      }
+      const clamp = (value) => Math.max(0, Math.min(1, value));
+      /** How far `time` is from `from` to `to`, eased. */
+      const along = (time, from, to) => {
+        const p = clamp((time - from) / (to - from));
+        return p * p * (3 - 2 * p);
+      };
+      const show = (element, visible) => {
+        element.style.display = visible ? '' : 'none';
+      };
+
+      // ---- When what happens. A second here is 150 ms of the page. ----
+      const MS = 150;
+      const TRAILS = [
+        { id: 1, name: 'Larch Saddle', speculate: 'speculate' },
+        { id: 2, name: 'Three Tarns', speculate: 'speculate' },
+        { id: 3, name: 'Fox Ridge', speculate: 'speculate' },
+        { id: 4, name: 'Cold Spring', speculate: `[speculate]="{ content: 'never' }"` },
+      ];
+      // Scene 1: the links come into view.
+      const SEEN = 1.0;
+      const ASK_SKELETON = [1.6, 2.6]; // 150 ms to the server
+      const RENDER_SKELETON = [2.6, 3.4];
+      const SKELETON_BACK = [3.4, 4.4];
+      const ASK_CONTENT = 4.9; // each link a little after the one before
+      const STAGGER = 0.3;
+      const ARRIVES = ASK_CONTENT + 1.0;
+      const TRAIL_ANSWERED = ARRIVES + 250 / MS;
+      const REPORTS_ANSWERED = ARRIVES + 600 / MS;
+      const BACK = 0.5;
+      const SCENE_2 = 13.2;
+      // Scene 2: a click on a link whose page is here.
+      const CLICK_2 = SCENE_2 + 1.6;
+      const SHOWN_2 = CLICK_2 + 50 / MS;
+      const SCENE_3 = 20.6;
+      // Scene 3: a click on the link that fetches its content with the click.
+      const CLICK_3 = SCENE_3 + 2.0;
+      const SKELETON_3 = CLICK_3 + 50 / MS;
+      const AT_SERVER_3 = CLICK_3 + 1.0;
+      const TRAIL_3 = CLICK_3 + 430 / MS;
+      const REPORTS_3 = CLICK_3 + 780 / MS;
+      const DURATION = REPORTS_3 + 5.4;
+      const SCENES = [
+        { from: 0, length: SCENE_2, name: 'In view' },
+        { from: SCENE_2, length: SCENE_3 - SCENE_2, name: 'A click' },
+        { from: SCENE_3, length: DURATION - SCENE_3, name: 'A click, nothing fetched' },
+      ];
+
+      // ---- The stage. ----
+      const headN = make(stage, 'div', '', '');
+      headN.id = 'head-n';
+      const headText = make(stage, 'div', '', '');
+      headText.id = 'head-text';
+      const legend = make(
+        stage,
+        'div',
+        '',
+        `<span><i style="background:var(--ask)"></i>a request</span>
+         <span><i style="background:var(--skeleton)"></i>the skeleton</span>
+         <span><i style="background:var(--trail)"></i>the trail</span>
+         <span><i style="background:var(--reports)"></i>its reports</span>`,
+      );
+      legend.id = 'legend';
+
+      const TOP = 132;
+      const browser = place(make(stage, 'div', 'box'), 36, TOP, 400, 552);
+      make(browser, 'div', 'bt', 'Browser');
+      const address = make(browser, 'div', 'bs', '');
+      const view = make(browser, 'div', 'view');
+
+      // The list of links.
+      const list = make(view, 'div');
+      place(list, 0, 0, 372, 500);
+      make(list, 'h1', '', 'Trails');
+      const links = TRAILS.map((trail, index) => {
+        const link = place(make(list, 'div', 'link'), 18, 54 + index * 96);
+        make(link, 'b', '', trail.name);
+        make(
+          link,
+          'code',
+          '',
+          trail.speculate === 'speculate'
+            ? `routerLink="/trail/${trail.id}" speculate`
+            : trail.speculate,
+        );
+        const eye = make(link, 'span', 'eye', 'in view');
+        const has = make(link, 'span', 'has', '');
+        return { link, eye, has };
+      });
+
+      // A trail's page: its bones, and the two blocks over them.
+      const page = make(view, 'div');
+      place(page, 0, 0, 372, 500);
+      const bones = make(page, 'div');
+      place(bones, 0, 0, 372, 500);
+      [
+        [18, 20, 90, 12],
+        [18, 42, 230, 30],
+        [18, 84, 320, 12],
+        [18, 104, 250, 12],
+        [18, 136, 100, 50],
+        [130, 136, 100, 50],
+        [242, 136, 100, 50],
+        [18, 222, 150, 20],
+        [18, 256, 336, 30],
+        [18, 296, 336, 30],
+        [18, 336, 336, 30],
+      ].forEach(([x, y, w, h]) => place(make(bones, 'div', 'bone'), x, y, w, h));
+      const trailBlock = place(make(page, 'div', 'block trail'), 8, 8, 356, 190);
+      make(trailBlock, 'span', 'tag', 'from the server');
+      const trailText = make(trailBlock, 'p', '', '');
+      trailText.style.top = '9px';
+      trailText.style.left = '10px';
+      const trailTitle = make(trailBlock, 'h2', '', '');
+      [
+        ['A steady climb to a view worth the walk.', 72],
+        ['Open from June to October.', 92],
+      ].forEach(([text, top]) => {
+        const line = make(trailBlock, 'p', '', text);
+        line.style.top = `${top}px`;
+        line.style.left = '10px';
+      });
+      ['Length', 'Ascent', 'Time'].forEach((name, index) => {
+        const fact = make(trailBlock, 'div', 'fact', `${name}<b></b>`);
+        fact.style.left = `${10 + index * 112}px`;
+      });
+      const reportsBlock = place(make(page, 'div', 'block reports'), 8, 208, 356, 170);
+      make(reportsBlock, 'span', 'tag', 'from the server');
+      const reportsTitle = make(
+        reportsBlock,
+        'p',
+        '',
+        '<b style="position:static">Trail reports</b>',
+      );
+      reportsTitle.style.top = '12px';
+      reportsTitle.style.left = '10px';
+      reportsTitle.style.color = 'var(--ink)';
+      reportsTitle.style.fontSize = '15px';
+      [
+        'Dry and clear to the top.',
+        'Snow patches above the tree line.',
+        'Busy at weekends, start early.',
+      ].forEach((text, index) => {
+        const report = make(reportsBlock, 'div', 'report', text);
+        report.style.top = `${46 + index * 40}px`;
+      });
+      const FACTS = {
+        2: ['Three Tarns', 'Lake hills', ['12 km', '640 m', '4 h 30']],
+        4: ['Cold Spring', 'North valley', ['7 km', '310 m', '2 h 15']],
+      };
+      function fillPage(id) {
+        const [name, region, facts] = FACTS[id];
+        trailTitle.textContent = name;
+        trailText.textContent = region;
+        trailBlock.querySelectorAll('.fact b').forEach((element, index) => {
+          element.textContent = facts[index];
+        });
+      }
+
+      // What the browser keeps, under the lane the requests travel in.
+      const store = place(make(stage, 'div', 'box'), 460, 406, 360, 278);
+      make(store, 'div', 'bt', 'Kept in the browser');
+      make(store, 'div', 'bs', 'here for the next click');
+      const slot = place(make(store, 'div', 'slot'), 12, 34, 336, 54);
+      const slotKey = make(slot, 'span', 'k', 'skeleton of /trail/:id');
+      const slotSays = make(slot, 'span', 's', '');
+      const rows = TRAILS.map((trail, index) => {
+        const row = place(make(store, 'div', 'row'), 12, 98 + index * 43);
+        make(row, 'span', 'k', `/trail/${trail.id}`);
+        const says = make(row, 'span', 's', '');
+        const t = make(row, 'i', 't');
+        t.style.right = '44px';
+        const r = make(row, 'i', 'r');
+        r.style.right = '12px';
+        return { row, says, t, r };
+      });
+
+      // The clock of a click, over the lane.
+      const watch = place(make(stage, 'div'), 460, TOP, 360, 190);
+      watch.id = 'watch';
+      make(watch, 'div', 't', 'Since the click');
+      const watchMs = make(watch, 'div', 'ms', '');
+      const watchBar = make(make(watch, 'div', 'bar'), 'i');
+      const marks = [0, 1, 2].map((index) => {
+        const mark = make(watch, 'div', 'mark', '');
+        mark.style.top = `${92 + index * 19}px`;
+        mark.style.left = '0px';
+        return mark;
+      });
+      const watchNone = make(watch, 'div', 'none', '');
+      const tally = place(make(stage, 'div'), 460, TOP + 6);
+      tally.id = 'tally';
+
+      // The server, and the API behind it.
+      const server = place(make(stage, 'div', 'box'), 844, TOP, 400, 264);
+      make(server, 'div', 'bt', 'Server');
+      const serverSays = make(server, 'div', 'bs', '');
+      const works = [0, 1, 2, 3].map((index) => {
+        const work = make(server, 'div', 'work', '');
+        work.style.top = `${46 + index * 34}px`;
+        return work;
+      });
+      const held = make(server, 'div', 'held', 'Every request is held back: the API is not asked');
+      held.style.top = '206px';
+      const api = place(make(stage, 'div', 'box'), 844, 420, 400, 264);
+      make(api, 'div', 'bt', 'API');
+      const apiSays = make(api, 'div', 'bs', '');
+      const endpoints = [
+        ['GET /api/trails/:id', '250 ms', 'var(--trail)'],
+        ['GET /api/trails/:id/reports', '600 ms', 'var(--reports)'],
+      ].map(([path, takes, colour], index) => {
+        const endpoint = place(make(api, 'div', 'endpoint'), 14, 44 + index * 52);
+        const fill = make(endpoint, 'div', 'fill');
+        fill.style.background = colour;
+        make(endpoint, 'code', '', path);
+        const says = make(endpoint, 'span', '', takes);
+        return { endpoint, fill, says, takes };
+      });
+      const apiCount = make(api, 'div', 'work', '');
+      apiCount.style.top = '160px';
+
+      // The lane between the browser and the server.
+      const LANE = { from: 436, to: 844, ask: 350, answer: 380 };
+      const wire = place(make(stage, 'div', 'wire'), LANE.from, 365, LANE.to - LANE.from);
+      const wireLabel = place(
+        make(stage, 'div', 'wire-label', '150 ms to reach the server'),
+        560,
+        340,
+      );
+
+      const packets = [];
+      function packet(kind, label) {
+        const element = make(stage, 'div', `packet ${kind}`, label);
+        packets.push(element);
+        return element;
+      }
+      /** Draws a packet on its way from one point to another, and hides it otherwise. */
+      function travel(element, time, from, to, a, b) {
+        const visible = time >= from && time < to;
+        show(element, visible);
+        if (visible) {
+          const p = along(time, from, to);
+          element.style.left = `${a[0] + (b[0] - a[0]) * p}px`;
+          element.style.top = `${a[1] + (b[1] - a[1]) * p}px`;
+        }
+      }
+      const askSkeleton = packet('ask', 'the skeleton of /trail/:id');
+      const skeletonBack = packet('skeleton', 'skeleton');
+      const askContent = TRAILS.map((trail) => packet('ask', `content of /trail/${trail.id}`));
+      const trailBack = TRAILS.map(() => packet('trail', 'trail'));
+      const reportsBack = TRAILS.map(() => packet('reports', 'reports'));
+      // From the store into the page, at a click.
+      const useSkeleton = packet('skeleton', 'skeleton');
+      const useTrail = packet('trail', 'trail');
+      const useReports = packet('reports', 'reports');
+
+      const cursor = make(
+        stage,
+        'div',
+        '',
+        `<svg viewBox="0 0 22 22" width="22" height="22" style="position:static"><path d="M3 2l15 8-7 2-2 7z" fill="#121926" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+      );
+      cursor.id = 'cursor';
+
+      // ---- Where things are. ----
+      const linkPoint = (index) => [236, TOP + 34 + 54 + index * 96 + 42];
+      const SERVER_IN = [LANE.to + 4, LANE.ask];
+      const SERVER_OUT = [LANE.to + 4, LANE.answer];
+      const SLOT_POINT = [640, 406 + 34 + 27];
+      const rowPoint = (index) => [640, 406 + 98 + index * 43 + 18];
+      const PAGE_POINT = [236, TOP + 34 + 110];
+      const PAGE_REPORTS = [236, TOP + 34 + 300];
+
+      const CAPTIONS = [
+        [
+          0,
+          'The links come into view',
+          'Four links to trails. Each says <b>speculate</b>: its page may be fetched before it is clicked.',
+        ],
+        [
+          ASK_SKELETON[0],
+          'The links come into view',
+          'First, the route’s <b>skeleton</b>: the trail page before any data is there. It is the same for every trail, so four links ask for it <b>once</b>.',
+        ],
+        [
+          RENDER_SKELETON[0],
+          'The links come into view',
+          'The server renders the page and holds every request back. What it has then is the skeleton. <b>The API is not asked.</b>',
+        ],
+        [
+          SKELETON_BACK[1],
+          'The links come into view',
+          'The browser keeps the skeleton until the tab is closed. Now the <b>content</b>: what goes into it for each link’s own trail.',
+        ],
+        [
+          ARRIVES,
+          'The links come into view',
+          "The server renders each trail. Every <b>@defer</b> block is sent when its request has been answered. The fourth link says <b>content: 'never'</b>, so nothing is rendered for it.",
+        ],
+        [
+          REPORTS_ANSWERED + STAGGER * 2 + BACK,
+          'The links come into view',
+          'One request for the skeleton, three for content. Nobody has clicked yet.',
+        ],
+        [
+          SCENE_2,
+          'A click on a page that is here',
+          'Three Tarns was fetched while its link was in view.',
+        ],
+        [
+          CLICK_2,
+          'A click on a page that is here',
+          'The skeleton and both blocks go into the page in the same frame, and Angular hydrates them. <b>No request is made</b>: not to the server, not to the API.',
+        ],
+        [
+          SCENE_3,
+          'A click on a page that was not fetched',
+          'Back on the list. Cold Spring has no content here, only the skeleton every trail shares.',
+        ],
+        [
+          CLICK_3,
+          'A click on a page that was not fetched',
+          'The skeleton is on the screen after 50 ms, without the server. The content is asked for with the click.',
+        ],
+        [
+          AT_SERVER_3,
+          'A click on a page that was not fetched',
+          'The server sends each block when its data is there, into the skeleton the visitor is already looking at.',
+        ],
+        [
+          REPORTS_3,
+          'A click on a page that was not fetched',
+          'Without the skeleton, the old page would have stayed for 210 ms. With it, the new page’s shape was there after 50. The page is kept now, for a visit within 30 seconds.',
+        ],
+      ];
+
+      function draw(time) {
+        const scene = time < SCENE_2 ? 1 : time < SCENE_3 ? 2 : 3;
+        const caption = CAPTIONS.findLast(([from]) => time >= from) ?? CAPTIONS[0];
+        headN.textContent = caption[1];
+        headText.innerHTML = caption[2];
+
+        // --- What the store holds. ---
+        const skeletonHere = time >= SKELETON_BACK[1];
+        const asked = (index) => (index < 3 ? ASK_CONTENT + index * STAGGER : CLICK_3);
+        const trailHere = (index) =>
+          index < 3 ? TRAIL_ANSWERED + index * STAGGER + BACK : TRAIL_3;
+        const reportsHere = (index) =>
+          index < 3 ? REPORTS_ANSWERED + index * STAGGER + BACK : REPORTS_3;
+
+        slot.classList.toggle('full', skeletonHere);
+        slot.classList.toggle(
+          'used',
+          (time >= CLICK_2 && time < CLICK_2 + 1.2) || (time >= CLICK_3 && time < CLICK_3 + 1.2),
+        );
+        slotKey.textContent = 'skeleton of /trail/:id';
+        slotSays.textContent = skeletonHere
+          ? 'here · one for every trail'
+          : time >= ASK_SKELETON[0]
+            ? 'asked for'
+            : 'not here';
+        rows.forEach(({ row, says, t, r }, index) => {
+          const state =
+            time < asked(index)
+              ? 'none'
+              : time < trailHere(index)
+                ? 'waiting'
+                : time < reportsHere(index)
+                  ? 'arriving'
+                  : 'ready';
+          row.classList.toggle('live', state !== 'none');
+          row.classList.toggle('ready', state === 'ready');
+          row.classList.toggle('used', index === 1 && time >= CLICK_2 && time < CLICK_2 + 1.2);
+          says.textContent =
+            state === 'none'
+              ? index === 3
+                ? 'not before the click'
+                : ''
+              : state === 'ready'
+                ? 'ready · good for 30 s'
+                : state;
+          t.classList.toggle('in', state === 'arriving' || state === 'ready');
+          r.classList.toggle('in', state === 'ready');
+        });
+
+        // --- The browser's page. ---
+        const onTrail2 = time >= CLICK_2 && time < SCENE_3;
+        const onTrail4 = time >= CLICK_3;
+        const onTrail = onTrail2 || onTrail4;
+        show(list, !onTrail);
+        show(page, onTrail);
+        address.textContent = onTrail2 ? '/trail/2' : onTrail4 ? '/trail/4' : '/';
+        links.forEach(({ link, eye, has }, index) => {
+          const seen = time >= SEEN + index * 0.12;
+          link.classList.toggle('seen', seen);
+          show(eye, seen);
+          link.classList.toggle(
+            'pressed',
+            (index === 1 && time >= CLICK_2 - 0.25 && time < CLICK_2) ||
+              (index === 3 && time >= CLICK_3 - 0.25 && time < CLICK_3),
+          );
+          const ready = time >= reportsHere(index);
+          has.textContent = !skeletonHere
+            ? ''
+            : ready
+              ? 'here: the skeleton and the page'
+              : time >= asked(index)
+                ? 'here: the skeleton · the page is on its way'
+                : index === 3
+                  ? 'here: the skeleton'
+                  : 'here: the skeleton';
+        });
+        if (onTrail) {
+          fillPage(onTrail2 ? 2 : 4);
+          const skeletonAt = onTrail2 ? SHOWN_2 : SKELETON_3;
+          const trailAt = onTrail2 ? SHOWN_2 : TRAIL_3;
+          const reportsAt = onTrail2 ? SHOWN_2 : REPORTS_3;
+          bones.style.opacity = String(along(time, skeletonAt - 0.12, skeletonAt));
+          // The band of light, while something is still loading.
+          const sweep = `${100 - (((time * 60) % 100) / 100) * 200}% 0`;
+          bones.querySelectorAll('.bone').forEach((bone) => {
+            bone.style.backgroundPosition = time < reportsAt ? sweep : '0 0';
+          });
+          show(trailBlock, time >= trailAt);
+          show(reportsBlock, time >= reportsAt);
+        }
+
+        // --- Scene 1: the requests, the server's work, the answers. ---
+        travel(
+          askSkeleton,
+          time,
+          ASK_SKELETON[0],
+          ASK_SKELETON[1],
+          [LANE.from, LANE.ask],
+          SERVER_IN,
+        );
+        travel(skeletonBack, time, SKELETON_BACK[0], SKELETON_BACK[1], SERVER_OUT, SLOT_POINT);
+        TRAILS.forEach((trail, index) => {
+          if (index === 3) {
+            // Asked for with the click.
+            travel(askContent[3], time, CLICK_3, AT_SERVER_3, [LANE.from, LANE.ask], SERVER_IN);
+            travel(trailBack[3], time, TRAIL_3 - BACK, TRAIL_3, SERVER_OUT, PAGE_POINT);
+            travel(reportsBack[3], time, REPORTS_3 - BACK, REPORTS_3, SERVER_OUT, PAGE_REPORTS);
+            return;
+          }
+          const from = ASK_CONTENT + index * STAGGER;
+          travel(askContent[index], time, from, from + 1.0, [LANE.from, LANE.ask], SERVER_IN);
+          const t1 = TRAIL_ANSWERED + index * STAGGER;
+          travel(trailBack[index], time, t1, t1 + BACK, SERVER_OUT, rowPoint(index));
+          const t2 = REPORTS_ANSWERED + index * STAGGER;
+          travel(reportsBack[index], time, t2, t2 + BACK, SERVER_OUT, rowPoint(index));
+        });
+
+        // --- A click: from the store into the page. ---
+        travel(useSkeleton, time, -1, -1, SLOT_POINT, PAGE_POINT);
+        if (scene === 2) {
+          travel(useSkeleton, time, CLICK_2, SHOWN_2, SLOT_POINT, PAGE_POINT);
+          travel(useTrail, time, CLICK_2, SHOWN_2, rowPoint(1), PAGE_POINT);
+          travel(useReports, time, CLICK_2, SHOWN_2, rowPoint(1), PAGE_REPORTS);
+        } else if (scene === 3) {
+          travel(useSkeleton, time, CLICK_3, SKELETON_3, SLOT_POINT, PAGE_POINT);
+          show(useTrail, false);
+          show(useReports, false);
+        } else {
+          show(useTrail, false);
+          show(useReports, false);
+        }
+
+        // --- The server and the API. ---
+        const renderingSkeleton = time >= ASK_SKELETON[1] && time < SKELETON_BACK[0];
+        /** The renders that are running: each from its request's arrival to its last answer. */
+        const running = TRAILS.map((trail, index) => {
+          const from = index < 3 ? ARRIVES + index * STAGGER : AT_SERVER_3;
+          const first = index < 3 ? TRAIL_ANSWERED + index * STAGGER : TRAIL_3 - BACK;
+          const last = index < 3 ? REPORTS_ANSWERED + index * STAGGER : REPORTS_3 - BACK;
+          return { id: trail.id, on: time >= from && time < last, from, first, last };
+        });
+        const busy = running.filter((render) => render.on);
+        server.classList.toggle('on', renderingSkeleton || busy.length > 0);
+        server.classList.toggle('idle', !renderingSkeleton && busy.length === 0 && scene === 2);
+        serverSays.textContent = renderingSkeleton
+          ? 'rendering 1 page'
+          : busy.length > 0
+            ? `rendering ${busy.length} page${busy.length === 1 ? '' : 's'}`
+            : scene === 2 && time >= CLICK_2
+              ? 'not asked'
+              : 'idle';
+        works.forEach((work, index) => {
+          const render = busy[index];
+          show(work, render !== undefined || (index === 0 && renderingSkeleton));
+          if (index === 0 && renderingSkeleton) {
+            work.innerHTML = '<b>/trail/1</b> · the page, before any data';
+          } else if (render !== undefined) {
+            work.innerHTML =
+              `<b>/trail/${render.id}</b> · ` +
+              (time < render.first ? 'waits for the trail' : 'trail sent · waits for its reports');
+          }
+        });
+        show(held, renderingSkeleton);
+
+        const calls = running.filter((render) => time >= render.from).length;
+        api.classList.toggle('on', busy.length > 0);
+        api.classList.toggle('idle', busy.length === 0 && (scene === 2 || renderingSkeleton));
+        apiSays.textContent =
+          busy.length > 0
+            ? 'answering'
+            : renderingSkeleton || (scene === 2 && time >= CLICK_2)
+              ? 'not asked'
+              : 'idle';
+        endpoints.forEach(({ endpoint, fill, says, takes }, index) => {
+          // The call that is furthest along, of those still out.
+          const open = running
+            .map((render) => {
+              const until = index === 0 ? render.first : render.last;
+              return time >= render.from && time < until
+                ? (time - render.from) / (until - render.from)
+                : -1;
+            })
+            .filter((progress) => progress >= 0);
+          endpoint.classList.toggle('busy', open.length > 0);
+          fill.style.width = `${(open.length > 0 ? Math.max(...open) : 0) * 100}%`;
+          says.textContent = open.length > 0 ? `${open.length} out · ${takes}` : takes;
+        });
+        apiCount.innerHTML = `Requests answered so far: <b>${running.reduce(
+          (sum, render) => sum + (time >= render.first ? 1 : 0) + (time >= render.last ? 1 : 0),
+          0,
+        )}</b>`;
+
+        // --- The lane. ---
+        show(wireLabel, scene !== 2 || time < CLICK_2);
+        wire.style.opacity = scene === 2 && time >= CLICK_2 ? '0.35' : '1';
+
+        // --- The count of requests, or the clock of a click. ---
+        const clicked = scene === 2 ? CLICK_2 : scene === 3 ? CLICK_3 : null;
+        const clockOn = clicked !== null && time >= clicked;
+        show(watch, clockOn);
+        show(tally, !clockOn);
+        if (clockOn) {
+          const end = scene === 2 ? SHOWN_2 : REPORTS_3;
+          const ms = Math.round(
+            Math.min(time, end) - clicked < 0 ? 0 : (Math.min(time, end) - clicked) * MS,
+          );
+          watchMs.textContent = `${ms} ms`;
+          watchBar.style.width = `${(ms / 800) * 100}%`;
+          const reached =
+            scene === 2
+              ? [[SHOWN_2, '50 ms', 'the whole page, hydrated']]
+              : [
+                  [SKELETON_3, '50 ms', 'the skeleton'],
+                  [TRAIL_3, '430 ms', 'the trail'],
+                  [REPORTS_3, '780 ms', 'its reports'],
+                ];
+          marks.forEach((mark, index) => {
+            const entry = reached[index];
+            show(mark, entry !== undefined && time >= entry[0]);
+            if (entry !== undefined) mark.innerHTML = `<b>${entry[1]}</b> · ${entry[2]}`;
+          });
+          show(watchNone, scene === 2 ? time >= SHOWN_2 : time >= SKELETON_3);
+          watchNone.textContent =
+            scene === 2 ? 'No request, to the server or the API' : 'One request, for the content';
+          watchNone.style.top = scene === 2 ? '118px' : '156px';
+        } else {
+          const skeletons = time >= ASK_SKELETON[0] ? 1 : 0;
+          const contents = TRAILS.filter((trail, index) => time >= asked(index)).length;
+          tally.innerHTML = `Requests to the server so far<br />for a skeleton: <b>${skeletons}</b> · for content: <b>${contents}</b>`;
+        }
+
+        // --- The pointer. ---
+        const rest = [330, 640];
+        let at = rest;
+        const glide = (from, to, a, b) => {
+          const p = along(time, from, to);
+          return [a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p];
+        };
+        const target2 = [linkPoint(1)[0] + 60, linkPoint(1)[1]];
+        const target4 = [linkPoint(3)[0] + 60, linkPoint(3)[1]];
+        if (scene === 2) {
+          at = glide(SCENE_2 + 0.3, CLICK_2 - 0.3, rest, target2);
+        } else if (scene === 3) {
+          at = glide(SCENE_3 + 0.5, CLICK_3 - 0.3, target2, target4);
+        }
+        show(cursor, scene !== 1);
+        cursor.style.left = `${at[0]}px`;
+        cursor.style.top = `${at[1]}px`;
+      }
+
+      // ---- Playing it, or being recorded. ----
+      const recording = new URLSearchParams(location.search).has('record');
+      document.documentElement.classList.toggle('record', recording);
+      window.__duration = DURATION;
+      // One video: the recorder cuts no clips.
+      window.__scenes = [];
+      window.__seek = (time) => draw(time);
+
+      const fit = document.getElementById('fit');
+      const resize = () => {
+        stage.style.transform = `scale(${fit.clientWidth / 1280})`;
+      };
+      addEventListener('resize', resize);
+      resize();
+
+      const scrub = document.getElementById('scrub');
+      const play = document.getElementById('play');
+      const now = document.getElementById('now');
+      const jump = document.getElementById('jump');
+      scrub.max = String(DURATION);
+      let at = 0;
+      let playing = false;
+      let last = 0;
+      const buttons = SCENES.map((scene) => {
+        const button = make(jump, 'button', '', scene.name);
+        button.type = 'button';
+        button.style.marginRight = '6px';
+        button.addEventListener('click', () => {
+          at = scene.from;
+          paint();
+        });
+        return button;
+      });
+      function paint() {
+        draw(at);
+        scrub.value = String(at);
+        now.textContent = `${at.toFixed(1)} / ${DURATION.toFixed(1)} s`;
+        const current = SCENES.findLastIndex((scene) => at >= scene.from);
+        buttons.forEach((button, index) =>
+          button.setAttribute('aria-pressed', String(index === current)),
+        );
+        play.textContent = playing ? 'Pause' : 'Play';
+      }
+      function tick(stamp) {
+        if (!playing) return;
+        at += (stamp - last) / 1000;
+        last = stamp;
+        if (at >= DURATION) {
+          at = DURATION - 0.001;
+          playing = false;
+        }
+        paint();
+        requestAnimationFrame(tick);
+      }
+      play.addEventListener('click', () => {
+        playing = !playing;
+        if (playing) {
+          if (at >= DURATION - 0.01) at = 0;
+          last = performance.now();
+          requestAnimationFrame(tick);
+        }
+        paint();
+      });
+      scrub.addEventListener('input', () => {
+        playing = false;
+        at = scrub.valueAsNumber;
+        paint();
+      });
+      // Part way in, so the page says something before anyone presses play.
+      at = recording ? 0 : REPORTS_ANSWERED + STAGGER * 2 + BACK + 0.2;
+      paint();
+    </script>
+  </body>
+</html>

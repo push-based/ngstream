@@ -13,18 +13,20 @@ interface PlatformRouterHandlerOptions {
   timeoutMs?: number;
   maxRequestBytes?: number;
   stream?: boolean;
+  skeletonMaxAge?: number;
 }
 ```
 
 ## Options
 
-| Option            | Type                | Default  | Description                                                                                                                                                 |
-| ----------------- | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config`          | `ApplicationConfig` | Required | The app's server config, the one its pages are rendered with                                                                                                |
-| `allowedHosts`    | `readonly string[]` | Required | Hostnames the app is served from. Requests for any other host are refused                                                                                   |
-| `timeoutMs`       | `number`            | `10_000` | How long one render may take, in milliseconds, before it is given up                                                                                        |
-| `maxRequestBytes` | `number`            | `65_536` | How much a browser may send with a request, in bytes: the values of route resources with [`toServer`](../platform-router/data.md#send-values-to-the-server) |
-| `stream`          | `boolean`           | `true`   | Whether a fragment may be sent in parts. With `false` it is always whole                                                                                    |
+| Option            | Type                | Default  | Description                                                                                                                                                                                                                |
+| ----------------- | ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config`          | `ApplicationConfig` | Required | The app's server config, the one its pages are rendered with                                                                                                                                                               |
+| `allowedHosts`    | `readonly string[]` | Required | Hostnames the app is served from. Requests for any other host are refused                                                                                                                                                  |
+| `timeoutMs`       | `number`            | `10_000` | How long one render may take, in milliseconds, before it is given up                                                                                                                                                       |
+| `maxRequestBytes` | `number`            | `65_536` | How much a browser may send with a request, in bytes: the values of route resources with [`toServer`](../platform-router/data.md#send-values-to-the-server)                                                                |
+| `stream`          | `boolean`           | `true`   | Whether a fragment may be sent in parts. With `false` it is always whole                                                                                                                                                   |
+| `skeletonMaxAge`  | `number`            | `0`      | For how many seconds a [route's skeleton](route-skeleton.md) is kept: by the handler, in memory, and by the browser and a CDN, with `Cache-Control: public, max-age`. A kept skeleton is sent to every visitor of the host |
 
 ## Returns
 

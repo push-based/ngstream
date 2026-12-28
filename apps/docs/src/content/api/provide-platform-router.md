@@ -7,6 +7,9 @@ function providePlatformRouter(options?: PlatformRouterOptions): EnvironmentProv
 
 interface PlatformRouterOptions {
   renderOn?: 'server' | 'browser' | RenderOnRule;
+  speculate?: SpeculateChoice;
+  speculateAtOnce?: number;
+  speculateKept?: number;
 }
 ```
 
@@ -15,9 +18,12 @@ without it: leave it out when the defaults are what you want.
 
 ## Parameters
 
-| Parameter          | Type                                                           | Default    | Description                                                                                            |
-| ------------------ | -------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------ |
-| `options.renderOn` | `'server' \| 'browser' \|` [`RenderOnRule`](render-on-rule.md) | `'server'` | Who renders the next page when the navigation, the route, the outlet and `platformRoutes()` do not say |
+| Parameter                 | Type                                                           | Default     | Description                                                                                                                  |
+| ------------------------- | -------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `options.renderOn`        | `'server' \| 'browser' \|` [`RenderOnRule`](render-on-rule.md) | `'server'`  | Who renders the next page when the navigation, the route, the outlet and `platformRoutes()` do not say                       |
+| `options.speculate`       | [`SpeculateChoice`](speculate.md)                              | `'visible'` | When the links with [`speculate`](speculate-link.md) have their page fetched ahead, when neither the link nor its route says |
+| `options.speculateAtOnce` | `number`                                                       | `4`         | How many pages the server renders ahead at once for one visitor. A link that asks for one more waits for a turn              |
+| `options.speculateKept`   | `number`                                                       | `20`        | How many pages that were fetched ahead are kept. With one more, the oldest that no link in view wants goes                   |
 
 ## Returns
 
@@ -59,12 +65,29 @@ the server renders a page until the browser has its code:
 providePlatformRouter({ renderOn: serverUntilLoaded });
 ```
 
+### Fetch pages on hover, a few at a time
+
+For an app with long lists of links, where a render on the server is not free:
+
+```ts title="src/app/app.config.ts"
+providePlatformRouter({
+  speculate: { content: 'hover' },
+  speculateAtOnce: 2,
+});
+```
+
+The skeleton of a route is still fetched when one of its links comes into view.
+[Fetch pages ahead](../platform-router/fetch-ahead.md#choose-when-a-page-is-fetched)
+has what each choice costs.
+
 ## Good to know
 
 - **It is asked last.** A link, a navigation in code, a route, the outlet and
   `platformRoutes()` are asked first, in that order.
   [Choose who renders a page](../platform-router/navigation.md#choose-who-renders-a-page)
   has all five.
+- **`speculate` marks no link.** It says when the links that have the
+  [`speculate`](speculate-link.md) attribute fetch their page.
 - **It does not turn the platform router on.** That takes
   [`platformRoutes()`](platform-routes.md) around the routes and
   [`<platform-router-outlet />`](platform-router-outlet.md) in the root component.
@@ -73,3 +96,4 @@ providePlatformRouter({ renderOn: serverUntilLoaded });
 
 - [`platformRoutes()`](platform-routes.md), which takes the same option for one list of routes
 - [`serverUntilLoaded`](server-until-loaded.md)
+- [`speculate()`](speculate.md), which says the same for one route

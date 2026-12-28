@@ -17,7 +17,12 @@ import { AnalogPatch } from '../figures/analog-patch';
 import { AnalogReplay } from '../figures/analog-replay';
 import { AnalogSteps } from '../figures/analog-steps';
 import { AnalogTimeline } from '../figures/analog-timeline';
+import { FetchAhead } from '../figures/fetch-ahead';
 import { FIGURES, type FigureName } from '../figures/names';
+import { PieceArrival } from '../figures/piece-arrival';
+import { PieceClick } from '../figures/piece-click';
+import { PieceRenderers } from '../figures/piece-renderers';
+import { PieceStore } from '../figures/piece-store';
 import { Race } from '../figures/race';
 import { ResponsePlayer } from '../figures/response-player';
 import { Runtimes } from '../figures/runtimes';
@@ -36,6 +41,11 @@ import { headlineOf, referenceOf, setupsOf } from './nav';
     AnalogTimeline,
     Navigation,
     NgTemplateOutlet,
+    FetchAhead,
+    PieceArrival,
+    PieceClick,
+    PieceRenderers,
+    PieceStore,
     Race,
     RenderCache,
     ResponsePlayer,

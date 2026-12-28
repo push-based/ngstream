@@ -368,6 +368,9 @@ was before the first, and the last replaced the value. Observed directly:
 On a page load this does not show, because the stream holds each request until
 its response has arrived, which puts it in a later turn.
 
+(The movies app has no such store any more: since section 16 its pages load
+their data as route resources.)
+
 Fixed in the app: the merging moved from the projection into the stream
 (`accumulateKeyedContext()` in
 `apps/demos/movies/src/app/shared/cdk/loading/merge-keyed-context.ts`, a `scan`), in
@@ -1631,6 +1634,128 @@ asks twice; a warm server asks once.
 
 Not run: a host without a server, a route reached through `loadChildren`, and
 Angular 22.2 (the run was on 22.3.0-rc.0).
+
+## 16. A skeleton before the click, and the content into it
+
+Added on 2026-12-28. A click on a streamed page (section 14) shows the page's
+first part after one round trip. That part is the routed component with every
+`@defer` block on its `@placeholder`, and for a route whose navigation waits
+for no data it is the same for every URL. So the browser can have it before
+the click, once for the route, and the server only has to send what follows.
+The thinking behind it, and the gateway that tried it first, are in
+[`docs/route-pieces/README.md`](../route-pieces/README.md), sections 3.7 and
+3.8, where it is called the loading form.
+
+### 16.1 What was built
+
+- **Two halves of a fragment.** `renderFragment({ part })`. With a part, the
+  render's `RequestTracker` holds every request (`hold()`, and the interceptor
+  waits on `held()`), so the first part never depends on the API's pace.
+  `skeleton`: the first part is returned and the requests are never made.
+  `content`: the first part is worked out and not sent, the requests are let
+  go, and what is returned is a `FragmentContent`: the URL, the fingerprint of
+  the skeleton the parts fit, the pending requests, and the chunks. Only for a
+  route with `routeSkeleton()` in its `data`, in an app with
+  `provideStreamHydration()`.
+- **On the wire**: `x-fragment-only: skeleton | content` on the fragment's URL.
+  `x-fragment-skeleton` names the skeleton the browser expects. A skeleton is
+  JSON; the content is NDJSON, its first line the `FragmentContent`.
+- **A name and a fingerprint.** `skeletonKey()` names a skeleton by the routes'
+  paths from the root down and the values of `vary` (`/trail/:id`,
+  `/list/:type/:identifier?type=search`), the same on both sides. `mark` is
+  FNV-1a over the markup and the hydration data; content is put into a
+  skeleton only when the marks are equal.
+- **In the browser**: `Speculation` keeps skeletons by name, for the tab's
+  life, and pages by URL, for `maxAge` (30 s), at most `speculateKept` (20),
+  rendering at most `speculateAtOnce` (4) at a time. `PlatformRouter.prepare()`
+  asks it before it fetches. With a skeleton it makes a fragment there and
+  then: the skeleton as the markup, `EVERY_REQUEST` as its pending list, so
+  every request waits until the content's first line says which ones the
+  server makes, and as its parts the ones fetched ahead or those of a request
+  that starts with the click.
+- **Who asks**: `SpeculateLink` (`[routerLink][speculate]`), with one
+  `IntersectionObserver` for the app; `speculate()` in a route's `data`;
+  `providePlatformRouter({ speculate })`. `visible`, `hover` or `never`, for
+  each half.
+- **The handler** can keep skeletons (`skeletonMaxAge`), by host and name.
+- Both demos load their pages' data as route `resources`, each in
+  `nonBlocking(httpResource(…))`, and their pages show a skeleton component in
+  each block's `@placeholder`. The movies app lost its `RxState` stores with
+  that (section 4.1 describes one of them).
+
+### 16.2 What a browser showed
+
+The demo, dev mode, headless Chrome through Playwright, a trail whose two
+requests take 250 and 600 ms, every request held back for 150 ms on its way to
+the server, three runs each:
+
+| Before the click                                 | Page shown | Trail   | Reports |
+| ------------------------------------------------ | ---------- | ------- | ------- |
+| Nothing                                          | 198–217 ms | 444–460 | 794–795 |
+| The skeleton                                     | 49–53 ms   | 428–431 | 777–781 |
+| The skeleton, content from a hover 300 ms before | 27–32 ms   | 105–148 | 443–466 |
+| The skeleton and the content                     | 44–62 ms   | 44–62   | 44–62   |
+
+On load of the list: one request for a skeleton and six for content. A click
+on a page that was fetched: no request, the skeleton never painted on its own,
+both blocks hydrated ("data from the server"), no API request from the
+browser, and the page's button works.
+
+The movie browser, dev mode: seven posters in view make one skeleton request
+and seven content requests, at most three at once; a click shows the whole
+movie page 10 to 15 ms later, in one frame. The skeletons of two movies are
+equal byte for byte (7,884 characters), as are those of two people and of two
+genres; a search has another, by `vary: ['type']`.
+
+### 16.3 What broke on the way
+
+- **`defaultUrlMatcher` does not match `path: ''`.** The router special-cases
+  it. Matching a link's URL ahead of a navigation (`route-match.ts`) has the
+  same rule now.
+- **A page used a second time was rendered by the browser.** Leaving the page
+  aborted the one `AbortController` its fetch had, and the next `prepare()`
+  saw an aborted signal. Each navigation gets its own now, which aborts the
+  request only while the page is incomplete.
+- **Route resources are created before the outlet adopts the fragment**, so
+  their requests went out before anything held them. `prepare()` now joins the
+  stream (`streams.join([], pending)`) as soon as it has a fragment in parts.
+- **A link to the route that is up had its page fetched for nothing.** The
+  router keeps the component then, and the browser renders. `Speculation`
+  skips such a link and asks again after the next navigation.
+- **More links in view than pages are kept** started pages only to give them
+  up. A page a link still wants is not dropped now; when all that are kept are
+  wanted, the next link goes without.
+- **A `resources` function that reads `params()` directly** reloads on every
+  navigation that keeps the route, a change of the query included. Read each
+  parameter through a `computed()`.
+
+### 16.4 What it does not do
+
+- A route whose navigation waits for data has no skeleton: the render of one
+  would wait for a request that is never made, and runs out of time.
+- It holds only what goes through `HttpClient` and the interceptor.
+- Between a click that shows a skeleton and the first line of its content,
+  every request in the app waits.
+- Guards do not run in the browser for a page that is fetched ahead.
+- A page that grew too old while its link stayed in view is not fetched again
+  until the link is pointed at or clicked.
+- A link whose `routerLink` changes while it is in view keeps what it asked
+  for with the old one.
+- Nothing with `fetchFragmentFromPage`: a prerendered page has no halves.
+- Each page fetched ahead is a render and its API requests. Nothing was
+  measured on a deployed Worker; see the Free plan's CPU limit below.
+
+### Checks
+
+- `apps/demos/platform-router-e2e`: 24 tests against the dev server, three
+  runs: the two halves read off the wire, one skeleton and six pages for six
+  links, a click that asks for nothing, a page used again after going back, a
+  link to the route that is up, `never`, `hover`, a route without a skeleton,
+  the demo's switch, and Save-Data.
+- The movie browser: the delegate's probes in headless Chrome (load of six
+  URLs twice, navigation, trailer, back, pagination, search), and after the
+  two fixes above: no request for a menu link to the route that is up, and
+  with 39 links in view 20 pages started and none given up.
 
 ## Not verified / open
 

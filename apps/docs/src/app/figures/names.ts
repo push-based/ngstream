@@ -17,6 +17,11 @@ export const FIGURES = [
   'analog-steps',
   'analog-timeline',
   'analog-patch',
+  'piece-store',
+  'piece-renderers',
+  'piece-arrival',
+  'piece-click',
+  'fetch-ahead',
 ] as const;
 
 export type FigureName = (typeof FIGURES)[number];

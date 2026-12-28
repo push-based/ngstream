@@ -1,0 +1,1451 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Route pieces: six requests through the gateway</title>
+    <!--
+      A drawing that plays: six requests for a category page of a marketplace, through a
+      gateway to a renderer, an API and a cache. Some entries of the cache have a lifetime:
+      before the last request nobody asks for two minutes, and the cache drops what is too old. The page has a shell, a delivery strip, the
+      products and, for a visitor who is signed in, an account. Every frame is a function of
+      the time alone, so it can be scrubbed, and recorded a frame at a time:
+        node ../spike/record-video.mjs     writes request-flow.mp4 and one clip per request
+      Open with ?record for the bare stage, as the recorder does.
+    -->
+    <style>
+      :root {
+        --shell: #7839ee;
+        --shell-mid: #ddd6fe;
+        --shell-bg: #f5f3ff;
+        --strip: #d97706;
+        --strip-mid: #fde68a;
+        --strip-bg: #fffbeb;
+        --list: #2563eb;
+        --list-mid: #bfdbfe;
+        --list-bg: #eff6ff;
+        --strip-ink: #b45309;
+        --account: #db2777;
+        --account-mid: #fbcfe8;
+        --account-bg: #fdf2f8;
+        --hit: #16a34a;
+        --late: #dc2626;
+        --hit-bg: #f0fdf4;
+        --ink: #121926;
+        --muted: #4b5565;
+        --faint: #697586;
+        --line: #cdd5df;
+        --soft: #eef2f6;
+        --stage: #f8fafc;
+        --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--stage);
+        color: var(--ink);
+        font:
+          14px/1.4 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      #fit {
+        position: relative;
+        width: 100%;
+        max-width: 1280px;
+        aspect-ratio: 16 / 9;
+        margin: 0 auto;
+        overflow: hidden;
+      }
+      #stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1280px;
+        height: 720px;
+        transform-origin: 0 0;
+        background: var(--stage);
+        overflow: hidden;
+      }
+      /* Everything in the stage is placed by hand. No weight, so any rule below can say otherwise. */
+      :where(#stage) * {
+        position: absolute;
+      }
+
+      /* The line across the top: which request this is. */
+      #head-n {
+        left: 36px;
+        top: 24px;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      #head-who {
+        left: 214px;
+        top: 30px;
+        font-size: 16px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      #legend {
+        right: 36px;
+        top: 30px;
+        display: flex;
+        gap: 18px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      #legend span {
+        position: static;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #legend i {
+        position: static;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+      }
+
+      .box {
+        background: #fff;
+        border: 1.5px solid var(--line);
+        border-radius: 12px;
+      }
+      .box.on {
+        border-color: var(--ink);
+        box-shadow: 0 4px 18px rgba(18, 25, 38, 0.1);
+      }
+      .box.off {
+        background: transparent;
+        border-style: dashed;
+      }
+      .box > .bt {
+        left: 14px;
+        top: 10px;
+        font: 600 11px/1 var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--faint);
+        white-space: nowrap;
+      }
+      .box > .bs {
+        left: 14px;
+        top: 27px;
+        font-size: 12px;
+        color: var(--faint);
+        white-space: nowrap;
+      }
+      .box > .big {
+        left: 0;
+        right: 0;
+        top: 46%;
+        text-align: center;
+        font: 600 15px/1 var(--mono);
+        color: var(--faint);
+      }
+
+      /* The browser. */
+      #url {
+        left: 82px;
+        top: 9px;
+        width: 274px;
+        height: 22px;
+        padding: 0 10px;
+        font: 11px/22px var(--mono);
+        color: var(--muted);
+        background: var(--soft);
+        border-radius: 11px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .skel {
+        border: 1.5px dashed var(--line);
+        border-radius: 4px;
+      }
+
+      /* A part of the page, drawn the same at every size: its words are sized by its own width. */
+      .pc {
+        border-radius: 5px;
+        container-type: size;
+        --lit: 0;
+      }
+      .pc em {
+        font-style: normal;
+        font-weight: 600;
+        white-space: nowrap;
+        line-height: 1;
+      }
+      .pc.shell {
+        border: 1.5px solid var(--shell);
+        box-shadow: 0 0 calc(var(--lit) * 22px) calc(var(--lit) * 5px) rgba(120, 57, 238, 0.55);
+      }
+      .pc.shell .hd,
+      .pc.shell .ft {
+        left: 0;
+        right: 0;
+        background: var(--shell-mid);
+      }
+      .pc.shell .hd {
+        top: 0;
+        height: 10%;
+        border-bottom: 1.5px solid var(--shell);
+        border-radius: 3px 3px 0 0;
+      }
+      .pc.shell .ft {
+        bottom: 0;
+        height: 8%;
+        border-top: 1.5px solid var(--shell);
+        border-radius: 0 0 3px 3px;
+      }
+      /* The marketplace's name, and its search field. */
+      .pc.shell .hd b {
+        left: 4.5%;
+        top: 30%;
+        width: 15%;
+        height: 40%;
+        border-radius: 2px;
+        background: var(--shell);
+      }
+      .pc.shell .hd u {
+        left: 24%;
+        top: 24%;
+        width: 44%;
+        height: 52%;
+        border-radius: 999px;
+        background: #fff;
+      }
+      .pc.shell .hole {
+        border: 1.5px dashed var(--shell-mid);
+        border-radius: 4px;
+      }
+      .pc.strip {
+        border: 1.5px solid var(--strip);
+        background: var(--strip-bg);
+        box-shadow: 0 0 calc(var(--lit) * 22px) calc(var(--lit) * 5px) rgba(217, 119, 6, 0.55);
+      }
+      .pc.strip .van {
+        left: 2.5%;
+        top: 22%;
+        width: 8%;
+        height: 56%;
+        border-radius: 2px;
+        background: var(--strip-mid);
+      }
+      .pc.strip em {
+        left: 13.5%;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 5cqw;
+        color: var(--strip-ink);
+      }
+      .pc.list {
+        border: 1.5px solid var(--list);
+        background: var(--list-bg);
+        box-shadow: 0 0 calc(var(--lit) * 22px) calc(var(--lit) * 5px) rgba(37, 99, 235, 0.55);
+      }
+      .pc.list em {
+        left: 4.4%;
+        top: 4.5%;
+        font-size: 6.5cqw;
+        color: var(--list);
+      }
+      /* A product: its picture, and a line for its price. */
+      .pc.list .card {
+        width: 19.5%;
+        height: 35%;
+        border-radius: 3px;
+        background: linear-gradient(
+          var(--list-mid) 0 70%,
+          transparent 70% 80%,
+          var(--list-mid) 80% 92%,
+          transparent 92%
+        );
+      }
+      .pc.account {
+        border: 1.5px solid var(--account);
+        border-radius: 999px;
+        background: var(--account-bg);
+        box-shadow: 0 0 calc(var(--lit) * 22px) calc(var(--lit) * 5px) rgba(219, 39, 119, 0.55);
+      }
+      .pc.account em {
+        left: 0;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        text-align: center;
+        font-size: 15cqw;
+        color: var(--account);
+      }
+      .pc.ghost {
+        border-style: dashed;
+        background: transparent;
+        opacity: 0.45;
+      }
+      .pc.ghost > * {
+        display: none;
+      }
+      .pc.plan {
+        border-style: dashed;
+        background: transparent;
+      }
+      .pc.plan > * {
+        opacity: 0;
+      }
+      .pc.shell.plan > .hole {
+        opacity: 1;
+      }
+
+      /* The gateway's three keys. */
+      .krow {
+        left: 12px;
+        width: 172px;
+        height: 58px;
+        border: 1.5px solid var(--soft);
+        border-radius: 8px;
+        background: #fff;
+      }
+      .krow .kn {
+        left: 10px;
+        top: 9px;
+        font-size: 14px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        position: absolute;
+      }
+      .krow .kn i {
+        position: static;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+      }
+      .krow .kk {
+        left: 10px;
+        top: 34px;
+        font: 10.5px/1.2 var(--mono);
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .krow .ks {
+        right: 9px;
+        top: 9px;
+        padding: 2px 8px;
+        font: 600 11px/1.3 var(--mono);
+        border-radius: 999px;
+      }
+      .krow .ks.hit {
+        color: var(--hit);
+        background: var(--hit-bg);
+        border: 1px solid var(--hit);
+      }
+      .krow .ks.miss {
+        color: var(--faint);
+        background: var(--soft);
+        border: 1px solid var(--line);
+      }
+      .krow .ks.own {
+        color: var(--account);
+        background: var(--account-bg);
+        border: 1px solid var(--account);
+      }
+      .note {
+        font-size: 12px;
+        line-height: 1.35;
+        color: var(--faint);
+      }
+
+      /* The renderer's word on each part, and the API's endpoints. */
+      .rrow {
+        left: 164px;
+        width: 146px;
+        height: 40px;
+      }
+      .rrow .rn {
+        left: 0;
+        top: 0;
+        font-size: 13px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .rrow .rn i {
+        position: static;
+        width: 9px;
+        height: 9px;
+        border-radius: 3px;
+      }
+      .rrow .rt {
+        left: 15px;
+        top: 20px;
+        font: 10.5px/1.2 var(--mono);
+        color: var(--faint);
+        white-space: nowrap;
+      }
+      .erow {
+        left: 12px;
+        width: 150px;
+        height: 30px;
+        padding: 0 10px;
+        font: 11.5px/27px var(--mono);
+        color: var(--faint);
+        border: 1.5px solid var(--soft);
+        border-radius: 7px;
+        white-space: nowrap;
+      }
+      .erow.on {
+        color: var(--ink);
+        border-color: var(--ink);
+        background: var(--soft);
+      }
+
+      /* The cache: an entry is the part and, under it, its key. */
+      .ch {
+        font-size: 13px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .ch i {
+        position: static;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+      }
+      .ckey {
+        font: 11px/1.2 var(--mono);
+        color: var(--ink);
+        white-space: nowrap;
+      }
+      /* For how long an entry is still good: a thick bar that is eaten away, and the time left. */
+      .lbar {
+        border-radius: 4px;
+        overflow: hidden;
+        background: repeating-linear-gradient(135deg, #dfe4ec 0 3px, #f4f6f9 3px 6px);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .lbar i {
+        left: 0;
+        top: 0;
+        bottom: 0;
+      }
+      .lbar.late i {
+        background: var(--late) !important;
+      }
+      .ltext {
+        font: 600 11px/1.2 var(--mono);
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .ltext.late {
+        color: var(--late);
+      }
+      #clock {
+        right: 16px;
+        top: 9px;
+        font: 600 15px/1 var(--mono);
+        color: var(--ink);
+      }
+      .ring {
+        border: 2.5px solid var(--hit);
+        border-radius: 8px;
+      }
+
+      /* What travels. */
+      .pkt {
+        padding: 3px 10px;
+        font: 600 11px/1.4 var(--mono);
+        color: #fff;
+        background: var(--ink);
+        border-radius: 999px;
+        white-space: nowrap;
+        transform: translate(-50%, -50%);
+      }
+      .pkt.back {
+        color: var(--ink);
+        background: #fff;
+        border: 1.5px solid var(--ink);
+      }
+
+      #caption {
+        left: 36px;
+        right: 36px;
+        top: 638px;
+        height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        font-size: 19px;
+        font-weight: 500;
+        letter-spacing: -0.005em;
+      }
+      #chapters {
+        left: 36px;
+        top: 698px;
+        width: 1208px;
+        height: 6px;
+      }
+      #chapters .seg {
+        top: 0;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--soft);
+        overflow: hidden;
+      }
+      #chapters .seg i {
+        left: 0;
+        top: 0;
+        bottom: 0;
+        background: var(--ink);
+      }
+
+      /* The player under the stage. Not in a recording. */
+      #controls {
+        max-width: 1280px;
+        margin: 10px auto 24px;
+        padding: 0 12px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 14px;
+      }
+      #controls button {
+        font: inherit;
+        color: inherit;
+        padding: 6px 14px;
+        background: #fff;
+        border: 1.5px solid var(--line);
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      #controls button[aria-pressed='true'] {
+        border-color: var(--ink);
+        font-weight: 600;
+      }
+      #controls button:focus-visible,
+      #controls input:focus-visible {
+        outline: 2px solid var(--shell);
+        outline-offset: 2px;
+      }
+      #play {
+        min-width: 84px;
+        background: var(--ink) !important;
+        color: #fff !important;
+        border-color: var(--ink) !important;
+      }
+      #scrub {
+        flex: 1 1 260px;
+        accent-color: var(--ink);
+      }
+      #now {
+        font: 13px var(--mono);
+        min-width: 92px;
+        text-align: right;
+      }
+      .record #controls {
+        display: none;
+      }
+      .record #fit {
+        margin: 0;
+        width: 1280px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="fit"><div id="stage"></div></div>
+    <div id="controls">
+      <button id="play" type="button">Play</button>
+      <input id="scrub" type="range" min="0" step="0.01" value="0" aria-label="Time" />
+      <span id="now"></span>
+      <span id="jump" role="group" aria-label="Request"></span>
+    </div>
+
+    <script>
+      // ---- What is drawn where. All of it in the stage's own pixels: 1280 by 720. ----
+      const BOX = {
+        browser: { x: 36, y: 84, w: 370, h: 540 },
+        gateway: { x: 452, y: 84, w: 196, h: 540 },
+        renderer: { x: 694, y: 84, w: 330, h: 266 },
+        api: { x: 1070, y: 84, w: 174, h: 266 },
+        cache: { x: 694, y: 374, w: 550, h: 250 },
+      };
+      /** The page in the browser, and the same page small, where the renderer builds it. */
+      const PAGE = { x: 54, y: 140, w: 334, h: 466 };
+      const MINI = { x: 714, y: 138, w: 134, h: 187 };
+      /**
+       * Where each part sits in a page, as fractions of it. The shell is the page
+       * with three holes: one in its header for the account, two under it.
+       */
+      const REGION = {
+        shell: [0, 0, 1, 1],
+        strip: [0.05, 0.125, 0.9, 0.085],
+        list: [0.05, 0.235, 0.9, 0.655],
+        account: [0.735, 0.021, 0.225, 0.058],
+      };
+      const ALL = ['shell', 'strip', 'list', 'account'];
+      const NAME = { shell: 'Shell', strip: 'Delivery', list: 'Products', account: 'Account' };
+      const part = (page, type) => ({
+        x: page.x + REGION[type][0] * page.w,
+        y: page.y + REGION[type][1] * page.h,
+        w: REGION[type][2] * page.w,
+        h: REGION[type][3] * page.h,
+      });
+      /**
+       * Every entry the requests leave in the cache. The account is never one of them.
+       * `life`: for how many seconds an entry is good. Without it, for as long as it is there.
+       * `l`, `lt`: where the bar of its time is drawn, and the words for what is left.
+       */
+      const SLOT = {
+        'shell-en': {
+          type: 'shell',
+          key: 'lang=en',
+          text: '',
+          r: { x: 716, y: 432, w: 96, h: 134 },
+        },
+        'strip-DE': {
+          type: 'strip',
+          key: 'ships-to=DE',
+          text: 'Ships to Germany',
+          r: { x: 850, y: 432, w: 150, h: 20 },
+          life: 600,
+          l: { x: 850, y: 476, w: 150, h: 10 },
+          lt: { right: 1000, y: 458 },
+        },
+        'strip-FR': {
+          type: 'strip',
+          key: 'ships-to=FR',
+          text: 'Ships to France',
+          r: { x: 850, y: 494, w: 150, h: 20 },
+          life: 600,
+          l: { x: 850, y: 538, w: 150, h: 10 },
+          lt: { right: 1000, y: 520 },
+        },
+        'list-chairs': {
+          type: 'list',
+          key: '/c/chairs',
+          text: 'Chairs',
+          r: { x: 1042, y: 430, w: 70, h: 71 },
+          life: 60,
+          l: { x: 1126, y: 470, w: 104, h: 12 },
+          lt: { x: 1126, y: 451 },
+        },
+        'list-lamps': {
+          type: 'list',
+          key: '/c/lamps',
+          text: 'Lamps',
+          r: { x: 1042, y: 524, w: 70, h: 71 },
+          life: 60,
+          l: { x: 1126, y: 564, w: 104, h: 12 },
+          lt: { x: 1126, y: 545 },
+        },
+      };
+      /** A part on its way through the gateway: small, in the gateway's lower half. */
+      const THROUGH = {
+        shell: { x: 520, y: 478, w: 60, h: 84 },
+        strip: { x: 512, y: 514, w: 76, h: 10 },
+        list: { x: 522, y: 492, w: 56, h: 57 },
+        account: { x: 523, y: 512, w: 54, h: 14 },
+      };
+      const POINT = {
+        url: { x: 221, y: 104 },
+        gatewayIn: { x: 550, y: 142 },
+        rendererIn: { x: 880, y: 118 },
+        gatewayAsk: { x: 550, y: 456 },
+        cacheIn: { x: 790, y: 398 },
+        rendererOut: { x: 1030, y: 0 },
+        apiIn: { x: 1157, y: 0 },
+      };
+      const ENDPOINT = { delivery: 166, categories: 206, products: 246, cart: 286 };
+
+      // ---- The requests, and what each finds in the cache. ----
+      /**
+       * The clock is the drawing's own: a second of it is a second after 12:00:00, and it
+       * does not stop between requests. `after`: this request is made a moment after that
+       * entry has run out of time, and until then nobody asks.
+       */
+      const REQUESTS = [
+        { who: 'Germany', country: 'DE', list: 'chairs' },
+        { who: 'Germany', country: 'DE', list: 'lamps' },
+        { who: 'France', country: 'FR', list: 'chairs' },
+        { who: 'France', country: 'FR', list: 'lamps' },
+        { who: 'Germany', country: 'DE', list: 'lamps', user: 'Ada' },
+        { who: 'Germany', country: 'DE', list: 'chairs', after: 'list-chairs' },
+      ];
+      const clock = (seconds) => {
+        const whole = Math.floor(seconds);
+        return `12:${String(Math.floor(whole / 60)).padStart(2, '0')}:${String(whole % 60).padStart(2, '0')}`;
+      };
+      const lifetime = (seconds) => (seconds >= 120 ? `${seconds / 60} min` : `${seconds} s`);
+      const left = (seconds) => {
+        const whole = Math.ceil(seconds);
+        return whole >= 60
+          ? `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')} left`
+          : `${whole} s left`;
+      };
+      /** Whether an entry that went into the cache at `since` is still good at `now`. */
+      const good = (id, since, now) => SLOT[id].life === undefined || now - since < SLOT[id].life;
+
+      /**
+       * When everything in a request happens, in seconds from when it is made. `stored`: each
+       * entry, and when on the clock it went into the cache. `from`: when the scene starts.
+       */
+      function plan(request, index, stored, from) {
+        const path = `/c/${request.list}`;
+        // A part with no entry here has no key: it is rendered for every request.
+        const slot = {
+          shell: 'shell-en',
+          strip: `strip-${request.country}`,
+          list: `list-${request.list}`,
+        };
+        const types = request.user ? ALL : ALL.slice(0, 3);
+        const keyed = types.filter((type) => slot[type] !== undefined);
+        // Nobody asks until the entry named by `after` has been gone for a moment.
+        const lead =
+          request.after === undefined
+            ? 0
+            : stored.get(request.after) + SLOT[request.after].life - from + 2.4;
+        const at = from + lead;
+        const look = types.length === 4 ? 3.0 : 2.6;
+        const hit = Object.fromEntries(
+          types.map((type) => [
+            type,
+            stored.has(slot[type]) && good(slot[type], stored.get(slot[type]), at + look + 0.4),
+          ]),
+        );
+        const hits = types.filter((type) => hit[type]);
+        const misses = types.filter((type) => !hit[type]);
+        const scene = {
+          index,
+          request,
+          path,
+          slot,
+          types,
+          keyed,
+          hit,
+          hits,
+          misses,
+          before: new Map(stored),
+          from,
+          lead,
+          at,
+          // When each entry that has a lifetime runs out, in seconds from the request.
+          drops: Object.fromEntries(
+            [...stored]
+              .filter(([id]) => SLOT[id].life !== undefined)
+              .map(([id, since]) => [id, since + SLOT[id].life - at]),
+          ),
+        };
+
+        scene.ask = [0.5, 1.5];
+        scene.keys = [1.7, 2.0, 2.3, 2.6];
+        scene.look = [look, look + 0.4, look + 0.8];
+        scene.result = look + 0.8;
+        scene.piece = {};
+        scene.calls = [];
+        hits.forEach((type, order) => {
+          const start = scene.result + 0.2 + order * 0.3;
+          scene.piece[type] = { fromCache: [start, start + 1.4], land: start + 1.4 };
+        });
+        let end = Math.max(scene.result + 0.4, ...hits.map((type) => scene.piece[type].land));
+        if (misses.length > 0) {
+          scene.render = [scene.result + 0.2, scene.result + 1.1];
+          const started = scene.render[1];
+          const call = (type, name, label, out, back) =>
+            scene.calls.push({
+              type,
+              name,
+              label,
+              out: [out, out + 0.6],
+              back: [back, back + 0.6],
+            });
+          const built = {};
+          if (!hit.shell) {
+            built.shell = started + 0.7;
+          }
+          if (types.includes('strip') && !hit.strip) {
+            const at = started + 0.3;
+            call('strip', 'delivery', `delivery?to=${request.country}`, at, at + 1.5);
+            built.strip = at + 2.3;
+          }
+          if (!hit.list) {
+            const at = started + 0.5;
+            call('list', 'categories', 'categories', at, at + 1.1);
+            call('list', 'products', `products?c=${request.list}`, at + 0.25, at + 2.5);
+            built.list = at + 3.3;
+          }
+          if (types.includes('account')) {
+            const at = started + 0.3;
+            call('account', 'cart', `cart?user=${request.user.toLowerCase()}`, at, at + 1.5);
+            built.account = at + 2.3;
+          }
+          for (const type of misses) {
+            const at = built[type];
+            const kept = slot[type] !== undefined;
+            scene.piece[type] = {
+              built: at,
+              lit: [at, at + 0.7],
+              toCache: kept ? [at + 0.7, at + 1.7] : null,
+              toBrowser: [at + 0.7, at + 2.2],
+              stored: kept ? at + 1.7 : Infinity,
+              land: at + 2.2,
+            };
+            end = Math.max(end, at + 2.2);
+          }
+          scene.rendering = [started, Math.max(...misses.map((type) => built[type])) + 0.7];
+        }
+        scene.end = end + 0.4;
+        scene.length =
+          scene.lead +
+          scene.end +
+          (index === REQUESTS.length - 1 ? 10.2 : request.user ? 3.2 : 2.2);
+        for (const type of misses) {
+          if (slot[type] !== undefined) stored.set(slot[type], at + scene.piece[type].stored);
+        }
+        return scene;
+      }
+
+      const stored = new Map();
+      const SCENES = [];
+      let offset = 0;
+      REQUESTS.forEach((request, index) => {
+        const scene = plan(request, index, stored, offset);
+        SCENES.push(scene);
+        offset += scene.length;
+      });
+      const DURATION = offset;
+
+      /** What is said under the stage, and from when. */
+      function captions(scene) {
+        const { request, piece, index } = scene;
+        const lines = [];
+        const say = (at, text) => lines.push([at, text]);
+        if (index === 0) {
+          say(0, `A visitor in ${request.who} opens the ${request.list} on a marketplace.`);
+          say(
+            scene.keys[0],
+            'The gateway makes a key for each part of the page, from the request alone.',
+          );
+          say(
+            scene.result,
+            'The cache is empty: three misses. The renderer is asked for all three parts.',
+          );
+          say(
+            piece.shell.built,
+            'The shell needs no data. It is built first, sent at once, and kept under the language.',
+          );
+          say(
+            piece.strip.built,
+            'The delivery strip is the same for everyone who orders to Germany: its key. It is good for 10 minutes.',
+          );
+          say(
+            piece.list.built,
+            'The products are the same for everyone. Kept under the path, for 60 seconds: stock and prices change.',
+          );
+          say(
+            scene.end,
+            'One render, three entries: each under what it depends on, two with a bar for the time they have left.',
+          );
+        } else if (index === 1) {
+          say(0, `The same visitor opens the ${request.list}.`);
+          say(scene.keys[0], 'Three keys again. Only the key of the products is another one.');
+          say(
+            scene.result,
+            'Shell and delivery strip are in the cache. They are on their way before anything is rendered.',
+          );
+          say(
+            scene.render[1] + 0.6,
+            'The renderer builds one part: the products. The shell and the strip are not built.',
+          );
+          say(piece.list.built, 'The lamps are kept under their own path.');
+          say(scene.end, 'One part rendered. The cache has four entries.');
+        } else if (index === 2) {
+          say(0, `A visitor in ${request.who} opens the ${request.list}.`);
+          say(
+            scene.keys[0],
+            'Another country to deliver to, so another key for the strip. The other two are known.',
+          );
+          say(
+            scene.result,
+            'The shell and the chairs were kept by the first request. Only the strip is missing.',
+          );
+          say(
+            piece.strip.built,
+            'One part rendered, with one call to the API, and kept under ships-to=FR.',
+          );
+          say(scene.end, 'Five entries. No page was ever kept as a whole.');
+        } else if (index === 3) {
+          say(0, `The visitor in ${request.who} opens the ${request.list}.`);
+          say(scene.keys[0], 'Nobody in France has asked for this page before.');
+          say(scene.result, 'Three hits. Its parts were kept by three other requests.');
+          say(scene.end, 'A page nobody rendered. The renderer and the API were not asked.');
+        } else if (index === 4) {
+          say(0, `${request.user} is signed in, in ${request.who}, and opens the ${request.list}.`);
+          say(scene.keys[3], 'Her account and her cart are hers alone. That part gets no key.');
+          say(scene.result, 'Three hits, as before. One part has to be rendered: hers.');
+          say(piece.account.built, 'It is built for this request, sent, and kept nowhere.');
+          say(
+            scene.end,
+            'Three parts are shared. Only what is one person’s own is rendered every time.',
+          );
+        } else {
+          // Nobody asks until the chairs have run out. The lamps run out while they are rendered again.
+          const gone = scene.drops[`list-${request.list}`];
+          const next = Math.max(scene.end, scene.drops['list-lamps'] + 0.2);
+          say(
+            -scene.lead,
+            'Then nobody asks. The clock does not stop: every entry with a lifetime is running out.',
+          );
+          say(
+            -scene.lead + 4.6,
+            'The delivery strips have minutes left, and the shell has no end. The chairs have seconds.',
+          );
+          say(gone, 'Time is up. The cache deletes the chairs by itself: no request, no render.');
+          say(0, `A visitor in ${request.who} opens the ${request.list}.`);
+          say(scene.keys[0], 'The same three keys as in the first request.');
+          say(scene.result, 'The shell and the strip are still good. The chairs are gone: a miss.');
+          say(
+            piece.list.built,
+            'The chairs are rendered once more, and kept for the next 60 seconds.',
+          );
+          say(next, 'Meanwhile the lamps have run out. No request did that: the clock did.');
+          say(next + 3.4, 'Each part says who may share it, and for how long.');
+          say(next + 6.6, '30 countries and 1,000 categories: 30,000 whole pages, or 1,031 parts.');
+        }
+        return lines;
+      }
+      for (const scene of SCENES) {
+        scene.captions = captions(scene);
+      }
+      /** The words a part shows, for this request. */
+      const wordsOf = (scene, type) =>
+        type === 'account'
+          ? `${scene.request.user} · 2`
+          : type === 'shell'
+            ? ''
+            : SLOT[scene.slot[type]].text;
+
+      // ---- The stage, built once. ----
+      const stage = document.getElementById('stage');
+      const make = (parent, tag, className, html) => {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (html !== undefined) element.innerHTML = html;
+        parent.append(element);
+        return element;
+      };
+      const place = (element, rect) => {
+        element.style.left = `${rect.x}px`;
+        element.style.top = `${rect.y}px`;
+        element.style.width = `${rect.w}px`;
+        element.style.height = `${rect.h}px`;
+      };
+      const colour = (type) => `var(--${type})`;
+      /** The markup of a part. Its sizes are fractions of it, so it is the same drawing at any size. */
+      function pieceMarkup(type) {
+        if (type === 'shell') {
+          const holes = ['strip', 'list', 'account']
+            .map((hole) => {
+              const [x, y, w, h] = REGION[hole];
+              return `<i class="hole" style="left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%"></i>`;
+            })
+            .join('');
+          return `<i class="hd"><b></b><u></u></i><i class="ft"></i>${holes}`;
+        }
+        if (type === 'strip') {
+          return '<i class="van"></i><em></em>';
+        }
+        if (type === 'account') {
+          return '<em></em>';
+        }
+        let cards = '';
+        for (let row = 0; row < 2; row++) {
+          for (let column = 0; column < 4; column++) {
+            cards += `<i class="card" style="left:${4.4 + column * 23.9}%;top:${17 + row * 41}%"></i>`;
+          }
+        }
+        return `<em></em>${cards}`;
+      }
+      const piece = (parent, type, rect) => {
+        const element = make(parent, 'div', `pc ${type}`, pieceMarkup(type));
+        if (rect) place(element, rect);
+        return element;
+      };
+      const words = (element, text) => {
+        const holder = element.querySelector('em');
+        if (holder && holder.textContent !== text) holder.textContent = text;
+      };
+      const within = (rect, box) => ({
+        x: rect.x - box.x,
+        y: rect.y - box.y,
+        w: rect.w,
+        h: rect.h,
+      });
+
+      const ui = { box: {}, browser: {}, mini: {}, key: {}, row: {}, endpoint: {}, slot: {} };
+
+      const headN = make(stage, 'div', '', '');
+      headN.id = 'head-n';
+      const headWho = make(stage, 'div', '', '');
+      headWho.id = 'head-who';
+      const legend = make(
+        stage,
+        'div',
+        '',
+        ALL.map(
+          (type) => `<span><i style="background:${colour(type)}"></i>${NAME[type]}</span>`,
+        ).join(''),
+      );
+      legend.id = 'legend';
+
+      for (const [name, rect] of Object.entries(BOX)) {
+        ui.box[name] = make(stage, 'div', 'box');
+        place(ui.box[name], rect);
+      }
+      // Browser.
+      make(ui.box.browser, 'div', 'bt', 'Browser');
+      ui.url = make(ui.box.browser, 'div', '', '');
+      ui.url.id = 'url';
+      for (const type of ['strip', 'list']) {
+        place(make(ui.box.browser, 'div', 'skel'), within(part(PAGE, type), BOX.browser));
+      }
+      place(make(ui.box.browser, 'div', 'skel'), within(PAGE, BOX.browser));
+      for (const type of ALL) {
+        ui.browser[type] = piece(ui.box.browser, type, within(part(PAGE, type), BOX.browser));
+      }
+      // Gateway.
+      make(ui.box.gateway, 'div', 'bt', 'Gateway');
+      make(ui.box.gateway, 'div', 'bs', 'makes the keys, no Angular');
+      ALL.forEach((type, order) => {
+        const row = make(
+          ui.box.gateway,
+          'div',
+          'krow',
+          `<div class="kn"><i style="background:${colour(type)}"></i>${NAME[type]}</div><div class="kk"></div><div class="ks"></div>`,
+        );
+        row.style.top = `${92 + order * 66}px`;
+        ui.key[type] = { row, key: row.querySelector('.kk'), status: row.querySelector('.ks') };
+      });
+      const through = make(
+        ui.box.gateway,
+        'div',
+        'note',
+        'Parts pass through here on their way to the browser, in the order they are ready.',
+      );
+      place(through, { x: 14, y: 486, w: 168, h: 50 });
+      // Renderer.
+      make(ui.box.renderer, 'div', 'bt', 'Renderer');
+      make(ui.box.renderer, 'div', 'bs', 'Angular on the server');
+      ui.rendererIdle = make(ui.box.renderer, 'div', 'big', '');
+      for (const type of ALL) {
+        ui.mini[type] = piece(ui.box.renderer, type, within(part(MINI, type), BOX.renderer));
+      }
+      ALL.forEach((type, order) => {
+        const row = make(
+          ui.box.renderer,
+          'div',
+          'rrow',
+          `<div class="rn"><i style="background:${colour(type)}"></i>${NAME[type]}</div><div class="rt"></div>`,
+        );
+        row.style.top = `${58 + order * 49}px`;
+        ui.row[type] = { row, text: row.querySelector('.rt') };
+      });
+      // API.
+      make(ui.box.api, 'div', 'bt', 'API');
+      make(ui.box.api, 'div', 'bs', 'the data');
+      ui.apiIdle = make(ui.box.api, 'div', 'big', '');
+      for (const [name, y] of Object.entries(ENDPOINT)) {
+        const row = make(ui.box.api, 'div', 'erow', `GET ${name}`);
+        row.style.top = `${y - BOX.api.y - 15}px`;
+        ui.endpoint[name] = row;
+      }
+      // Cache.
+      make(ui.box.cache, 'div', 'bt', 'Cache');
+      ui.cacheEmpty = make(ui.box.cache, 'div', 'big', 'empty');
+      ui.clock = make(ui.box.cache, 'div', '', '');
+      ui.clock.id = 'clock';
+      const columns = { shell: 716, strip: 850, list: 1042 };
+      for (const [type, x] of Object.entries(columns)) {
+        const header = make(
+          ui.box.cache,
+          'div',
+          'ch',
+          `<i style="background:${colour(type)}"></i>${NAME[type]}`,
+        );
+        header.style.left = `${x - BOX.cache.x}px`;
+        header.style.top = '30px';
+      }
+      for (const [id, { type, key, text, r, life, l, lt }] of Object.entries(SLOT)) {
+        const element = piece(ui.box.cache, type, within(r, BOX.cache));
+        words(element, text);
+        const label = make(ui.box.cache, 'div', 'ckey', key);
+        label.style.left = `${r.x - BOX.cache.x}px`;
+        label.style.top = `${r.y + r.h + 6 - BOX.cache.y}px`;
+        const ring = make(ui.box.cache, 'div', 'ring');
+        place(ring, within({ x: r.x - 6, y: r.y - 6, w: r.w + 12, h: r.h + 12 }, BOX.cache));
+        let time = null;
+        if (life !== undefined) {
+          const bar = make(ui.box.cache, 'div', 'lbar', '<i></i>');
+          place(bar, within(l, BOX.cache));
+          const words = make(ui.box.cache, 'div', 'ltext', '');
+          words.style.top = `${lt.y - BOX.cache.y}px`;
+          if (lt.right === undefined) words.style.left = `${lt.x - BOX.cache.x}px`;
+          else words.style.right = `${BOX.cache.x + BOX.cache.w - lt.right}px`;
+          time = { bar, fill: bar.firstElementChild, text: words };
+          time.fill.style.background = colour(type);
+        }
+        ui.slot[id] = { element, label, ring, time };
+      }
+      // What travels, above everything.
+      const flyers = Object.fromEntries(
+        ALL.map((type) => [type, [piece(stage, type), piece(stage, type)]]),
+      );
+      const packets = Array.from({ length: 8 }, () => make(stage, 'div', 'pkt'));
+      const caption = make(stage, 'div', '', '');
+      caption.id = 'caption';
+      const chapters = make(stage, 'div', '', '');
+      chapters.id = 'chapters';
+      const fills = SCENES.map((scene) => {
+        const segment = make(chapters, 'div', 'seg', '<i></i>');
+        segment.style.left = `${(scene.from / DURATION) * 1208 + 2}px`;
+        segment.style.width = `${(scene.length / DURATION) * 1208 - 4}px`;
+        return segment.firstElementChild;
+      });
+
+      // ---- One frame. ----
+      const clamp = (value) => Math.max(0, Math.min(1, value));
+      const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+      const progress = (t, [from, to]) => clamp((t - from) / (to - from));
+      const during = (t, [from, to]) => t >= from && t < to;
+      const mix = (a, b, p) => ({
+        x: a.x + (b.x - a.x) * p,
+        y: a.y + (b.y - a.y) * p,
+        w: a.w + (b.w - a.w) * p,
+        h: a.h + (b.h - a.h) * p,
+      });
+      /** In at the start of a span, out at its end. */
+      const fade = (p) => clamp(Math.min(p / 0.12, (1 - p) / 0.12));
+      const show = (element, opacity) => {
+        element.style.opacity = String(opacity);
+      };
+      const count = (n, one, many) => `${['no', 'one', 'two', 'three'][n]} ${n === 1 ? one : many}`;
+
+      function draw(time) {
+        const total = Math.max(0, Math.min(DURATION - 0.001, time));
+        const scene = SCENES.findLast((candidate) => total >= candidate.from);
+        // Before a request that has a lead, `t` is below zero: nobody asks. The clock runs always.
+        const t = total - scene.from - scene.lead;
+        const waiting = t < 0;
+        const now = total;
+        const { request, piece: pieces, hit, misses, types } = scene;
+        let nextPacket = 0;
+        const nextFlyer = {};
+        const packet = (from, to, span, label, back = false) => {
+          if (!during(t, span)) return;
+          const p = progress(t, span);
+          const element = packets[nextPacket++];
+          element.textContent = label;
+          element.className = back ? 'pkt back' : 'pkt';
+          element.style.left = `${from.x + (to.x - from.x) * ease(p)}px`;
+          element.style.top = `${from.y + (to.y - from.y) * ease(p)}px`;
+          show(element, fade(p));
+        };
+        const fly = (type, rects, span) => {
+          if (span === null || span === undefined || !during(t, span)) return;
+          const p = progress(t, span);
+          const legs = rects.length - 1;
+          const leg = Math.min(legs - 1, Math.floor(p * legs));
+          nextFlyer[type] = (nextFlyer[type] ?? -1) + 1;
+          const element = flyers[type][nextFlyer[type] % 2];
+          place(element, mix(rects[leg], rects[leg + 1], ease(p * legs - leg)));
+          words(element, wordsOf(scene, type));
+          element.style.setProperty('--lit', '0.5');
+          show(element, 1);
+        };
+        for (const element of [...packets, ...Object.values(flyers).flat()]) show(element, 0);
+
+        // The line across the top, and the address in the browser.
+        headN.textContent = waiting
+          ? 'No request'
+          : `Request ${scene.index + 1} of ${SCENES.length}`;
+        const who = request.user
+          ? `${request.user}, signed in, in ${request.who}`
+          : `A visitor in ${request.who}`;
+        headWho.textContent = waiting
+          ? `${clock(now)} · nobody asks`
+          : `${clock(scene.at)} · ${who} · ${scene.path}`;
+        ui.clock.textContent = clock(now);
+        ui.url.textContent = t >= 0.25 ? `market.example${scene.path}` : '';
+
+        // The request, to the gateway and on to the renderer.
+        packet(POINT.url, POINT.gatewayIn, scene.ask, `GET ${scene.path}`);
+        ui.box.gateway.classList.toggle('on', t >= scene.ask[1] && t < scene.end);
+        ALL.forEach((type, order) => {
+          const { row, key, status } = ui.key[type];
+          if (!types.includes(type)) {
+            show(row, 0);
+            return;
+          }
+          const own = scene.slot[type] === undefined;
+          show(row, clamp((t - scene.keys[order]) / 0.25));
+          key.textContent = own ? 'no key: hers alone' : SLOT[scene.slot[type]].key;
+          const known = t >= scene.result;
+          const state = own ? 'own' : hit[type] ? 'hit' : 'miss';
+          status.textContent = known ? (own ? 'render' : state) : '';
+          status.className = `ks ${known ? state : ''}`;
+          show(status, known ? 1 : 0);
+          row.style.borderColor = known && hit[type] ? 'var(--hit)' : '';
+        });
+        const keyedHits = scene.keyed.filter((type) => hit[type]).length;
+        const keyedMisses = scene.keyed.length - keyedHits;
+        packet(POINT.gatewayAsk, POINT.cacheIn, [scene.look[0], scene.look[1]], 'three keys?');
+        const answer =
+          keyedMisses === 0
+            ? 'three hits'
+            : keyedHits === 0
+              ? 'three misses'
+              : `${count(keyedHits, 'hit', 'hits')}, ${count(keyedMisses, 'miss', 'misses')}`;
+        packet(POINT.cacheIn, POINT.gatewayAsk, [scene.look[1], scene.look[2]], answer, true);
+        if (scene.render) {
+          packet(
+            POINT.gatewayIn,
+            POINT.rendererIn,
+            scene.render,
+            `render: ${misses.map((type) => NAME[type].toLowerCase()).join(', ')}`,
+          );
+        }
+
+        // The cache: what earlier requests left, and what this one adds.
+        let entries = 0;
+        let storing = false;
+        for (const [id, { type, life }] of Object.entries(SLOT)) {
+          const mine = scene.slot[type] === id;
+          const adds = mine && !hit[type];
+          const renewed = adds && t >= pieces[type].stored;
+          // When this entry went into the cache, and how old that makes it on the clock.
+          const since = renewed ? scene.at + pieces[type].stored : scene.before.get(id);
+          const age = since === undefined ? 0 : now - since;
+          const there = since !== undefined && good(id, since, now);
+          // An entry whose time is up is deleted: marked for half a second, then it shrinks away.
+          const going = since !== undefined && !there ? clamp(1 - (age - life - 0.5) / 0.7) : 0;
+          entries += there ? 1 : 0;
+          storing ||= adds && during(t, [pieces[type].toCache[0], pieces[type].stored + 0.5]);
+          const { element, label, ring, time } = ui.slot[id];
+          show(element, there ? 1 : going);
+          element.style.transform = going > 0 ? `scale(${0.6 + 0.4 * going})` : '';
+          element.style.outline = going > 0 ? '2.5px solid var(--late)' : '';
+          element.style.outlineOffset = '2px';
+          show(label, there ? 1 : going);
+          label.style.textDecoration = going > 0 ? 'line-through' : '';
+          if (time) {
+            const remaining = life - age;
+            const late = going > 0 || (there && remaining <= 10);
+            show(time.bar, there ? 1 : going);
+            show(time.text, there ? 1 : going);
+            time.fill.style.width = `${clamp(remaining / life) * 100}%`;
+            time.bar.classList.toggle('late', late);
+            time.text.classList.toggle('late', late);
+            time.text.textContent = there ? left(remaining) : 'deleted';
+          }
+          const fresh = renewed ? clamp(1 - (t - pieces[type].stored) / 0.9) : 0;
+          element.style.setProperty('--lit', there ? String(fresh) : '0');
+          label.style.color = going > 0 ? 'var(--late)' : there && fresh > 0 ? colour(type) : '';
+          label.style.fontWeight = there && fresh > 0 ? '700' : '';
+          const found =
+            mine && hit[type] && t >= scene.result ? clamp(1 - (t - scene.result - 1.2) / 0.5) : 0;
+          show(ring, found);
+        }
+        show(ui.cacheEmpty, entries === 0 ? 1 : 0);
+        ui.box.cache.classList.toggle(
+          'on',
+          waiting || during(t, [scene.look[0], scene.look[2]]) || storing,
+        );
+
+        // The renderer, the page it builds, and its calls to the API.
+        const asked = scene.render !== undefined && t >= scene.render[1];
+        const spared = scene.render === undefined && t >= scene.result;
+        ui.box.renderer.classList.toggle('on', asked && t < scene.rendering[1]);
+        ui.box.renderer.classList.toggle('off', spared);
+        ui.box.api.classList.toggle('off', spared);
+        ui.rendererIdle.textContent = spared ? 'not asked' : asked ? '' : 'idle';
+        ui.apiIdle.textContent = spared ? 'not asked' : '';
+        for (const type of ALL) {
+          const mini = ui.mini[type];
+          const { row, text } = ui.row[type];
+          const here = asked && types.includes(type);
+          show(row, here ? 1 : 0);
+          text.style.color = '';
+          if (!here) {
+            show(mini, 0);
+            continue;
+          }
+          words(mini, wordsOf(scene, type));
+          if (hit[type]) {
+            mini.className = `pc ${type} ghost`;
+            show(mini, 1);
+            mini.style.setProperty('--lit', '0');
+            text.textContent = 'in the cache: not built';
+            continue;
+          }
+          const { built, lit } = pieces[type];
+          mini.className = `pc ${type}${t < built ? ' plan' : ''}`;
+          show(mini, 1);
+          mini.style.setProperty(
+            '--lit',
+            String(
+              during(t, [lit[0], lit[1] + 0.4]) ? fade(progress(t, [lit[0], lit[1] + 0.4])) : 0,
+            ),
+          );
+          const waits = scene.calls.some((call) => call.type === type);
+          const kept = scene.slot[type] !== undefined;
+          text.textContent =
+            t >= built
+              ? kept
+                ? SLOT[scene.slot[type]].life === undefined
+                  ? 'built, sent, kept'
+                  : `built, kept ${lifetime(SLOT[scene.slot[type]].life)}`
+                : 'built, sent, not kept'
+              : waits
+                ? 'waits for the API'
+                : 'building';
+          text.style.color = t >= built ? colour(type) : '';
+        }
+        let busy = false;
+        for (const name of Object.keys(ENDPOINT)) {
+          ui.endpoint[name].classList.remove('on');
+          show(ui.endpoint[name], spared ? 0 : 1);
+        }
+        for (const call of scene.calls) {
+          const y = ENDPOINT[call.name];
+          packet({ ...POINT.rendererOut, y }, { ...POINT.apiIn, y }, call.out, call.label);
+          packet({ ...POINT.apiIn, y }, { ...POINT.rendererOut, y }, call.back, '200', true);
+          if (during(t, [call.out[1], call.back[0]])) {
+            ui.endpoint[call.name].classList.add('on');
+            busy = true;
+          }
+        }
+        ui.box.api.classList.toggle('on', busy);
+
+        // Parts on their way, and the page in the browser.
+        let arriving = false;
+        for (const type of ALL) {
+          if (!types.includes(type)) {
+            show(ui.browser[type], 0);
+            continue;
+          }
+          const state = pieces[type];
+          const target = part(PAGE, type);
+          if (hit[type]) {
+            fly(type, [SLOT[scene.slot[type]].r, THROUGH[type], target], state.fromCache);
+          } else {
+            if (state.toCache)
+              fly(type, [part(MINI, type), SLOT[scene.slot[type]].r], state.toCache);
+            fly(type, [part(MINI, type), THROUGH[type], target], state.toBrowser);
+          }
+          const landed = t >= state.land;
+          arriving ||= during(t, [state.land, state.land + 0.5]);
+          words(ui.browser[type], wordsOf(scene, type));
+          show(ui.browser[type], landed ? 1 : 0);
+          ui.browser[type].style.setProperty(
+            '--lit',
+            landed ? String(0.6 * clamp(1 - (t - state.land) / 0.8)) : '0',
+          );
+        }
+        ui.box.browser.classList.toggle('on', arriving);
+
+        let line = '';
+        const first = scene.captions[0][0];
+        let since = first;
+        for (const [at, text] of scene.captions) {
+          if (t >= at) {
+            line = text;
+            since = at;
+          }
+        }
+        caption.textContent = line;
+        show(caption, clamp((t - since) / 0.3 + (since === first ? 1 : 0)));
+        fills.forEach((fill, index) => {
+          fill.style.width = `${clamp((total - SCENES[index].from) / SCENES[index].length) * 100}%`;
+        });
+      }
+
+      // ---- Playing it, or being recorded. ----
+      const recording = new URLSearchParams(location.search).has('record');
+      document.documentElement.classList.toggle('record', recording);
+      window.__duration = DURATION;
+      window.__scenes = SCENES.map((scene) => ({ from: scene.from, length: scene.length }));
+      window.__seek = (time) => draw(time);
+
+      const fit = document.getElementById('fit');
+      const resize = () => {
+        stage.style.transform = `scale(${fit.clientWidth / 1280})`;
+      };
+      addEventListener('resize', resize);
+      resize();
+
+      const scrub = document.getElementById('scrub');
+      const play = document.getElementById('play');
+      const now = document.getElementById('now');
+      const jump = document.getElementById('jump');
+      scrub.max = String(DURATION);
+      let at = 0;
+      let playing = false;
+      let last = 0;
+      const buttons = SCENES.map((scene, index) => {
+        const button = make(jump, 'button', '', `Request ${index + 1}`);
+        button.type = 'button';
+        button.style.marginRight = '6px';
+        button.addEventListener('click', () => {
+          at = scene.from;
+          paint();
+        });
+        return button;
+      });
+      function paint() {
+        draw(at);
+        scrub.value = String(at);
+        now.textContent = `${at.toFixed(1)} / ${DURATION.toFixed(1)} s`;
+        const current = SCENES.findLastIndex((scene) => at >= scene.from);
+        buttons.forEach((button, index) =>
+          button.setAttribute('aria-pressed', String(index === current)),
+        );
+        play.textContent = playing ? 'Pause' : 'Play';
+      }
+      function tick(stamp) {
+        if (!playing) return;
+        at += (stamp - last) / 1000;
+        last = stamp;
+        if (at >= DURATION) {
+          at = DURATION - 0.001;
+          playing = false;
+        }
+        paint();
+        requestAnimationFrame(tick);
+      }
+      play.addEventListener('click', () => {
+        playing = !playing;
+        if (playing) {
+          if (at >= DURATION - 0.01) at = 0;
+          last = performance.now();
+          requestAnimationFrame(tick);
+        }
+        paint();
+      });
+      scrub.addEventListener('input', () => {
+        playing = false;
+        at = scrub.valueAsNumber;
+        paint();
+      });
+      // Part way into the first request, so the page says something before anyone presses play.
+      at = recording ? 0 : SCENES[0].piece.strip.land + 0.1;
+      paint();
+    </script>
+  </body>
+</html>

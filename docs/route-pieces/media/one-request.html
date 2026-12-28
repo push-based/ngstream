@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Route pieces: one request, piece by piece</title>
+    <style>
+      :root {
+        --ok: var(--success, #1a9f53);
+        --mk: var(--warning, #d97706);
+        --line: var(--border, #d4d4d8);
+        --dim: var(--muted-foreground, #71717a);
+        --soft: var(--muted, rgba(127, 127, 127, 0.12));
+        --mono: var(--font-mono, ui-monospace, Menlo, monospace);
+        --r: var(--radius, 8px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font: 13px/1.45 var(--font-sans, system-ui, sans-serif);
+      }
+      h3 {
+        margin: 0 0 6px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      h3 small {
+        font-weight: 400;
+        color: var(--dim);
+        margin-left: 4px;
+      }
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .tabs button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 3px 11px;
+      }
+      .tabs button[aria-pressed='true'] {
+        background: var(--soft);
+        border-color: currentColor;
+        font-weight: 600;
+      }
+      .tabs button:focus-visible {
+        outline: 2px solid var(--ring, #2563eb);
+        outline-offset: 2px;
+      }
+      .what {
+        margin: 10px 0 8px;
+        min-height: 2.9em;
+      }
+      .clock {
+        display: grid;
+        grid-template-columns: 62px 1fr;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 26px;
+      }
+      .clock b {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .axis {
+        position: relative;
+        height: 6px;
+        background: var(--soft);
+        border-radius: 3px;
+      }
+      .axis i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: currentColor;
+        opacity: 0.55;
+        border-radius: 3px;
+      }
+      .mark {
+        position: absolute;
+        top: -4px;
+        height: 14px;
+        border-left: 1px dashed currentColor;
+      }
+      .mark span {
+        position: absolute;
+        top: 15px;
+        left: -1px;
+        padding-left: 3px;
+        white-space: nowrap;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .mark.right span {
+        left: auto;
+        right: 0;
+        padding: 0 3px 0 0;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        gap: 16px;
+      }
+      @media (max-width: 560px) {
+        .cols {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .group {
+        border: 1px solid var(--line);
+        border-radius: var(--r);
+        padding: 10px;
+        margin-bottom: 10px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 46px minmax(0, 1fr) auto;
+        gap: 8px;
+        align-items: center;
+        min-height: 24px;
+      }
+      .row code,
+      .chips code,
+      .tray code {
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+      .row code {
+        color: var(--dim);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .chip {
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 8px;
+        border: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      .chip.hit {
+        border-color: var(--ok);
+        color: var(--ok);
+      }
+      .chip.miss {
+        border-color: var(--mk);
+        color: var(--mk);
+      }
+      .chip.kept {
+        color: var(--dim);
+      }
+      .job {
+        display: grid;
+        grid-template-columns: 22px minmax(0, 1fr);
+        gap: 8px;
+        align-items: start;
+        min-height: 24px;
+      }
+      .job > b {
+        font-family: var(--mono);
+        font-weight: 400;
+        color: var(--dim);
+        line-height: 20px;
+      }
+      .job .idle {
+        color: var(--dim);
+        line-height: 20px;
+      }
+      .bar {
+        position: relative;
+        height: 18px;
+        margin-bottom: 3px;
+        background: var(--soft);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .bar i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--mk);
+        opacity: 0.8;
+      }
+      .bar span {
+        position: relative;
+        padding-left: 6px;
+        font-size: 11px;
+        line-height: 18px;
+        white-space: nowrap;
+      }
+      .piece {
+        position: relative;
+        border: 2px solid var(--line);
+        border-radius: var(--r);
+        padding: 14px 10px 10px;
+        margin-top: 14px;
+      }
+      .piece > .tag {
+        position: absolute;
+        top: -10px;
+        left: 10px;
+        padding: 0 7px;
+        border-radius: 4px;
+        font: 11px/18px var(--mono);
+        background: var(--background, Canvas);
+        border: 1px solid var(--line);
+        color: var(--dim);
+        white-space: nowrap;
+      }
+      .piece.stored {
+        border-color: var(--ok);
+      }
+      .piece.rendered {
+        border-color: var(--mk);
+      }
+      .piece.stored > .tag {
+        border-color: var(--ok);
+        color: var(--ok);
+      }
+      .piece.rendered > .tag {
+        border-color: var(--mk);
+        color: var(--mk);
+      }
+      .piece.empty {
+        border-style: dashed;
+      }
+      .piece.empty > .body {
+        display: none;
+      }
+      .piece:not(.empty) > .skel {
+        display: none;
+      }
+      .piece.in {
+        animation: in 0.5s ease-out;
+      }
+      @keyframes in {
+        from {
+          background: var(--soft);
+        }
+        to {
+          background: transparent;
+        }
+      }
+      .skel i {
+        display: block;
+        height: 9px;
+        border-radius: 4px;
+        background: var(--soft);
+        margin: 6px 0;
+      }
+      .skel i:nth-child(2) {
+        width: 70%;
+      }
+      .skel i:nth-child(3) {
+        width: 45%;
+      }
+      .nav {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .nav b {
+        margin-right: 4px;
+      }
+      .nav span {
+        color: var(--dim);
+      }
+      .nav span.on {
+        color: inherit;
+        text-decoration: underline;
+      }
+      .tray {
+        min-height: 26px;
+        margin-top: 8px;
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .tray .chip {
+        border-style: dashed;
+        margin-right: 6px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        min-height: 24px;
+      }
+      .chips .chip {
+        font-family: var(--mono);
+      }
+      .say {
+        margin: 10px 0 0;
+        min-height: 2.9em;
+        font-weight: 600;
+      }
+      .note {
+        margin: 6px 0 0;
+        color: var(--dim);
+        font-size: 12px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .piece.in {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="tabs" role="group" aria-label="Case" id="tabs"></div>
+    <p class="what" id="what"></p>
+    <div class="clock">
+      <b id="ms">0 ms</b>
+      <div class="axis">
+        <i id="fill"></i>
+        <div class="mark" id="m-ng"><span>Angular runs</span></div>
+        <div class="mark right" id="m-end"><span>response ended</span></div>
+      </div>
+    </div>
+    <div class="cols">
+      <div>
+        <div class="group">
+          <h3>Gateway <small>keys and the store, no Angular</small></h3>
+          <div id="plan"></div>
+        </div>
+        <div class="group">
+          <h3>Renderers <small>three processes that share nothing</small></h3>
+          <div id="renderers"></div>
+        </div>
+      </div>
+      <div>
+        <div class="group">
+          <h3>Browser <small id="url"></small></h3>
+          <div class="piece" id="p-shell">
+            <span class="tag"></span>
+            <div class="skel"><i></i><i></i><i></i></div>
+            <div class="body">
+              <div class="nav">
+                <b>Pieces</b><span id="n7">Order 7</span><span id="n8">Order 8</span
+                ><span>About</span>
+              </div>
+              <div class="piece" id="p-layout">
+                <span class="tag"></span>
+                <div class="skel"><i></i><i></i><i></i></div>
+                <div class="body">
+                  Signed in as <b id="who"></b>
+                  <div class="piece" id="p-page">
+                    <span class="tag"></span>
+                    <div class="skel"><i></i><i></i><i></i></div>
+                    <div class="body"><b id="order"></b><br /><span id="total"></span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tray" id="tray"></div>
+        </div>
+      </div>
+    </div>
+    <div class="group">
+      <h3>On the wire <small id="wire-label"></small></h3>
+      <div class="chips" id="wire"></div>
+    </div>
+    <p class="say" id="say" aria-live="polite"></p>
+    <p class="note">
+      Arrival times are from one run of the spike (README, section 5). When Angular starts is
+      measured for “Everything stored” (61 ms) and drawn for the others.
+    </p>
+
+    <script>
+      const NAMES = { shell: 'shell', layout: 'layout', page: 'page' };
+      const ORDER = ['shell', 'layout', 'page'];
+      const keys = (who, order) => ({
+        shell: 'shell|locale=en',
+        layout: `account|locale=en&user=${who}`,
+        page: `orders/:id|param:id=${order}`,
+      });
+
+      const CASES = [
+        {
+          id: 'cold',
+          name: 'Nothing stored',
+          who: 'Ada',
+          order: 7,
+          angular: 170,
+          end: 515,
+          what: 'Three pieces to render. One renderer has all three; each waits for its own data: 100, 500 and 300 ms.',
+          wire: 'GET /account/orders/7',
+          pieces: {
+            shell: { plan: 'miss', r: 0, from: 0, to: 112, arrive: 112, show: 112, hydrate: 175 },
+            layout: { plan: 'miss', r: 0, from: 0, to: 515, arrive: 515, show: 515, hydrate: 522 },
+            page: { plan: 'miss', r: 0, from: 0, to: 318, arrive: 318, show: 515, hydrate: 525 },
+          },
+          say: [
+            [0, 'Three keys from the URL and the request. None is in the store.'],
+            [2, 'The first bytes go out. No render has finished.'],
+            [112, 'The shell is done and is sent.'],
+            [175, 'Angular starts on the shell. Its outlet waits; the navigation is not held.'],
+            [
+              318,
+              'The page is done before the layout around it. It is sent, and kept aside in the browser.',
+            ],
+            [515, 'The layout arrives. Layout and page go in and are hydrated.'],
+          ],
+        },
+        {
+          id: 'stored',
+          name: 'Everything stored',
+          who: 'Ada',
+          order: 7,
+          angular: 61,
+          end: 1,
+          what: 'The same request again. Every key is in the store.',
+          wire: 'GET /account/orders/7',
+          pieces: {
+            shell: { plan: 'hit', arrive: 1, show: 1, hydrate: 61 },
+            layout: { plan: 'hit', arrive: 1, show: 1, hydrate: 63 },
+            page: { plan: 'hit', arrive: 1, show: 1, hydrate: 65 },
+          },
+          say: [
+            [
+              0,
+              'Three keys, three hits. No renderer is asked: Angular does not start on the server.',
+            ],
+            [1, 'One write: the pieces one inside the other, title and description in the head.'],
+            [61, 'Angular starts in the browser and hydrates all three.'],
+          ],
+        },
+        {
+          id: 'visitor',
+          name: 'Another visitor',
+          who: 'Bo',
+          order: 7,
+          angular: 61,
+          end: 513,
+          what: 'Bo asks for the same order. Only the layout depends on the visitor.',
+          wire: 'GET /account/orders/7',
+          pieces: {
+            shell: { plan: 'hit', arrive: 1, show: 1, hydrate: 61 },
+            layout: { plan: 'miss', r: 1, from: 0, to: 513, arrive: 513, show: 513, hydrate: 520 },
+            page: { plan: 'hit', arrive: 1, show: 513, hydrate: 523 },
+          },
+          say: [
+            [0, 'The shell and order 7 are stored. The layout for Bo is not: one piece to render.'],
+            [
+              1,
+              'The shell is written in place. The stored page is sent too, and has nowhere to go yet.',
+            ],
+            [61, 'Angular hydrates the shell. The layout outlet waits.'],
+            [513, 'The layout arrives. The page that waited goes into it, and both are hydrated.'],
+          ],
+        },
+        {
+          id: 'one',
+          name: 'Work, one renderer',
+          who: 'Ada',
+          order: 7,
+          angular: 420,
+          end: 1237,
+          what: 'Nothing stored, and each piece takes 400 ms of work. One process does one at a time.',
+          wire: 'GET /account/orders/7',
+          pieces: {
+            shell: { plan: 'miss', r: 0, from: 0, to: 415, arrive: 415, show: 415, hydrate: 422 },
+            layout: {
+              plan: 'miss',
+              r: 0,
+              from: 415,
+              to: 829,
+              arrive: 829,
+              show: 829,
+              hydrate: 835,
+            },
+            page: {
+              plan: 'miss',
+              r: 0,
+              from: 829,
+              to: 1237,
+              arrive: 1237,
+              show: 1237,
+              hydrate: 1243,
+            },
+          },
+          say: [
+            [0, 'Three pieces, one renderer. Work does not overlap inside a process.'],
+            [415, 'The shell, after 415 ms.'],
+            [829, 'The layout, after 829 ms.'],
+            [1237, 'The page, after 1237 ms.'],
+          ],
+        },
+        {
+          id: 'three',
+          name: 'Work, a renderer each',
+          who: 'Ada',
+          order: 7,
+          angular: 415,
+          end: 433,
+          what: 'The same work, and every missing piece goes to another process.',
+          wire: 'GET /account/orders/7',
+          pieces: {
+            shell: { plan: 'miss', r: 0, from: 0, to: 408, arrive: 408, show: 408, hydrate: 416 },
+            layout: { plan: 'miss', r: 1, from: 0, to: 405, arrive: 405, show: 408, hydrate: 420 },
+            page: { plan: 'miss', r: 2, from: 0, to: 433, arrive: 433, show: 433, hydrate: 438 },
+          },
+          say: [
+            [0, 'Three pieces, three renderers, at the same time.'],
+            [405, 'The layout comes back first, from another process than the shell.'],
+            [408, 'The shell. The pieces were never in one process, and fit.'],
+            [433, 'All three after 433 ms instead of 1237.'],
+          ],
+        },
+        {
+          id: 'click',
+          name: 'A click',
+          who: 'Ada',
+          order: 8,
+          angular: null,
+          end: 515,
+          click: true,
+          what: 'On order 7, a click on “Order 8”. Only the level that changes is asked for.',
+          wire: 'GET /_pieces?url=/account/orders/8&from=2',
+          pieces: {
+            shell: { plan: 'kept' },
+            layout: { plan: 'kept' },
+            page: { plan: 'miss', r: 2, from: 0, to: 513, arrive: 513, show: 513, hydrate: 520 },
+          },
+          say: [
+            [0, 'Shell and layout stay as they are, with their state. One key is new: order 8.'],
+            [2, 'The router has finished. The page outlet waits for its piece.'],
+            [513, 'The piece arrives as one line of JSON and is hydrated in place.'],
+          ],
+        },
+      ];
+
+      const $ = (id) => document.getElementById(id);
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let current = 0;
+      let auto = !still;
+      let frame = 0;
+      let timer = 0;
+      const shown = {};
+
+      const tabs = $('tabs');
+      CASES.forEach((item, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = item.name;
+        button.addEventListener('click', () => {
+          auto = false;
+          play(index);
+        });
+        tabs.append(button);
+      });
+
+      function totalOf(item) {
+        const last = Math.max(
+          item.end,
+          item.angular ?? 0,
+          ...ORDER.map((id) => item.pieces[id].hydrate ?? 0),
+        );
+        return last + Math.max(40, last * 0.12);
+      }
+
+      function draw(item, t) {
+        const total = totalOf(item);
+        const key = keys(item.who, item.order);
+        $('ms').textContent = `${Math.round(Math.min(t, total))} ms`;
+        $('fill').style.width = `${Math.min(100, (t / total) * 100)}%`;
+        $('m-ng').hidden = item.angular === null;
+        $('m-ng').style.left = `${((item.angular ?? 0) / total) * 100}%`;
+        $('m-ng').classList.toggle('right', (item.angular ?? 0) / total > 0.6);
+        $('m-end').style.left = `${(item.end / total) * 100}%`;
+        $('m-end').classList.toggle('right', item.end / total > 0.5);
+        $('m-end').firstElementChild.style.top =
+          Math.abs(item.end - (item.angular ?? -999)) / total < 0.3 ? '28px' : '15px';
+
+        $('plan').innerHTML = ORDER.map((id) => {
+          const plan = item.pieces[id].plan;
+          const label = { hit: 'stored', miss: 'render', kept: 'not asked' }[plan];
+          return `<div class="row"><span>${NAMES[id]}</span><code>${plan === 'kept' ? 'stays in the browser' : key[id]}</code><span class="chip ${plan}">${label}</span></div>`;
+        }).join('');
+
+        $('renderers').innerHTML = [0, 1, 2]
+          .map((r) => {
+            const jobs = ORDER.filter((id) => item.pieces[id].r === r);
+            const bars = jobs
+              .map((id) => {
+                const p = item.pieces[id];
+                const done = t >= p.to;
+                const part = Math.max(0, Math.min(1, (t - p.from) / (p.to - p.from)));
+                const text = done
+                  ? `${NAMES[id]} · sent at ${p.to} ms`
+                  : t < p.from
+                    ? `${NAMES[id]} · waiting its turn`
+                    : `${NAMES[id]} · rendering`;
+                return `<div class="bar"><i style="width:${part * 100}%"></i><span>${text}</span></div>`;
+              })
+              .join('');
+            return `<div class="job"><b>r${r}</b><div>${bars || '<span class="idle">not asked</span>'}</div></div>`;
+          })
+          .join('');
+
+        $('url').textContent = `/account/orders/${item.click && t < 0 ? 7 : item.order}`;
+        $('who').textContent = item.who;
+        $('n7').className = item.order === 7 ? 'on' : '';
+        $('n8').className = item.order === 8 ? 'on' : '';
+        $('order').textContent = `Order ${item.order}`;
+        $('total').textContent = item.order === 7 ? 'Total: 186 EUR' : 'Total: 152 EUR';
+
+        const waiting = [];
+        ORDER.forEach((id, level) => {
+          const p = item.pieces[id];
+          const box = $(`p-${id}`);
+          const kept = p.plan === 'kept';
+          const here = kept || t >= p.show;
+          const source = kept ? 'stored' : p.plan === 'hit' ? 'stored' : 'rendered';
+          box.className = `piece ${here ? source : 'empty'}`;
+          if (here && shown[id] === false && !still) {
+            box.classList.add('in');
+          }
+          shown[id] = here;
+          const hydrated = kept || t >= p.hydrate;
+          box.querySelector('.tag').textContent = kept
+            ? `${NAMES[id]} · stays · hydrated`
+            : here
+              ? `${NAMES[id]} · ${source} · ${p.arrive} ms${hydrated ? ' · hydrated' : ''}`
+              : `${NAMES[id]} · ${item.click ? 'outlet waits' : 'not here'}`;
+          if (!kept && !here && t >= p.arrive) {
+            waiting.push(
+              `<span class="chip">${NAMES[id]}</span>here since ${p.arrive} ms, waiting for the ${NAMES[ORDER[level - 1]]} around it`,
+            );
+          }
+        });
+        $('tray').innerHTML = waiting.join(' ');
+
+        const chips = [];
+        if (!item.click && t >= 1) {
+          chips.push('<span class="chip">head · runtime · script</span>');
+        }
+        ORDER.map((id) => ({ id, ...item.pieces[id] }))
+          .filter((p) => p.plan !== 'kept' && t >= p.arrive)
+          .sort((a, b) => a.arrive - b.arrive)
+          .forEach((p) => {
+            const inPlace = p.plan === 'hit' && p.show === p.arrive;
+            const text = item.click
+              ? `{"level":2,"id":"${NAMES[p.id]}",…}`
+              : inPlace
+                ? `${NAMES[p.id]}, in place`
+                : `&lt;template&gt; ${NAMES[p.id]}`;
+            chips.push(`<span class="chip ${p.plan}">${text}</span>`);
+          });
+        if (t >= item.end && t >= 1) {
+          chips.push('<span class="chip kept">end</span>');
+        }
+        $('wire').innerHTML = chips.join('');
+        $('wire-label').textContent = item.wire;
+
+        let line = '';
+        for (const [at, text] of item.say) {
+          if (t >= at) line = text;
+        }
+        if ($('say').textContent !== line) $('say').textContent = line;
+      }
+
+      function play(index) {
+        cancelAnimationFrame(frame);
+        clearTimeout(timer);
+        current = index;
+        const item = CASES[index];
+        [...tabs.children].forEach((button, at) =>
+          button.setAttribute('aria-pressed', String(at === index)),
+        );
+        $('what').textContent = item.what;
+        ORDER.forEach((id) => (shown[id] = undefined));
+        const total = totalOf(item);
+        if (still) {
+          draw(item, total);
+          return;
+        }
+        const length = Math.max(5200, total * 3.4);
+        const lead = 900;
+        const started = performance.now();
+        draw(item, 0);
+        const step = (now) => {
+          const t = ((now - started - lead) / length) * total;
+          draw(item, Math.max(0, t));
+          if (t < total) {
+            frame = requestAnimationFrame(step);
+          } else {
+            timer = setTimeout(() => play(auto ? (current + 1) % CASES.length : current), 2600);
+          }
+        };
+        frame = requestAnimationFrame(step);
+      }
+
+      play(0);
+    </script>
+  </body>
+</html>

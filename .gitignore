@@ -69,3 +69,8 @@ opensrc/
 
 # Netlify CLI
 .netlify/
+
+# The stage videos of the route pieces research: 48 MB, and rendered from the
+# HTML beside them by `node docs/route-pieces/spike/record-video.mjs`.
+docs/route-pieces/media/request-flow*.mp4
+docs/route-pieces/media/fetch-ahead.mp4

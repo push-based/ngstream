@@ -171,3 +171,7 @@ for everyone, and a `@defer` block is where the rest goes. Three steps are left:
    each request.
 3. The second check above, before a whole page with something personal on it uses
    either.
+
+A spike has since gone further than these steps: a page kept a level of its
+route at a time, each level under what it depends on. It is on
+[Route pieces](route-pieces.md).
