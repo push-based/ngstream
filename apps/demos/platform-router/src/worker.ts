@@ -23,6 +23,9 @@ const whole = createPlatformRouterHandler({
  */
 const inParts = createPlatformRouterHandler({ config, allowedHosts, store: false });
 
+/** The cases that are about parts. A skeleton is the first of them, and the data follows. */
+const IN_PARTS = [fragmentUrl('/parts/'), fragmentUrl('/skeleton/')];
+
 /** A page load: the whole document. */
 const pages = createStreamingWorker({
   rootComponent: App,
@@ -38,7 +41,7 @@ export default {
     if (pathname === DATA_URL) {
       return Response.json(await answer('browser'), { headers: { 'cache-control': 'no-store' } });
     }
-    const fragments = pathname.startsWith(fragmentUrl('/parts/')) ? inParts : whole;
+    const fragments = IN_PARTS.some((path) => pathname.startsWith(path)) ? inParts : whole;
     return fragments(request, ctx) ?? pages.fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;

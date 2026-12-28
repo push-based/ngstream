@@ -11,7 +11,7 @@ in that time:
 
 <!-- figure kept-pages -->
 
-In [the demo](https://ngstream-fragments-demo.chris-holder.workers.dev/), a
+In [the example app](../../../../demos/platform-router-full/src/app/routes.ts), a
 trail's page makes two requests, which take 250 and 600 ms. One click on a
 trail, with nothing fetched ahead, measured in Chrome against a local server
 with every request to the server held back for 150 ms:

@@ -105,13 +105,15 @@ together; the short version:
   `apps/demos/platform-router-full` uses every feature of it with an in-process
   fake API: it is private, not deployed, and there for its end-to-end tests and
   the docs' code. The demo people visit is `apps/demos/platform-router`
-  (`pnpm dev:platform-router`, deployed by CI like the other demos): seven cases
-  (plain, lazy code, data, both, both sent in parts, nested pages, loaded ahead), each opened with a
-  browser and with a server navigation, and a log of what each click waited for.
-  Its Worker has two handlers, since only `/parts` is sent in parts; the others
-  are whole (`stream: false`) to be compared with it. Its delays are made up (`src/app/delays.ts`) and its texts say what is waited
-  for: `cases.spec.ts` holds both to it. Where this file says "the demo" about
-  this feature, it means the full app.
+  (`pnpm dev:platform-router`, deployed by CI like the other demos): eight
+  cases (plain, lazy code, data, both, both sent in parts, nested pages, the
+  skeleton loaded ahead, all of it loaded ahead), each opened with a browser and
+  with a server navigation, and a log of what each click waited for. Its Worker
+  has two handlers, since only `/parts` and `/skeleton` are sent in parts; the
+  others are whole (`stream: false`) to be compared with them. Its delays are
+  made up (`src/app/delays.ts`) and its texts say what is waited for:
+  `cases.spec.ts` holds both to it. Where this file says "the demo" about this
+  feature, it means the full app.
   All build with `platformRouterBuild()` in their `vite.config.ts`, which gives the
   browser bundle and the Worker one build id; a server of another build
   answers a fragment request with `204`. A fragment is what is sent, one

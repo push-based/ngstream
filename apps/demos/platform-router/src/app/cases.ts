@@ -8,7 +8,7 @@ export interface Case {
   path: string;
   /** For the nested case: which of its inner pages a link leads to. */
   inner?: string;
-  /** Whether it is loaded before the click. */
+  /** Whether it, or a part of it, is loaded before the click. */
   ahead?: boolean;
   name: string;
   about: string;
@@ -71,6 +71,18 @@ export const CASES: readonly Case[] = [
     waits: {
       browser: 'Open the other inner page: the browser renders it, then waits for its data.',
       server: 'Open the other inner page: the server renders that one alone, data included.',
+    },
+  },
+  {
+    path: 'skeleton',
+    ahead: true,
+    name: 'Skeleton loaded ahead',
+    about: 'Lazy code and data again. Its code and loading state are loaded before you click.',
+    waits: {
+      browser:
+        'Its code was loaded ahead, by Angular, and makes the loading state. The click waits for the data.',
+      server:
+        'Its loading state was loaded ahead, once for every link to this route. The click waits for the data.',
     },
   },
   {

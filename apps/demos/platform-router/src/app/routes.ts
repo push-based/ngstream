@@ -1,7 +1,7 @@
 import { Service } from '@angular/core';
 import type { Data, PreloadingStrategy, Route, Routes } from '@angular/router';
 import { type Observable, of } from 'rxjs';
-import { renderOn, speculate } from '@push-based/ngstream-platform-router';
+import { renderOn, routeSkeleton, speculate } from '@push-based/ngstream-platform-router';
 import { BOTH, type By, CASES } from './cases';
 import { slowly } from './delays';
 import { DataPage } from './pages/data';
@@ -36,6 +36,13 @@ const AHEAD = {
   server: speculate({ content: 'visible', maxAge: 300 }),
 };
 
+/** The same, of the page without its data. In the browser that is its code again. */
+const SKELETON_AHEAD = {
+  browser: { preload: true },
+  // One skeleton for the route, whatever the URL: its page has nothing of the URL in it.
+  server: { ...routeSkeleton(), ...speculate({ skeleton: 'visible', content: 'never' }) },
+};
+
 export const routes: Routes = [
   { path: '', title: `Pick a navigation${DEMO}`, component: Home, data: renderOn('browser') },
   // Every case twice: all that differs is `renderOn`.
@@ -60,6 +67,13 @@ export const routes: Routes = [
         import('./pages/in-parts').then((m) => m.InPartsPage),
       ),
       ...about('parts', by),
+    },
+    {
+      path: `skeleton/${by}`,
+      loadComponent: slowly(`/skeleton/${by}`, () =>
+        import('./pages/in-parts').then((m) => m.InPartsPage),
+      ),
+      ...about('skeleton', by, SKELETON_AHEAD[by]),
     },
     {
       path: `ahead/${by}`,

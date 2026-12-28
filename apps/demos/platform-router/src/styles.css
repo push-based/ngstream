@@ -360,7 +360,7 @@ main > :not(platform-router-outlet) {
  */
 .sweep {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .sweep::after {

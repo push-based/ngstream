@@ -12,7 +12,7 @@ pieces:
 
 <!-- figure kept-shell -->
 
-[The demo](https://ngstream-fragments-demo.chris-holder.workers.dev/), measured
+[The example app](../../../../demos/platform-router-full/src/worker.ts), measured
 with `curl` against a local build, from the request to the first byte and to the
 last:
 
@@ -39,7 +39,7 @@ The browser gets the same document either way, and Angular hydrates it the same.
   as the fragment handler.
 
 Nothing changes in the routes, in the components or in the browser. It has been
-run on Cloudflare Workers, in both demos.
+run on Cloudflare Workers, in the example app and in Angular Movies.
 
 ## Hand the page requests to the handler
 
@@ -212,7 +212,7 @@ the server waited for a request: a Worker's clock stands still while it
 computes.
 
 The developer tools show the entries under the request's Timing tab, and the
-page can read them. The demo's log does:
+page can read them. The example app's log does:
 
 ```ts
 const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];

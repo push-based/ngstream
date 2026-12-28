@@ -38,7 +38,9 @@ interface Entry {
   shown: number;
   /** Whether everything the page asked for is here. */
   settled: boolean;
-  /** For a page that came in parts: how long the first took, in milliseconds. */
+  /** Whether the page's HTML came without its data first. */
+  inParts: boolean;
+  /** How long the first part took, in milliseconds. Null when it was here before the click. */
   firstPart: number | null;
 }
 
@@ -80,7 +82,7 @@ const SCALE = 1000;
                   <span class="ms">{{ wait.ms }} ms</span>
                 </li>
               }
-              @if (entry.settled && entry.firstPart === null && entry.waits.length === 0) {
+              @if (entry.settled && !entry.inParts && entry.waits.length === 0) {
                 <li class="none">waited for nothing</li>
               }
             </ul>
@@ -119,6 +121,7 @@ export class NavigationLog {
       clicked: null,
       shown: 0,
       settled: true,
+      inParts: false,
       firstPart: null,
     },
   ]);
@@ -145,7 +148,7 @@ export class NavigationLog {
         .sort((a, b) => a.start - b.start);
       const shownMs = Math.round(entry.shown - clicked);
       const dataEnd = Math.round(
-        spans.find(({ what }) => what === (entry.firstPart === null ? 'Data' : 'HTML'))?.end ?? 0,
+        spans.find(({ what }) => what === (entry.inParts ? 'HTML' : 'Data'))?.end ?? 0,
       );
       return {
         ...entry,
@@ -217,7 +220,9 @@ export class NavigationLog {
               clicked,
               shown: performance.now(),
               settled: false,
-              firstPart: report.streamed ? (report.loadMs ?? 0) : null,
+              inParts: report.streamed === true,
+              firstPart:
+                report.streamed && report.speculated === undefined ? (report.loadMs ?? 0) : null,
             },
           ];
         });
@@ -274,6 +279,9 @@ function textFor(
   inner: boolean,
   { speculated, streamed }: NavigationReport,
 ): string {
+  if (speculated === 'skeleton') {
+    return 'The page was here before the click, without its data. The server was asked for that.';
+  }
   if (streamed) {
     return 'The server sent this page before its data was there, and then the data.';
   }

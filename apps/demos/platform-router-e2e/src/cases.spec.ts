@@ -1,6 +1,6 @@
 import { type Page, expect, test as base } from '@playwright/test';
 
-/** What the browser asked the server for, in order: pages' HTML and data. */
+/** What the browser asked the server for, in order: pages' HTML and data. A skeleton says so. */
 type Asked = string[];
 
 const test = base.extend<{ asked: Asked }>({
@@ -25,7 +25,8 @@ const test = base.extend<{ asked: Asked }>({
     page.on('request', (request) => {
       const { pathname } = new URL(request.url());
       if (/^\/(_fragment|api)\//.test(pathname)) {
-        asked.push(pathname);
+        const only = request.headers()['x-fragment-only'];
+        asked.push(only === 'skeleton' ? `${pathname}, skeleton` : pathname);
       }
     });
     await use(asked);
@@ -35,6 +36,9 @@ const test = base.extend<{ asked: Asked }>({
 type By = 'browser' | 'server';
 
 const AHEAD = '/_fragment/ahead/server';
+const SKELETON = '/_fragment/skeleton/server, skeleton';
+/** What the start page has fetched for its links in view: no click's doing. */
+const forTheClick = (path: string) => path !== AHEAD && path !== SKELETON;
 const main = (page: Page) => page.getByRole('main');
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
 const entries = (page: Page) =>
@@ -49,7 +53,6 @@ const waits = async (page: Page): Promise<string[]> => {
 /** Opens a case from the start page, and says what the click led the browser to ask for. */
 async function open(page: Page, asked: Asked, name: string, by: By): Promise<Asked> {
   await page.goto('/');
-  // Which has its page fetched ahead: not this click's doing.
   const before = asked.length;
   await main(page)
     .getByRole('link', { name: `${name}, ${by}`, exact: true })
@@ -58,7 +61,7 @@ async function open(page: Page, asked: Asked, name: string, by: By): Promise<Ask
   await expect(main(page).getByText(`${by} navigation`)).toBeVisible();
   await expect(entries(page)).toHaveCount(2);
   await expect(entries(page).first()).toContainText(by);
-  return asked.slice(before).filter((path) => name === 'Loaded ahead' || path !== AHEAD);
+  return asked.slice(before).filter(forTheClick);
 }
 
 async function expectLive(page: Page): Promise<void> {
@@ -69,7 +72,7 @@ async function expectLive(page: Page): Promise<void> {
 const dataFrom = (page: Page, by: By) =>
   expect(main(page).getByText(`loaded by the ${by}`)).toBeVisible();
 
-test('starts with seven cases, each to open either way', async ({ page }) => {
+test('starts with eight cases, each to open either way', async ({ page }) => {
   await page.goto('/');
   await expect(main(page).getByRole('heading', { level: 3 })).toHaveText([
     'Plain page',
@@ -78,9 +81,10 @@ test('starts with seven cases, each to open either way', async ({ page }) => {
     'Lazy code and data',
     'Sent in parts',
     'Nested pages',
+    'Skeleton loaded ahead',
     'Loaded ahead',
   ]);
-  await expect(main(page).getByRole('link')).toHaveCount(14);
+  await expect(main(page).getByRole('link')).toHaveCount(16);
   await expect(entries(page)).toContainText('The page load.');
 });
 
@@ -115,7 +119,7 @@ test('Data: the browser asks for it, or it comes in the HTML', async ({ page, as
   const before = await cards.boundingBox();
   await dataFrom(page, 'browser');
   expect(await cards.boundingBox()).toEqual(before);
-  expect(asked.filter((path) => path !== AHEAD)).toEqual(['/api/data']);
+  expect(asked.filter(forTheClick)).toEqual(['/api/data']);
   await expect.poll(() => waits(page)).toEqual([expect.stringMatching(/^Data \d+ ms$/)]);
   await expectLive(page);
 
@@ -203,7 +207,7 @@ test('Sent in parts, in the browser: the code, and then the data', async ({ page
   await expect
     .poll(async () => (await waits(page)).map((line) => line.slice(0, 4)))
     .toEqual(['Code', 'Data']);
-  expect(asked.filter((path) => path !== AHEAD)).toEqual(['/api/data']);
+  expect(asked.filter(forTheClick)).toEqual(['/api/data']);
 });
 
 test('the other pages are sent whole', async ({ request }) => {
@@ -236,9 +240,56 @@ for (const by of ['browser', 'server'] as const) {
   });
 }
 
+test('Skeleton loaded ahead, server: the page is there at once, its data is not', async ({
+  page,
+  asked,
+}) => {
+  await page.goto('/');
+  const link = main(page).getByRole('link', { name: 'Skeleton loaded ahead, server' });
+  await link.scrollIntoViewIfNeeded();
+  await expect.poll(() => asked).toContain(SKELETON);
+  // Its code is here when it has had its time.
+  await page.waitForTimeout(1000);
+  expect(asked, 'the data is not asked for before the click').not.toContain(
+    '/_fragment/skeleton/server',
+  );
+
+  const before = asked.length;
+  await link.click();
+  await expect(title(page)).toHaveText('Skeleton loaded ahead');
+  await expect(main(page).getByText('The data is on its way.')).toBeAttached();
+  await expectLive(page);
+  await dataFrom(page, 'server');
+  await expect(main(page).getByText('1 counted')).toBeVisible();
+  expect(asked.slice(before).filter(forTheClick)).toEqual(['/_fragment/skeleton/server']);
+
+  await expect.poll(() => waits(page)).toEqual([expect.stringMatching(/^HTML \d+ ms$/)]);
+  const entry = entries(page).first();
+  await expect(entry).toContainText('without its data');
+  await expect(entry).not.toContainText('first part');
+  const [, shown, data] = /page shown after (\d+) ms\s+its data after (\d+) ms/.exec(
+    await entry.innerText(),
+  )!;
+  // The page waits for nothing, and the data takes its 600 ms.
+  expect(Number(shown)).toBeLessThan(300);
+  expect(Number(data)).toBeGreaterThanOrEqual(590);
+});
+
+test('Skeleton loaded ahead, browser: its code is, which has the skeleton in it', async ({
+  page,
+  asked,
+}) => {
+  await page.goto('/');
+  await page.waitForTimeout(1000);
+  await main(page).getByRole('link', { name: 'Skeleton loaded ahead, browser' }).click();
+  await dataFrom(page, 'browser');
+  await expect.poll(() => waits(page)).toEqual([expect.stringMatching(/^Data \d+ ms$/)]);
+  expect(asked.filter((path) => path === '/api/data')).toHaveLength(1);
+});
+
 test('Loaded ahead, server: the click asks for nothing', async ({ page, asked }) => {
   await page.goto('/');
-  const link = main(page).getByRole('link', { name: 'Loaded ahead, server' });
+  const link = main(page).getByRole('link', { name: 'Loaded ahead, server', exact: true });
   await link.scrollIntoViewIfNeeded();
   await expect.poll(() => asked).toContain(AHEAD);
   // Its code and its HTML are here when both have had their time.
@@ -257,14 +308,23 @@ test('Loaded ahead, server: the click asks for nothing', async ({ page, asked })
 test('Loaded ahead, browser: the code is, the data is not', async ({ page, asked }) => {
   await page.goto('/');
   await page.waitForTimeout(1000);
-  await main(page).getByRole('link', { name: 'Loaded ahead, browser' }).click();
+  await main(page).getByRole('link', { name: 'Loaded ahead, browser', exact: true }).click();
   await dataFrom(page, 'browser');
   await expect.poll(() => waits(page)).toEqual([expect.stringMatching(/^Data \d+ ms$/)]);
   expect(asked.filter((path) => path === '/api/data')).toHaveLength(1);
 });
 
 test('every page also loads by its address', async ({ page }) => {
-  for (const path of ['plain', 'lazy', 'data', 'lazy-data', 'parts', 'nested', 'ahead']) {
+  for (const path of [
+    'plain',
+    'lazy',
+    'data',
+    'lazy-data',
+    'parts',
+    'nested',
+    'skeleton',
+    'ahead',
+  ]) {
     await page.goto(`/${path}/server`);
     await expect(entries(page)).toHaveCount(1);
     await expect(title(page)).toHaveCount(1);

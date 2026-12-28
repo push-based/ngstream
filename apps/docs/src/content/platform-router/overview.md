@@ -116,9 +116,9 @@ needs two providers in the app config, and still no adapter; see
 ## See it
 
 [The platform router demo](https://ngstream-fragments-demo.chris-holder.workers.dev/)
-has three pages and a log: what each navigation fetched, how long it took, and
-how many API requests the browser made. Turn fragments off and repeat a click to
-compare. [Angular Movies](https://ngstream-movies.chris-holder.workers.dev/)
+has eight kinds of page, from a plain one to one that is loaded ahead. Open each
+with a browser navigation and with a server navigation, and compare in the log
+what the click waited for. [Angular Movies](https://ngstream-movies.chris-holder.workers.dev/)
 uses it on every route.
 
 Next: [Setting it up](setup.md).

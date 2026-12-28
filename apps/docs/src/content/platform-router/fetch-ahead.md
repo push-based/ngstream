@@ -16,7 +16,7 @@ the server's markup, and the browser makes no request to your API.
   <source src="media/fetch-ahead.mp4" type="video/mp4" />
 </video>
 
-In [the demo](https://ngstream-fragments-demo.chris-holder.workers.dev/), a
+In [the example app](../../../../demos/platform-router-full/src/app/routes.ts), a
 trail's page makes two requests, which take 250 and 600 ms. One trail, opened in
 four ways, measured in Chrome against a local server with every request to the
 server held back for 150 ms:
@@ -56,7 +56,7 @@ Turn them on with `withRouterResources()`:
 provideRouter(platformRoutes(routes), withRouterResources()),
 ```
 
-The demo's resources are `httpResource()`s, which go through `HttpClient`, so the
+The example app's resources are `httpResource()`s, which go through `HttpClient`, so the
 server sees each request and the browser gets each response:
 
 <!-- code ../../../../demos/platform-router-full/src/app/trail-resources.ts -->
@@ -74,7 +74,7 @@ The router binds a resource it waits for to an input of the page. One in
 
 Put what depends on a resource in a `@defer` block that hydrates when the
 resource has its value, and draw the block's loading state in its `@placeholder`.
-The demo's [trail page](../../../../demos/platform-router-full/src/app/pages/trail.ts),
+The example app's [trail page](../../../../demos/platform-router-full/src/app/pages/trail.ts),
 shortened:
 
 ```ts title="src/app/pages/trail.ts"
@@ -107,7 +107,7 @@ component and the resource loads again.
 > [!TIP]
 > Draw a skeleton in the shape and the measures of what is coming: a bar as wide
 > as the heading, a box for each card. The page then does not move when the
-> content takes its place. The demo's are in
+> content takes its place. The example app's are in
 > [`skeletons.ts`](../../../../demos/platform-router-full/src/app/pages/skeletons.ts).
 > [Keep the page still](#keep-the-page-still) has what that takes when the
 > content's height depends on its data.
@@ -140,7 +140,7 @@ Next to `data` of your own, spread it: `data: { ...routeSkeleton(), section: 'tr
 ## 4. Mark the links
 
 Import [`SpeculateLink`](../api/speculate-link.md) next to `RouterLink`, and add
-`speculate` to a link. From the demo's
+`speculate` to a link. From the example app's
 [first page](../../../../demos/platform-router-full/src/app/pages/catalog.ts):
 
 ```ts title="src/app/pages/catalog.ts"

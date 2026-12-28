@@ -19,7 +19,7 @@ import { DELAYS } from '../delays';
       </p>
     </header>
     <section class="part" aria-labelledby="cases">
-      <h2 id="cases" class="text-section-title">Seven cases</h2>
+      <h2 id="cases" class="text-section-title">Eight cases</h2>
       <ul class="cards">
         @for (one of cases; track one.path) {
           <li class="box">

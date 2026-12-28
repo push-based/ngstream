@@ -13,7 +13,7 @@ the server is asked for the inner page alone:
 
 <!-- figure route-levels -->
 
-[The demo](https://ngstream-fragments-demo.chris-holder.workers.dev/region/north-range)
+[The example app](../../../../demos/platform-router-full/src/app/pages/region.ts)
 has such a page: a region, with its trails and its huts as pages inside it.
 Measured against a local build, for the click to the huts and the click back to
 the trails:
@@ -25,7 +25,7 @@ the trails:
 | Back to the trails, kept for five minutes | Level 1   | Nothing                 | 1506 bytes | 7 ms                                   |
 | Back to the trails, with nothing kept     | Level 1   | The trails              | 1506 bytes | 5 ms as a skeleton, 320 ms with trails |
 
-The demo's API takes 350 ms for the huts and 300 ms for the trails, so a render
+The example app's API takes 350 ms for the huts and 300 ms for the trails, so a render
 is as slow at one level as at the other. What a level saves is the rest: the
 answer is a third of the size, the server's render takes about a third less CPU
 time (9.7 ms where the two components took 14.3 ms), and the region's page is
@@ -92,7 +92,7 @@ of the inner page the height of the tallest one:
 }
 ```
 
-The demo's huts are up to 410 px tall and its trails 158 px, so it reserves
+The example app's huts are up to 410 px tall and its trails 158 px, so it reserves
 26rem, and more on a phone, where the cards are in one column.
 
 When the heights are not known, make the place a window tall. With the links at
