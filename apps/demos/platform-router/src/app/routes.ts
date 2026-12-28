@@ -1,6 +1,6 @@
 import type { Routes } from '@angular/router';
 import { routeCache, routeSkeleton } from '@push-based/ngstream-platform-router';
-import { catalogResources, trailResources } from './trail-resources';
+import { catalogResources, todayResources, trailResources } from './trail-resources';
 
 /**
  * How long the server keeps what it rendered for a URL, in seconds. The trails
@@ -28,6 +28,14 @@ export const routes: Routes = [
     resources: trailResources,
     // Nor does it here: the same skeleton for every trail, fetched once.
     data: { ...routeSkeleton(), ...routeCache({ maxAge: KEPT_FOR }) },
+  },
+  {
+    path: 'today',
+    title: `Open today${DEMO}`,
+    loadComponent: () => import('./pages/today').then((m) => m.Today),
+    // The one page the router waits for, and the one the server does not keep:
+    // what is open changes by the hour.
+    resources: todayResources,
   },
   {
     path: 'how',

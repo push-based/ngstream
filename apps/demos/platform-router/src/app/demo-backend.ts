@@ -47,8 +47,19 @@ export interface ReportsResponse {
   answeredBy: AnsweredBy;
 }
 
+export interface TrailToday extends TrailSummary {
+  open: boolean;
+  /** What is underfoot, in a few words. */
+  ground: string;
+}
+
+export interface TodayResponse {
+  trails: TrailToday[];
+  answeredBy: AnsweredBy;
+}
+
 /** How long each endpoint takes, in milliseconds: on the server and in the browser alike. */
-export const DELAYS = { trails: 150, trail: 250, reports: 600 } as const;
+export const DELAYS = { trails: 150, trail: 250, reports: 600, today: 400 } as const;
 
 const TRAILS: Trail[] = [
   {
@@ -113,6 +124,16 @@ const TRAILS: Trail[] = [
   },
 ];
 
+/** How each trail is today, in the order of `TRAILS`. */
+const TODAY: Pick<TrailToday, 'open' | 'ground'>[] = [
+  { open: true, ground: 'Dry, firm' },
+  { open: true, ground: 'Snow patches above the second tarn' },
+  { open: true, ground: 'Muddy by the stream' },
+  { open: false, ground: 'Wet rock, chains iced' },
+  { open: true, ground: 'Dry boards' },
+  { open: true, ground: 'Soft after rain' },
+];
+
 const REPORTS: TrailReport[] = [
   {
     author: 'Ines',
@@ -133,7 +154,8 @@ const REPORTS: TrailReport[] = [
  *
  *   GET /api/trails               the catalogue
  *   GET /api/trails/<id>          one trail
- *   GET /api/trails/<id>/reports  what walkers said about it, slowest of the three
+ *   GET /api/trails/<id>/reports  what walkers said about it, slowest of them
+ *   GET /api/today                which trails are open today
  *
  * Requests still go through `HttpClient` and its interceptors, so the transfer
  * cache stores them exactly as it would for a real API.
@@ -156,7 +178,8 @@ export class DemoBackend implements HttpBackend {
       this.browserRequests.update((count) => count + 1);
     }
 
-    const [id, sub] = new URL(request.urlWithParams, 'http://demo.invalid').pathname
+    const path = new URL(request.urlWithParams, 'http://demo.invalid').pathname;
+    const [id, sub] = path
       .replace('/api/trails', '')
       .split('/')
       .filter((segment) => segment !== '');
@@ -165,6 +188,17 @@ export class DemoBackend implements HttpBackend {
       timer(delayMs).pipe(
         map(() => new HttpResponse({ status, url: request.urlWithParams, body })),
       );
+
+    if (path === '/api/today') {
+      const trails = TRAILS.map(({ id, name, region, km }, index) => ({
+        id,
+        name,
+        region,
+        km,
+        ...TODAY[index]!,
+      }));
+      return answer(DELAYS.today, { trails, answeredBy } satisfies TodayResponse);
+    }
 
     if (id === undefined) {
       const trails = TRAILS.map(({ id, name, region, km }) => ({ id, name, region, km }));

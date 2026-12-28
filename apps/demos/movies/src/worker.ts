@@ -7,7 +7,26 @@ import { crawlerRefused, isCrawler, isDisguisedCrawler, unrenderedPage } from '.
 
 const allowedHosts = ['localhost', 'ngstream-movies.chris-holder.workers.dev'];
 
-/** Renders every page request as a streamed response; see `packages/core` for how. */
+/**
+ * Renders the routed component alone, for a navigation inside the running
+ * application: `/_fragment/detail/movie/7` is the page of `/detail/movie/7`
+ * without the shell around it. See `packages/platform-router`.
+ */
+const fragments = createPlatformRouterHandler({
+  config,
+  allowedHosts,
+  // The shell is the menu with TMDB's genres in it, which hardly ever change.
+  // A render of it is one more render in the request that needs it, so it is
+  // made as seldom as the films' own pages are.
+  shell: { maxAge: 30 * 60 },
+});
+
+/**
+ * A page load: a streamed document; see `packages/core` for how. With
+ * `assemble` it is put together from the app's shell, the menu and the header,
+ * which is rendered once and kept, and the page's fragment. A list or a film
+ * the server has kept is then a page load without a render.
+ */
 const page = createStreamingWorker({
   rootComponent: App,
   config,
@@ -15,14 +34,8 @@ const page = createStreamingWorker({
   // and the built index.html the Worker renders into doesn't have it.
   eventDispatchContract,
   allowedHosts,
+  assemble: fragments.assemble,
 });
-
-/**
- * Renders the routed component alone, for a navigation inside the running
- * application: `/_fragment/detail/movie/7` is the page of `/detail/movie/7`
- * without the shell around it. See `packages/platform-router`.
- */
-const fragments = createPlatformRouterHandler({ config, allowedHosts });
 
 /**
  * Cloudflare Worker entry. A crawler gets a `403` instead of a page or a
@@ -38,7 +51,9 @@ export default {
       // `ctx` for its `waitUntil`: a page that is to be kept is rendered to
       // its end when the link that asked for it has left the view.
       fragments(request, ctx) ??
-      (isDisguisedCrawler(request) ? unrenderedPage(request, env.ASSETS) : page.fetch(request, env))
+      (isDisguisedCrawler(request)
+        ? unrenderedPage(request, env.ASSETS)
+        : page.fetch(request, env, ctx))
     );
   },
 } satisfies ExportedHandler<Env>;

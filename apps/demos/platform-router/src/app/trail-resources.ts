@@ -1,7 +1,8 @@
 import { httpResource } from '@angular/common/http';
 import { computed, inject } from '@angular/core';
 import { ActivatedRoute, type ResourceContext, nonBlocking } from '@angular/router';
-import type { ReportsResponse, TrailResponse, TrailsResponse } from './demo-backend';
+import { transferResources } from '@push-based/ngstream-platform-router';
+import type { ReportsResponse, TodayResponse, TrailResponse, TrailsResponse } from './demo-backend';
 
 /**
  * What the catalogue's route loads. `nonBlocking()`: the router shows the page
@@ -29,6 +30,16 @@ export function trailResources({ params }: ResourceContext) {
     reports: nonBlocking(httpResource<ReportsResponse | null>(() => `/api/trails/${id()}/reports`)),
   };
 }
+
+/**
+ * What the `today` route loads. Not `nonBlocking()`: the router waits for it,
+ * so the page is never shown without it, and needs no skeleton. The server
+ * waits for it too before it sends the page, and `transferResources()` sends
+ * its value along, so the browser's resource starts with it and does not load.
+ */
+export const todayResources = transferResources(() => ({
+  today: httpResource<TodayResponse>(() => '/api/today'),
+}));
 
 /**
  * A route's resources, for its page. The router binds the ones it waits for to
