@@ -17,6 +17,9 @@ import { REGIONS } from '../demo-backend';
  *
  * The links to the other regions keep both components: the router reuses both
  * routes, and the browser renders.
+ *
+ * None of these links scrolls the window: the app scrolls to the top after a
+ * navigation, and they say `scroll="manual"`, since the page they are on stays.
  */
 @Component({
   selector: 'demo-region',
@@ -73,13 +76,21 @@ import { REGIONS } from '../demo-backend';
       </nav>
     </section>
 
-    <platform-router-outlet />
-
+    <!-- They keep this page too, and the visitor's place on it. -->
     <nav class="onward" aria-label="Other regions">
       @for (other of others(); track other.slug) {
-        <a class="pb-btn pb-btn-ghost" [routerLink]="['/region', other.slug]">{{ other.name }}</a>
+        <a class="pb-btn pb-btn-ghost" [routerLink]="['/region', other.slug]" scroll="manual">{{
+          other.name
+        }}</a>
       }
     </nav>
+
+    <!--
+      The page inside this one. The place for it is as tall as the taller of the two pages, so a
+      click from one to the other does not make the document shorter: a window that is scrolled
+      further down than a shorter document goes is moved up by the browser.
+    -->
+    <div class="inner"><platform-router-outlet /></div>
   `,
 })
 export class RegionPage {

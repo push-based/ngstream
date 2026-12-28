@@ -2200,6 +2200,16 @@ around it cannot.
   router then scrolls after every navigation, also one that keeps the page.
   The two links say `scroll="manual"` now (issue 222). Nothing in the package
   scrolls.
+- **The window still moved on a tab click**, reported after issue 222. Two
+  causes, neither in the package. The huts page is up to 252 px taller than the
+  trails page, so a click from huts to trails made the document shorter and the
+  browser moved the window up: from 316 to 64 at 1440x900, to 0 at 1728x1000,
+  where the trails page fits the window. And the links to the other regions
+  still scrolled to the top. The place of the inner page now has the height of
+  the taller one (26rem, 37rem up to 600 px wide), the links to the other
+  regions say `scroll="manual"` and sit above the inner page. Measured with
+  real mouse clicks at 1728x1000, 1440x900, 1280x720 and 390x780: `scrollY`
+  is the same before and after each of the six clicks.
 - **A loader that drops arguments** (the demo's switch) got the root outlet's
   fragment for a level. The browser now takes only an answer of the level it
   asked for.

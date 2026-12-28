@@ -23,3 +23,16 @@
   border-color: var(--color-primary-700);
   color: var(--color-primary-700);
 }
+
+/* Room for the taller inner page, the huts: see the template. Their cards are in one column on a phone. */
+.inner {
+  display: grid;
+  align-content: start;
+  min-block-size: 26rem;
+}
+
+@media (max-width: 600px) {
+  .inner {
+    min-block-size: 37rem;
+  }
+}
