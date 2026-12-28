@@ -815,9 +815,12 @@ On 2026-12-28, in `packages/platform-router`, for the one level it has:
 
 What is left of this document, in the order it is planned:
 
-1. A content render that does not make the skeleton again. Measure first: the
-   skeleton is 13 to 23 ms of a content render's 94 on the movie browser's
-   Worker, so the gain is bounded by that.
+1. ~~A content render that does not make the skeleton again.~~ Measured on
+   2026-12-28 and not built: the skeleton's own work is about 1% of a content
+   render, and the rest of what comes before the content is needed for it. A
+   third of a content render is cutting the parts out, and one copy per block
+   was taken out of that. Section 18 of
+   [`fragment-navigation.md`](../partial-html-updates/fragment-navigation.md).
 2. A kept shell on a page load: the document as the stored shell with the
    page's fragment switched in, and no Angular on the server when both are
    stored.

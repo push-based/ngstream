@@ -1884,6 +1884,95 @@ a render answered by it; `no-cache`; a route without `routeCache()` rendered
 every time; a click on a kept page, which makes no API request in the browser
 and is reported as kept; and a page fetched ahead that came from the store.
 
+## 18. Where a content render's time goes
+
+Added on 2026-12-28. The plan was a content render that does not make the
+skeleton again, since the browser already has it. Measured first, and the
+measurement says there is nothing to gain there.
+
+### 18.1 How it was measured
+
+A Worker's clock does not move between two waits for I/O, on workerd locally
+as on Cloudflare: `performance.now()` around a stage reads 0 or 1 ms. So the
+demo's Worker bundle was run in Node, which it can be:
+`apps/demos/platform-router/.cloudflare/output/v1/workers/default/bundle/index.js`
+after `nx build demo-platform-router`, imported and called as
+`worker.fetch(request, {}, { waitUntil() {} })`. (`dist/ssr` beside it is from
+an older build setup and is not what is deployed.) Requests carried
+`Cache-Control: no-cache`, and for the profile a different query string each,
+so every one was rendered. `/trail/2` makes two API requests, answered after
+250 and 600 ms.
+
+Two readings, Node 26 on an Apple M-series laptop, production build:
+
+- Each stage's `process.cpuUsage()`, one request at a time, the median of 20
+  after 4 to warm up. This counts every thread, the compiler's and the garbage
+  collector's too.
+- A CPU profile (`node --cpu-prof`, a sample every 0.2 ms) of 400 content
+  renders, 40 at a time. This counts the JavaScript thread only, and hot code.
+
+### 18.2 What it found
+
+One request at a time, CPU in ms:
+
+| Stage                                               | Skeleton | Content |
+| --------------------------------------------------- | -------- | ------- |
+| The application and the navigation                  | 3.4      | 2.0     |
+| The component made and rendered, requests held      | 1.2      | 0.8     |
+| Annotated, written out, fingerprinted               | 0.4      | 0.24    |
+| Requests released; rendered again after each answer | none     | 7.8     |
+| The parts cut out after each answer                 | none     | 5.2     |
+| While waiting for the API                           | none     | 2.3     |
+| In all                                              | 5.4      | 20.3    |
+
+**The skeleton's own work in a content render is 0.24 ms of 20.3, about 1%.**
+The rest of what a content render does before it lets its requests go, 2.8 ms,
+is the application, the navigation and the component itself, and the content
+cannot be rendered without them. A content render that skipped the skeleton
+would save the 0.24 ms. It was not built.
+
+The profile, per content render, three runs:
+
+| Where                                         | ms           | Share |
+| --------------------------------------------- | ------------ | ----- |
+| All of it                                     | 2.0 to 2.6   |       |
+| Up to the first part                          | 0.66 to 0.82 | 32%   |
+| Change detection after the answers            | 0.32 to 0.46 | 18%   |
+| `ChunkRenderer.flush()`, once per answer      | 0.61 to 0.85 | 33%   |
+| in it, each block cut out (`extract`)         | 0.46 to 0.65 |       |
+| in that, compared with what was sent (`sign`) | 0.19 to 0.29 |       |
+| in it, Angular's annotation pass              | 0.11 to 0.14 |       |
+
+A third of a content render is the flush, and four fifths of the flush is not
+Angular's pass over the page but what comes after: every block the browser has
+is copied out of the document, renumbered and written out, and then copied and
+written out a second time to tell whether it changed. Most of it is the server
+DOM: clones, walks and `innerHTML`.
+
+### 18.3 What was changed
+
+`sign()` took a second copy of the block's copy before it rewrote it. Nothing
+reads the first copy after its markup has been taken, so it is rewritten in
+place. `sign` went from 0.19 to 0.29 ms down to 0.10, the flush to 0.59 to
+0.63, and a content render to 2.06 to 2.18 ms: about 5% less. It is in
+`packages/core`, so a streamed page load gets it too.
+
+### 18.4 What was not
+
+- **A block that did not change is still cut out to find that out.** A first
+  comparison on the live nodes would skip the copy for most of them. It has to
+  hold when a pass renumbers the views around a block, which is where a wrong
+  answer would send a block the browser has already hydrated. Worth about 7%
+  of a content render by the numbers above. Not done.
+- **One flush per answer.** A page with ten requests is annotated ten times.
+  Answers that arrive in the same task are already one flush.
+- The numbers are a laptop's. On the movie browser's Worker a content render
+  was 37 to 239 ms of CPU, 94 at the median, on bigger pages. The shares were
+  not measured there, for the reason in 18.1.
+
+A page that is kept (section 17) costs none of this after its first visitor,
+and that is where the larger saving is.
+
 ## Not verified / open
 
 - A redirect on the server that the browser's router does not make, a Trusted
