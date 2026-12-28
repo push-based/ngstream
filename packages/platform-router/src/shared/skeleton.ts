@@ -47,6 +47,11 @@ const SKELETON = Symbol('routeSkeleton');
  *  - nothing outside its `@defer` blocks shows the URL: no id in a heading,
  *    no class by a parameter. What does differ by a parameter goes in `vary`.
  *
+ * It speaks for the route's component and for the pages inside it, and not
+ * for a page around it: a child route that says it has a skeleton where its
+ * own outlet changes, and the page as a whole has one when its outermost
+ * route says it.
+ *
  * Spread it to have `data` of your own next to it.
  */
 export function routeSkeleton(
@@ -89,10 +94,18 @@ export function levelStart(routes: ReadonlyArray<Route | null>, level: number): 
 /**
  * Names the skeleton of the page a list of routes leads to: the routes' paths,
  * from the root down, and the values of the parameters the skeleton varies by.
- * Null when none of them says it has one. The nearest to the page decides.
+ * Null when it has none.
+ *
+ * A route's `routeSkeleton()` speaks for its own component and for everything
+ * inside it, and for nothing above it. So there is a skeleton when a route
+ * says it that is the first with a component, or above that one: what is
+ * rendered is then covered as a whole. A route further down that says it too
+ * adds the parameters its own component varies by.
  *
  * For a `level` below the root outlet's, the skeleton is of that level alone:
- * only the routes from it down are asked, and the name says which level.
+ * only the routes from it down are asked, and the name says which level. A
+ * page inside another can so have a skeleton where the page around it has
+ * none.
  *
  * The browser and the server both work it out, from the same routes, and a
  * skeleton is only used where they agree.
@@ -107,11 +120,33 @@ export function skeletonKey(
   if (from < 0) {
     return null;
   }
-  let options: RouteSkeletonOptions | undefined;
-  for (let index = routes.length - 1; index >= from && options === undefined; index--) {
-    options = skeletonOf(routes[index]);
+  // The outermost component of what is rendered: the level's own, and for the
+  // root outlet the first on the way down.
+  const outermost = level > 0 ? from : routes.findIndex((route) => hasComponent(route));
+  // A route without a component speaks for the ones under it, so those right
+  // above the level's component are asked with it.
+  let first = from;
+  while (
+    level > 0 &&
+    first > 0 &&
+    routes[first - 1] != null &&
+    !hasComponent(routes[first - 1] ?? null)
+  ) {
+    first--;
   }
-  if (options === undefined) {
+  let covered = false;
+  const vary = new Set<string>();
+  for (let index = first; index < routes.length; index++) {
+    const options = skeletonOf(routes[index]);
+    if (options === undefined) {
+      continue;
+    }
+    covered ||= outermost < 0 || index <= outermost;
+    for (const name of options.vary ?? []) {
+      vary.add(name);
+    }
+  }
+  if (!covered) {
     return null;
   }
 
@@ -120,7 +155,7 @@ export function skeletonKey(
     .map((route) => (route === null ? '' : (route.path ?? '*')))
     .filter((part) => part !== '')
     .join('/');
-  const varied = [...(options.vary ?? [])]
+  const varied = [...vary]
     .sort()
     .map((name) => {
       const value: unknown = params[name] ?? queryParams[name];

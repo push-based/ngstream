@@ -174,6 +174,14 @@ test.describe('a fragment for one route level', () => {
     );
     expect(content).toMatchObject({ level: 1, mark: one['mark'] });
   });
+
+  test('gives the page around it no skeleton: that one shows the region’s name', async ({
+    request,
+  }) => {
+    // Only the inner route says `routeSkeleton()`, and it speaks for itself.
+    const whole = await ask(request, '/region/north-range', 0, { 'x-fragment-only': 'skeleton' });
+    expect(whole.status()).toBe(404);
+  });
 });
 
 test.describe('a click that keeps the page around it', () => {
