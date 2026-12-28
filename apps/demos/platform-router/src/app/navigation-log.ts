@@ -11,6 +11,7 @@ import {
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import {
   PLATFORM_ROUTER,
+  SPECULATION,
   type NavigationReport,
   fragmentUrl,
 } from '@push-based/ngstream-platform-router';
@@ -105,6 +106,22 @@ function describe(
   report: NavigationReport,
   switchedOn: boolean,
 ): Pick<LogEntry, 'source' | 'text'> {
+  if (report.source === 'fragment' && report.speculated !== undefined) {
+    const skeleton = `${kb(report.markupLength ?? 0)} of markup`;
+    return {
+      source: 'fragment',
+      text: !report.streamed
+        ? `This page was fetched before the click: ${skeleton}, rendered by the server when the ` +
+          `link was pointed at. The router showed it without asking again.`
+        : report.speculated === 'content'
+          ? `Fetched before the click. The route's skeleton was here, ${skeleton}, the same for ` +
+            `every trail, and the server had been asked for this trail before it was clicked. ` +
+            `The router waited for nothing.`
+          : `The route's skeleton was here before the click, ${skeleton}, the same for every ` +
+            `trail, so the router showed it without waiting for the server. The trail itself ` +
+            `was asked for with the click, and streamed into the skeleton.`,
+    };
+  }
   if (report.source === 'fragment') {
     const arrived = `here after ${Math.round(report.loadMs ?? 0)} ms`;
     return {
@@ -161,14 +178,41 @@ function describe(
   template: `
     <h2 class="text-card-title">Navigation log</h2>
     <p class="hint">Where each page came from. The newest is first.</p>
-    <button
-      class="pb-btn pb-btn-ghost"
-      type="button"
-      [attr.aria-pressed]="fragments.on()"
-      (click)="fragments.on.set(!fragments.on())"
-    >
-      Fragments: {{ fragments.on() ? 'on' : 'off' }}
-    </button>
+    <div class="switches">
+      <button
+        class="pb-btn pb-btn-ghost"
+        type="button"
+        [attr.aria-pressed]="fragments.on()"
+        (click)="fragments.on.set(!fragments.on())"
+      >
+        Fragments: {{ fragments.on() ? 'on' : 'off' }}
+      </button>
+      <button
+        class="pb-btn pb-btn-ghost"
+        type="button"
+        [attr.aria-pressed]="fragments.ahead()"
+        (click)="fragments.ahead.set(!fragments.ahead())"
+      >
+        Fetch ahead: {{ fragments.ahead() ? 'on' : 'off' }}
+      </button>
+    </div>
+    <section class="ahead" aria-labelledby="ahead-held">
+      <h3 id="ahead-held" class="text-subtitle">Here for the next click</h3>
+      @if (held().skeletons.length === 0 && held().pages.length === 0) {
+        <p class="hint">Nothing yet.</p>
+      } @else {
+        <ul>
+          @for (skeleton of held().skeletons; track skeleton) {
+            <li><span class="tag tag--fragment">skeleton</span><code>{{ skeleton }}</code></li>
+          }
+          @for (page of held().pages; track page.url) {
+            <li>
+              <span class="tag tag--document">{{ page.state }}</span><code>{{ page.url }}</code>
+            </li>
+          }
+        </ul>
+      }
+    </section>
     <ol>
       @for (entry of newestFirst(); track entry.n) {
         <li>
@@ -196,6 +240,8 @@ function describe(
 export class NavigationLogPanel {
   private readonly log = inject(NavigationLog);
   protected readonly fragments = inject(FragmentSwitch);
+  /** What was fetched ahead and is kept: the routes' skeletons, and pages by URL. */
+  protected readonly held = inject(SPECULATION).held;
 
   protected readonly newestFirst = computed(() => [...this.log.entries()].reverse());
 }

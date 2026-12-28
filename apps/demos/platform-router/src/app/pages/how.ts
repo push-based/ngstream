@@ -57,15 +57,58 @@ import { DELAYS } from '../demo-backend';
       </ol>
     </section>
 
+    <section class="part" aria-labelledby="ahead-title">
+      <h2 id="ahead-title" class="text-section-title">Before the click</h2>
+      <p>
+        A trail's page has two halves. What it shows while its data loads is the same for every
+        trail: grey bones where the text will be. The route says so with
+        <code>routeSkeleton()</code>, and the server can then render that half alone, without making
+        a single request to the API. What differs is what fills it.
+      </p>
+      <ol class="steps">
+        <li class="box">
+          <h3 class="text-card-title">1. A link comes into view</h3>
+          <p>
+            A link with <code>speculate</code> asks for the skeleton of its route, once for all the
+            links to that route, and for the page behind its own URL. The server renders that page
+            as it would for a click, and the browser keeps what arrives.
+          </p>
+        </li>
+        <li class="box">
+          <h3 class="text-card-title">2. The link is clicked</h3>
+          <p>
+            The router does not wait for the server. It shows the skeleton, and the parts that were
+            fetched ahead go into it in the same moment. If they are still on their way, or were
+            never asked for, the skeleton is what you see until they arrive.
+          </p>
+        </li>
+        <li class="box">
+          <h3 class="text-card-title">3. Angular hydrates it</h3>
+          <p>
+            As it does for any fragment. The panel above the log lists what is here for the next
+            click: skeletons by route, pages by URL. A page is kept for half a minute.
+          </p>
+        </li>
+      </ol>
+    </section>
+
     <section class="part" aria-labelledby="try-title">
       <h2 id="try-title" class="text-section-title">Things to try</h2>
       <ul class="cards">
         <li class="box">
           <h3 class="text-card-title"><a routerLink="/trail/2">Open a trail</a></h3>
           <p>
-            Its data takes {{ delays.trail }} and {{ delays.reports }} ms. The page is up at once
-            and fills in twice. The log should say fragment, and count no API request from the
-            browser.
+            Its data takes {{ delays.trail }} and {{ delays.reports }} ms on the server. From here
+            the link fetches nothing ahead, so the page is up at once and fills in twice. The log
+            should say fragment, and count no API request from the browser.
+          </p>
+        </li>
+        <li class="box">
+          <h3 class="text-card-title">Fetch at another moment</h3>
+          <p>
+            Three links under <a routerLink="/">the trails</a> lead to one trail, and each asks for
+            it at another moment. The one that waits for the click shows the skeleton first. Switch
+            "Fetch ahead" off above the log to see a click without any of it.
           </p>
         </li>
         <li class="box">

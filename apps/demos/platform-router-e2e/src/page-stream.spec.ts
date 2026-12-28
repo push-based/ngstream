@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { answers, expect, fragmentAt, log, test, title, watchFragments } from './demo';
+import {
+  answers,
+  expect,
+  fragmentAt,
+  log,
+  test,
+  title,
+  watchFragments,
+  withoutFetchingAhead,
+} from './demo';
 
 /**
  * `/trail/2` as a page load is a response that stays open for 600 ms, until the
@@ -7,6 +16,9 @@ import { answers, expect, fragmentAt, log, test, title, watchFragments } from '.
  * can start a navigation while the page's own stream is still open: two
  * streams at once, with one transfer cache between them.
  */
+
+// A click's own fragment: nothing is fetched ahead of it here.
+test.beforeEach(({ page }) => withoutFetchingAhead(page));
 
 interface Click {
   /** The page's stream was still open when the link was clicked. */
@@ -27,7 +39,8 @@ function clickTrails(page: Page, at: number): Promise<Click> {
         const [load] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
         const due = (load?.responseStart ?? 0) + at;
         const ready = (): boolean =>
-          window.__ngs !== undefined && document.querySelector('demo-navigation-log li') !== null;
+          window.__ngs !== undefined &&
+          document.querySelector('demo-navigation-log ol li') !== null;
 
         const wait = (): void => {
           if (!ready() || performance.now() < due) {
@@ -45,7 +58,7 @@ function clickTrails(page: Page, at: number): Promise<Click> {
             const catalog = document.querySelector('main demo-catalog');
             if (catalog === null) {
               requestAnimationFrame(watch);
-            } else if (catalog.querySelector('.placeholder') !== null) {
+            } else if (catalog.querySelector('demo-cards-skeleton') !== null) {
               endedBetweenParts ||= window.__ngs?.done === true;
               requestAnimationFrame(watch);
             } else {

@@ -53,7 +53,7 @@ export const menu = (page: Page, name: string): Locator =>
 
 /** The navigation log's entries, the newest first. */
 export const log = (page: Page): Locator =>
-  page.getByRole('complementary', { name: 'Navigation log' }).getByRole('listitem');
+  page.getByRole('complementary', { name: 'Navigation log' }).locator('ol > li');
 
 /** Whether the page's own streamed response has ended. */
 export const streamDone = (page: Page): Promise<boolean | null> =>
@@ -70,9 +70,31 @@ export async function open(page: Page, path: string): Promise<void> {
   expect(await streamDone(page), 'the page was streamed').toBe(true);
 }
 
+/**
+ * Has the page fetch nothing ahead of a click: it says the visitor asked to
+ * save data, which is when the platform router's links leave the server alone.
+ * For the tests of what a click does by itself.
+ */
+export async function withoutFetchingAhead(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: { saveData: true },
+    });
+  });
+}
+
+/** What the demo's panel lists as here for the next click: skeletons, and pages by URL. */
+export const held = (page: Page): Locator =>
+  page.getByRole('region', { name: 'Here for the next click' }).getByRole('listitem');
+
 /** A request for a fragment, and how it ended: null when its response arrived whole. */
 export interface FragmentRequest {
   path: string;
+  /** What was asked for: the fragment, or one half of it. */
+  only: 'fragment' | 'skeleton' | 'content' | 'resources';
+  /** The page the request is for, with its query. */
+  page: string;
   request: Request;
   ended: Promise<string | null>;
 }
@@ -82,10 +104,17 @@ export function watchFragments(page: Page): FragmentRequest[] {
   const fragments: FragmentRequest[] = [];
   const settle = new Map<Request, (failure: string | null) => void>();
   page.on('request', (request) => {
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
     if (path.startsWith('/_fragment')) {
       const ended = new Promise<string | null>((resolve) => settle.set(request, resolve));
-      fragments.push({ path, request, ended });
+      fragments.push({
+        path,
+        only: (request.headers()['x-fragment-only'] ?? 'fragment') as FragmentRequest['only'],
+        page: (path.slice('/_fragment'.length) || '/') + url.search,
+        request,
+        ended,
+      });
     }
   });
   page.on('requestfinished', (request) => settle.get(request)?.(null));
