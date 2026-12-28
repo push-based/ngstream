@@ -58,6 +58,22 @@ The outlet works as the root one does: the inner page is placed after its
 element, and it takes [`[renderOn]`](outlet.md#choose-who-renders-its-pages) and
 the same outputs. An outlet with a `name` stays a `<router-outlet />`.
 
+### Keep the scroll position
+
+With `withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })`, Angular's
+router scrolls to the top after every navigation, also one that keeps the page.
+That is Angular's own behaviour, with either outlet. The two links above say
+`scroll="manual"`, so a visitor who has scrolled down to them stays there:
+
+```html
+<a routerLink="huts" scroll="manual">Huts</a>
+```
+
+`RouterLink` has that input in Angular 22. In 21.2 it is an option of the
+navigation: `router.navigate(['huts'], { relativeTo: route, scroll: 'manual' })`.
+A link that changes the page in the root outlet is best left as it is, so its
+page starts at the top.
+
 ## What the browser asks for
 
 The router compares where it is with where the click leads, from the root

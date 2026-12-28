@@ -42,11 +42,16 @@ import { REGIONS } from '../demo-backend';
         </button>
         <span>{{ count() }} counted since this page was created</span>
       </p>
+      <!--
+        The app scrolls to the top on a navigation (scrollPositionRestoration in app.config.ts).
+        These two keep this page, so they say scroll="manual": the visitor stays where the links are.
+      -->
       <nav class="inside" aria-label="In this region">
         <!-- Fetched while it is in view: its page is the same for everyone. -->
         <a
           class="pb-btn pb-btn-ghost"
           routerLink="./"
+          scroll="manual"
           routerLinkActive
           ariaCurrentWhenActive="page"
           [routerLinkActiveOptions]="{ exact: true }"
@@ -58,6 +63,7 @@ import { REGIONS } from '../demo-backend';
         <a
           class="pb-btn pb-btn-ghost"
           routerLink="huts"
+          scroll="manual"
           routerLinkActive
           ariaCurrentWhenActive="page"
           [speculate]="{ content: 'never' }"
