@@ -415,6 +415,12 @@ browser's detail pages take theirs from one file:
 > around it, and the section is then shorter than the real one by the smaller of
 > the two. In the movie browser that was 11 px.
 
+> [!WARNING]
+> Clip a skeleton with `overflow: clip`, not `overflow: hidden`. `hidden` makes
+> the skeleton a formatting context of its own, and the margins inside it stop
+> running into the margins around it, as they do in the page. In the movie
+> browser a skeleton with `hidden` put the list 18 px lower than the list is.
+
 To see whether a page moves, record the shifts while you click through it. A
 shift within half a second of a click is not counted against the page by
 Chrome, so look at every entry, not at the sum of those that count:

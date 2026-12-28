@@ -24,9 +24,14 @@
 /// The band, over everything in the element. Give it to the whole skeleton and
 /// not to a bone: each one is a layer. A part on another surface has a band of
 /// its own, and is as wide as the skeleton, so that the two move as one.
+///
+/// `overflow: clip`, not `hidden`: `hidden` makes the element a formatting
+/// context of its own, and the margins of what is in it then stop collapsing
+/// with the margins around it. The skeleton would be that much taller than the
+/// page it stands for, and the page would move when it arrives.
 @mixin sweep {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
 
   &::after {
     content: '';
