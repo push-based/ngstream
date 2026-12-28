@@ -1,5 +1,10 @@
 import { Routes } from '@angular/router';
-import { routeCache, routeSkeleton, speculate } from '@push-based/ngstream-platform-router';
+import {
+  pagePerUrl,
+  routeCache,
+  routeSkeleton,
+  speculate,
+} from '@push-based/ngstream-platform-router';
 import {
   movieCastResources,
   movieDetailResources,
@@ -19,6 +24,9 @@ import { personDetailResources } from './pages/person-detail-page/person-detail-
  *    the moment a link is clicked;
  *  - `speculate('visible')`: a link with the `speculate` attribute has its page
  *    rendered on the server while the link is in view;
+ *  - `pagePerUrl()`: the router does not keep the component from one URL of
+ *    the route to the next, so that click is rendered on the server and can
+ *    be fetched ahead like any other;
  *  - `routeCache({ maxAge })`: the server renders none of these for a visitor.
  *    They are the same for everyone, so it keeps what it rendered for a URL
  *    and sends that again for as long as the route says. Fetching ahead asks
@@ -31,17 +39,24 @@ const LIST_KEPT_FOR = 5 * 60;
 const DETAIL_KEPT_FOR = 30 * 60;
 
 export const ROUTES: Routes = [
+  // #docregion list
   {
     path: 'list/:type/:identifier',
     loadComponent: () => import('./pages/movie-list-page/movie-list-page.component'),
     resources: movieListResources,
     // A search has no billboard, so the skeleton is another one for `type=search`.
+    // `pagePerUrl()`: from one list to the next the router would keep the
+    // component, and the browser would load the next list. Each list is a page
+    // of its own instead, so the server renders it, and the menu's links have
+    // their lists fetched ahead from a list as they have from a movie.
     data: {
       ...routeSkeleton({ vary: ['type'] }),
+      ...pagePerUrl(),
       ...speculate('visible'),
       ...routeCache({ maxAge: LIST_KEPT_FOR }),
     },
   },
+  // #enddocregion list
   // #docregion movie
   {
     // A page with pages inside it: its own `<platform-router-outlet />` shows

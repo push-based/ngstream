@@ -140,7 +140,8 @@ The page comes up right, but the browser rendered it: there is no
 The usual ones:
 
 - **`route reused`**: the link leads to the same route with other parameters, so
-  there is no new component. This is correct.
+  there is no new component. This is correct. Where each URL should be a page
+  the server renders, say [`pagePerUrl()`](../api/page-per-url.md) on the route.
 - **`no fragment`, with an HTML answer**: the request reached the page handler.
   The fragment handler has to come first.
 - **`no fragment`, with a `500`**: the page fails to render without the components

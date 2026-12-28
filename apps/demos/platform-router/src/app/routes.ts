@@ -1,5 +1,5 @@
 import type { Routes } from '@angular/router';
-import { routeCache, routeSkeleton } from '@push-based/ngstream-platform-router';
+import { pagePerUrl, routeCache, routeSkeleton } from '@push-based/ngstream-platform-router';
 import {
   catalogResources,
   regionHutsResources,
@@ -35,6 +35,18 @@ export const routes: Routes = [
     // Nor does it here: the same skeleton for every trail, fetched once.
     data: { ...routeSkeleton(), ...routeCache({ maxAge: KEPT_FOR }) },
   },
+  // #docregion walk
+  {
+    // Not in the menu. The same page, where each trail is a page of its own:
+    // the router does not keep the component from `/walk/1` to `/walk/2`, so
+    // the server renders the next trail and a link to it has it fetched ahead.
+    path: 'walk/:id',
+    title: `A trail${DEMO}`,
+    loadComponent: () => import('./pages/trail').then((m) => m.TrailPage),
+    resources: trailResources,
+    data: { ...routeSkeleton(), ...pagePerUrl(), ...routeCache({ maxAge: KEPT_FOR }) },
+  },
+  // #enddocregion walk
   {
     path: 'today',
     title: `Open today${DEMO}`,

@@ -16,6 +16,8 @@ export interface MatchedRoutes {
   routes: Route[];
   /** The parameters their paths took from the URL. */
   params: Params;
+  /** The part of the URL each of them took, in the same order. */
+  segments: UrlSegment[][];
   /**
    * False when the last of them loads its children lazily and they are not
    * here yet: the routes below it are not known.
@@ -67,14 +69,15 @@ function matchIn(
       return null;
     }
 
+    const own = segments.slice(0, consumed.count);
     const rest = segments.slice(consumed.count);
     const children = route.children ?? childrenOf(route);
     if (children === undefined) {
       if (route.loadChildren !== undefined) {
-        return { routes: [route], params: consumed.params, complete: false };
+        return { routes: [route], params: consumed.params, segments: [own], complete: false };
       }
       if (rest.length === 0) {
-        return { routes: [route], params: consumed.params, complete: true };
+        return { routes: [route], params: consumed.params, segments: [own], complete: true };
       }
       continue;
     }
@@ -84,11 +87,12 @@ function matchIn(
       return {
         routes: [route, ...below.routes],
         params: { ...consumed.params, ...below.params },
+        segments: [own, ...below.segments],
         complete: below.complete,
       };
     }
     if (rest.length === 0 && (route.component ?? route.loadComponent) !== undefined) {
-      return { routes: [route], params: consumed.params, complete: true };
+      return { routes: [route], params: consumed.params, segments: [own], complete: true };
     }
     // As the router does: on to the next route that may match.
   }

@@ -306,6 +306,40 @@ The browser says which kind of device it is with the media query
 `(hover: none), (pointer: coarse)`. A laptop with a touch screen has a mouse as
 its main pointer and is not one of them.
 
+## A link to the route that is up
+
+Angular's router keeps a route's component when a link leads to the same route
+with other parameters. The component takes the new parameters, and the browser
+loads the new data itself. Nothing is fetched ahead for such a link: there is
+no new component for the server to render.
+
+That is right for a tab or a sort order. It is wrong where each URL is a page
+to the visitor. The movies app has one route for every list, and its menu
+leads from one list to the next: from the home page, every link in the menu
+was such a link.
+
+Say on the route that each URL is a page of its own:
+
+<!-- code ../../../../demos/movies/src/app/routes.ts region=list -->
+
+The router then puts a new component in the outlet for the next list, so the
+server renders it, and its link has it fetched ahead like a link to any other
+page. It needs `providePlatformRouter()` in the app's providers, which is where
+the router is told.
+
+| From one list to the next    | Without `pagePerUrl()`               | With it              |
+| ---------------------------- | ------------------------------------ | -------------------- |
+| The link, before the click   | Asks for nothing                     | Has the list fetched |
+| The click                    | The browser asks the API, twice here | Asks for nothing     |
+| The list is on screen after¹ | 160 to 580 ms, behind a skeleton     | One frame            |
+| The component                | Is kept, with its state              | Is a new one         |
+
+¹ The movies app's production build on one machine, in headless Chrome at
+390x780 with touch events, the menu opened 2.5 s before the tap.
+
+[`pagePerUrl()`](../api/page-per-url.md) has what counts as another URL, and
+what the new component costs.
+
 ## Keep data fresh
 
 A page that was fetched ahead holds data as it was then. Three things keep that
@@ -486,6 +520,7 @@ after, and the browser puts the two together only when the marks are equal.
 - **The link leads to the route that is on the screen**, as a link from one
   trail to the next does. The router keeps the component then, and the browser
   loads the new data. Such a link is asked again after the next navigation.
+  [`pagePerUrl()`](#a-link-to-the-route-that-is-up) on the route changes that.
 - **As many pages as are kept are still wanted.** With more marked links in
   view than `speculateKept`, the first ones get a page. A page whose link has
   left the view makes room for the next.

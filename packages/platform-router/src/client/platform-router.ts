@@ -57,6 +57,7 @@ import {
   SENT_RESOURCES,
   transferKey,
 } from '../shared/transfer-resources';
+import { isPagePerUrl, sameSegments } from '../shared/page-per-url';
 import { FETCH_TIMEOUT, FRAGMENT_LOADER } from './fragment-loader';
 import { FRAGMENT_OUTLETS } from './fragment-outlets';
 import { SPECULATION } from './speculation';
@@ -339,6 +340,7 @@ function nameTemplatesOfPage(appRef: ApplicationRef): void {
 export class PlatformRouter {
   private readonly router = inject(Router);
   private readonly reuse = inject(RouteReuseStrategy);
+  private warnedOfKeptPage = false;
   private readonly transferState = inject(TransferState);
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(EnvironmentInjector);
@@ -483,6 +485,7 @@ export class PlatformRouter {
     const level = this.changedLevel(state.root, this.router.routerState.snapshot.root);
     const contexts = level === null ? null : this.outlets.at(level);
     if (level === null || contexts === null || !this.outlets.takes(level)) {
+      this.warnOfKeptPage(state.root, this.router.routerState.snapshot.root);
       return this.rendersItself(url, 'route reused');
     }
     const { where, decidedBy } = this.whoRenders(
@@ -1131,6 +1134,31 @@ export class PlatformRouter {
       now = primaryChild(now);
     }
     return null;
+  }
+
+  /**
+   * Says so once when the router kept a route that asked not to be kept:
+   * `pagePerUrl()` without the reuse strategy that goes by it.
+   */
+  private warnOfKeptPage(future: ActivatedRouteSnapshot, current: ActivatedRouteSnapshot): void {
+    if (this.warnedOfKeptPage) {
+      return;
+    }
+    let next = primaryChild(future);
+    let now = primaryChild(current);
+    while (next !== null && now !== null && next.routeConfig === now.routeConfig) {
+      if (isPagePerUrl(next.routeConfig) && !sameSegments(next.url, now.url)) {
+        this.warnedOfKeptPage = true;
+        console.warn(
+          `[platform-router] the route "${next.routeConfig?.path ?? ''}" says pagePerUrl(), and the ` +
+            'router kept its component all the same. Add providePlatformRouter() to the ' +
+            "app's providers, or ask keepsPage() in your RouteReuseStrategy.",
+        );
+        return;
+      }
+      next = primaryChild(next);
+      now = primaryChild(now);
+    }
   }
 
   /** Whether a `RouteReuseStrategy` has kept the page the route leads to, and puts it back. */

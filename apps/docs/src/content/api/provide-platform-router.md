@@ -15,7 +15,8 @@ interface PlatformRouterOptions {
 ```
 
 It configures the platform router for the whole app. The platform router works
-without it: leave it out when the defaults are what you want.
+without it: leave it out when the defaults are what you want and no route says
+[`pagePerUrl()`](page-per-url.md).
 
 ## Parameters
 
@@ -94,6 +95,9 @@ has what each choice costs.
   for when it is in view, unless `speculateWithoutHover` is `'never'`.
   [Where nothing can hover](../platform-router/fetch-ahead.md#where-nothing-can-hover)
   has the rule.
+- **It is required for [`pagePerUrl()`](page-per-url.md).** It provides the
+  `RouteReuseStrategy` that does not keep such a route's component from one
+  URL to the next. Provide a strategy of your own after it.
 - **It does not turn the platform router on.** That takes
   [`platformRoutes()`](platform-routes.md) around the routes and
   [`<platform-router-outlet />`](platform-router-outlet.md) in the root component.

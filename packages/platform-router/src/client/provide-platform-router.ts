@@ -1,4 +1,6 @@
 import { type EnvironmentProviders, InjectionToken, makeEnvironmentProviders } from '@angular/core';
+import { RouteReuseStrategy } from '@angular/router';
+import { PlatformRouteReuseStrategy } from './route-reuse';
 import type { RenderOnChoice } from './render-on';
 import type { SpeculateChoice } from './speculate';
 
@@ -53,8 +55,15 @@ export const PLATFORM_ROUTER_OPTIONS = new InjectionToken<PlatformRouterOptions>
  * ]
  * ```
  *
- * The platform router works without it, with the defaults.
+ * The platform router works without it, with the defaults, except for routes
+ * that say `pagePerUrl()`: this is where the router is told not to keep their
+ * component from one URL to the next (`PlatformRouteReuseStrategy`). An app
+ * with a `RouteReuseStrategy` of its own provides that after this, and asks
+ * `keepsPage()` in it.
  */
 export function providePlatformRouter(options: PlatformRouterOptions = {}): EnvironmentProviders {
-  return makeEnvironmentProviders([{ provide: PLATFORM_ROUTER_OPTIONS, useValue: options }]);
+  return makeEnvironmentProviders([
+    { provide: PLATFORM_ROUTER_OPTIONS, useValue: options },
+    { provide: RouteReuseStrategy, useClass: PlatformRouteReuseStrategy },
+  ]);
 }

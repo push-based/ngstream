@@ -62,4 +62,6 @@ export {
 } from '../shared/protocol';
 export { type TransferResourcesOptions, transferResources } from '../shared/transfer-resources';
 export { type RouteCacheOptions, routeCache } from '../shared/route-cache';
+export { keepsPage, pagePerUrl } from '../shared/page-per-url';
+export { PlatformRouteReuseStrategy } from './route-reuse';
 export { type RouteSkeletonOptions, routeSkeleton, skeletonKey } from '../shared/skeleton';
