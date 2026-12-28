@@ -15,18 +15,23 @@ The adapter for Cloudflare Workers. The app also needs the browser providers of
 
 ```ts title="Signature"
 function createStreamingWorker(options: StreamingAppOptions): {
-  fetch(request: Request, env: StreamingWorkerEnv): Promise<Response>;
+  fetch(request: Request, env: StreamingWorkerEnv, ctx?: StreamingWorkerContext): Promise<Response>;
 };
+
+interface StreamingWorkerContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
 ```
 
 ### Options
 
-| Option                  | Type                | Default  | Description                                                                                                                                  |
-| ----------------------- | ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rootComponent`         | `Type<unknown>`     | Required | The app's root component                                                                                                                     |
-| `config`                | `ApplicationConfig` | Required | The app's server config, with `provideServerRendering()` in it                                                                               |
-| `allowedHosts`          | `readonly string[]` | Required | Every hostname the Worker answers for                                                                                                        |
-| `eventDispatchContract` | `string`            | None     | Angular's script that keeps the clicks made before the page hydrates. [How to pass it](../api/create-streaming-handler.md#keep-early-clicks) |
+| Option                  | Type                | Default  | Description                                                                                                                                                                                                                                             |
+| ----------------------- | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rootComponent`         | `Type<unknown>`     | Required | The app's root component                                                                                                                                                                                                                                |
+| `config`                | `ApplicationConfig` | Required | The app's server config, with `provideServerRendering()` in it                                                                                                                                                                                          |
+| `allowedHosts`          | `readonly string[]` | Required | Every hostname the Worker answers for                                                                                                                                                                                                                   |
+| `eventDispatchContract` | `string`            | None     | Angular's script that keeps the clicks made before the page hydrates. [How to pass it](../api/create-streaming-handler.md#keep-early-clicks)                                                                                                            |
+| `assemble`              | `PageAssembler`     | None     | Answers page requests in place of the handler, which hands it the render to run. [`createPlatformRouterHandler().assemble`](../api/create-platform-router-handler.md#assemble) is one: it [keeps the app's shell](../platform-router/keep-the-shell.md) |
 
 ### Usage
 
@@ -60,6 +65,10 @@ In a `wrangler.jsonc`, for a Worker that isn't built with version 2 of
 
 - **Files are served before the Worker runs.** Every other request reaches it, and becomes a
   page.
+- **`ctx` is only needed with `assemble`.** Pass the Worker's as the third
+  argument, and a page the platform router keeps is rendered to its end when
+  the visitor has left; see
+  [Keep the shell](../platform-router/keep-the-shell.md#hand-the-page-requests-to-the-handler).
 - **In `vite dev`, the binding is Vite's dev server**, so the template is the one Vite
   transforms.
 - **It is the core's [`createStreamingHandler()`](../api/create-streaming-handler.md)**, with

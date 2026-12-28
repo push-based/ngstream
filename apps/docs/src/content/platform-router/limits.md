@@ -135,8 +135,31 @@ what is missing; see
 - **A render ends with its request unless the handler has
   [the context](keep-pages.md#2-on-cloudflare-workers-pass-the-context).** A page
   whose only request was given up is then not kept.
-- **Page loads are rendered each time.** Only navigations inside the app are
-  answered from what was kept.
+- **Page loads are rendered each time**, unless the server
+  [keeps the shell](keep-the-shell.md). Then a page load is answered from what
+  was kept too.
+
+### A kept shell
+
+- **The shell is the same for every visitor**, and nothing checks that. What
+  the root component shows of the visitor has to be loaded in the browser.
+- **It is rendered at no page's URL.** What the root component shows by the
+  URL, a menu's mark for the current page, is missing until the app has
+  hydrated. A [shell per section](keep-the-shell.md#a-shell-per-section) is
+  rendered at one of that section's URLs.
+- **The shell goes first only for a URL that had a page before**, and only when
+  the page's first part needs waiting for. The first page load of a URL waits
+  for its page.
+- **A `<meta>` that changed is sent one page load late** when the shell went
+  first: the head was sent before the page was rendered. A changed title is
+  set by a script.
+- **A redirect and a URL without a fragment are rendered whole**, as without it.
+- **Shells are kept in one process's memory.** They are not in the fragment
+  store, so a store of your own does not share them.
+- **Inline scripts carry no nonce.** One moves the page into a shell that went
+  first.
+- **It needs pages that NgStream streams.** A server that renders pages with
+  Angular's own engine cannot use it. It has been run on Cloudflare Workers.
 
 ### Prerendered pages
 

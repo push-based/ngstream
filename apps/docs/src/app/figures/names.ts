@@ -23,6 +23,7 @@ export const FIGURES = [
   'piece-click',
   'fetch-ahead',
   'kept-pages',
+  'kept-shell',
 ] as const;
 
 export type FigureName = (typeof FIGURES)[number];

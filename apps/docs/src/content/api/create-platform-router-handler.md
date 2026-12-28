@@ -3,9 +3,12 @@ import { createPlatformRouterHandler } from '@push-based/ngstream-platform-route
 ```
 
 ```ts title="Signature"
-function createPlatformRouterHandler(
-  options: PlatformRouterHandlerOptions,
-): (request: Request, context?: FragmentRequestContext) => Promise<Response> | null;
+function createPlatformRouterHandler(options: PlatformRouterHandlerOptions): PlatformRouterHandler;
+
+interface PlatformRouterHandler {
+  (request: Request, context?: FragmentRequestContext): Promise<Response> | null;
+  assemble: PageAssembler;
+}
 
 interface PlatformRouterHandlerOptions {
   config: ApplicationConfig;
@@ -15,6 +18,13 @@ interface PlatformRouterHandlerOptions {
   stream?: boolean;
   skeletonMaxAge?: number;
   store?: FragmentStore | false;
+  shell?: ShellOptions | false;
+}
+
+interface ShellOptions {
+  maxAge?: number;
+  vary?: (url: URL) => string;
+  maxShells?: number;
 }
 
 interface FragmentRequestContext {
@@ -33,6 +43,7 @@ interface FragmentRequestContext {
 | `stream`          | `boolean`                | `true`            | Whether a fragment may be sent in parts. With `false` it is always whole                                                                                                                                                   |
 | `skeletonMaxAge`  | `number`                 | `0`               | For how many seconds a [route's skeleton](route-skeleton.md) is kept: by the handler, in memory, and by the browser and a CDN, with `Cache-Control: public, max-age`. A kept skeleton is sent to every visitor of the host |
 | `store`           | `FragmentStore \| false` | A store in memory | Where the answers for routes with [`routeCache()`](route-cache.md) are kept. Pass one from [`createFragmentStore()`](create-fragment-store.md) to read what it did, or one of your own. `false` keeps nothing              |
+| `shell`           | `ShellOptions \| false`  | Kept for 300 s    | How [`assemble`](#assemble) keeps the app's shell. `false` has it render every page load whole                                                                                                                             |
 
 ## Returns
 
@@ -85,6 +96,37 @@ headers:
 A request with `Cache-Control: no-cache` is rendered, and its answer is kept in
 place of the old one.
 
+### `assemble`
+
+The function also has an `assemble` property, for the `assemble` option of what
+renders your pages. With it a page load is put together from the app's shell,
+which the handler renders once and keeps, and the page's fragment:
+
+```ts
+const fragments = createPlatformRouterHandler({ config, allowedHosts });
+const pages = createStreamingWorker({
+  rootComponent: App,
+  config,
+  allowedHosts,
+  assemble: fragments.assemble,
+});
+```
+
+It answers a page request with a document and a `Server-Timing` header that
+says where the shell and the page came from, or hands the request back to be
+rendered whole. [Keep the shell](../platform-router/keep-the-shell.md) has what
+it does and when.
+
+`shell` says how the shell is kept:
+
+| Option      | Type                   | Default   | Description                                                                                                            |
+| ----------- | ---------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `maxAge`    | `number`               | `300`     | For how many seconds a shell is kept before it is rendered again                                                       |
+| `vary`      | `(url: URL) => string` | One shell | Names the shell a URL is shown in; see [A shell per section](../platform-router/keep-the-shell.md#a-shell-per-section) |
+| `maxShells` | `number`               | `20`      | How many shells are kept                                                                                               |
+
+Without `assemble` on the page handler, `shell` does nothing.
+
 ### The context
 
 The second argument is what the runtime gives a handler next to a request. Only
@@ -136,6 +178,26 @@ const store = createFragmentStore({ maxEntries: 2000 });
 const fragments = createPlatformRouterHandler({ config, allowedHosts, store });
 ```
 
+### Keep the shell
+
+Give the handler's `assemble` to what renders your pages, and pass `ctx` to
+both on Cloudflare Workers:
+
+```ts title="src/worker.ts"
+const fragments = createPlatformRouterHandler({ config, allowedHosts });
+const pages = createStreamingWorker({
+  rootComponent: App,
+  config,
+  eventDispatchContract,
+  allowedHosts,
+  assemble: fragments.assemble,
+});
+
+export default {
+  fetch: (request, env, ctx) => fragments(request, ctx) ?? pages.fetch(request, env, ctx),
+} satisfies ExportedHandler<Env>;
+```
+
 ### Always send whole fragments
 
 ```ts
@@ -179,3 +241,5 @@ streams its pages.
   values
 - [Keep rendered pages](../platform-router/keep-pages.md), for `store` and the
   context
+- [Keep the shell](../platform-router/keep-the-shell.md), for `assemble` and
+  `shell`

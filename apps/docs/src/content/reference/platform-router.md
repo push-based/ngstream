@@ -39,14 +39,15 @@ From `@push-based/ngstream-platform-router`:
 
 From `@push-based/ngstream-platform-router/server`:
 
-| API                                                                         | Description                                                 | Where it goes                                       |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------- |
-| [`createPlatformRouterHandler()`](../api/create-platform-router-handler.md) | Answers the browser's requests for fragments                | The server entry, in front of what renders pages    |
-| [`createFragmentStore()`](../api/create-fragment-store.md)                  | Keeps the answers for routes with `routeCache()`, in memory | The handler's `store` option                        |
-| [`renderFragment()`](../api/render-fragment.md)                             | Renders one fragment                                        | A handler of your own                               |
-| [`acceptsFragmentParts()`](../api/render-fragment.md#the-two-helpers)       | Says whether a request can read a fragment in parts         | The same, as `renderFragment()`'s `stream`          |
-| [`fragmentResponse()`](../api/render-fragment.md#the-two-helpers)           | Makes the response for a fragment, whole or in parts        | The same, for what `renderFragment()` resolved with |
-| [`loadRouteResources()`](../api/load-route-resources.md)                    | Loads a URL's server-only route resources                   | A handler of your own                               |
+| API                                                                         | Description                                                           | Where it goes                                       |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------- |
+| [`createPlatformRouterHandler()`](../api/create-platform-router-handler.md) | Answers the browser's requests for fragments                          | The server entry, in front of what renders pages    |
+| [`createFragmentStore()`](../api/create-fragment-store.md)                  | Keeps the answers for routes with `routeCache()`, in memory           | The handler's `store` option                        |
+| [`.assemble`](../api/create-platform-router-handler.md#assemble)            | Answers a page load with the app's kept shell and the page's fragment | The page handler's `assemble` option                |
+| [`renderFragment()`](../api/render-fragment.md)                             | Renders one fragment                                                  | A handler of your own                               |
+| [`acceptsFragmentParts()`](../api/render-fragment.md#the-two-helpers)       | Says whether a request can read a fragment in parts                   | The same, as `renderFragment()`'s `stream`          |
+| [`fragmentResponse()`](../api/render-fragment.md#the-two-helpers)           | Makes the response for a fragment, whole or in parts                  | The same, for what `renderFragment()` resolved with |
+| [`loadRouteResources()`](../api/load-route-resources.md)                    | Loads a URL's server-only route resources                             | A handler of your own                               |
 
 ## In the build
 
@@ -93,6 +94,12 @@ interface FragmentPayload {
   maxAge?: number;
   /** Not sent as a field: how old a kept answer was, from the response's Age header. */
   age?: number;
+  /** The name hydration knows the routed component by, for a page load put together on the server. Not on a half. */
+  component?: string;
+  /** What the render put in the document's head: its title, and its meta, canonical and preload tags. */
+  head?: { title?: string; tags?: string[] };
+  /** Event types the markup listens for in the capture phase. */
+  capture?: string[];
 }
 
 interface FragmentContent {

@@ -821,9 +821,11 @@ What is left of this document, in the order it is planned:
    third of a content render is cutting the parts out, and one copy per block
    was taken out of that. Section 18 of
    [`fragment-navigation.md`](../partial-html-updates/fragment-navigation.md).
-2. A kept shell on a page load: the document as the stored shell with the
-   page's fragment switched in, and no Angular on the server when both are
-   stored.
+2. ~~A kept shell on a page load.~~ Built on 2026-12-28 as the handler's
+   `assemble`: the document is the kept shell with the page's fragment
+   switched in, no Angular runs when both are kept, and the shell goes out
+   ahead of a page that waits. Section 19 of
+   [`fragment-navigation.md`](../partial-html-updates/fragment-navigation.md).
 3. Pieces at deeper levels: an outlet below the root that takes a fragment, a
    key and a lifetime per level, and a click that fetches only the levels that
    change.
