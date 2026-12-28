@@ -113,63 +113,84 @@
           ></iframe>
         }
       </dialog>
+
+      <!--
+        The pages inside this one. Each link keeps this page, so the server
+        renders the page it leads to alone, and the window stays where it is
+        (`scroll="manual"`: the app scrolls to the top on a navigation).
+
+        `speculate="hover"`: the three are always in view together, so a page
+        is fetched when its link is pointed at or focused, not when it is seen.
+
+        They are in the movie's block because their addresses have the movie's
+        id in them: what is outside the block is the route's skeleton, and that
+        is the same for every movie.
+      -->
+      <nav class="detail-tabs" aria-label="More about this movie">
+        <a
+          class="detail-tab"
+          routerLink="./"
+          scroll="manual"
+          routerLinkActive="detail-tab--active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: true }"
+          speculate="hover"
+          data-uf="tab-cast"
+        >
+          Cast
+        </a>
+        <a
+          class="detail-tab"
+          routerLink="reviews"
+          scroll="manual"
+          routerLinkActive="detail-tab--active"
+          ariaCurrentWhenActive="page"
+          speculate="hover"
+          data-uf="tab-reviews"
+        >
+          Reviews
+        </a>
+        <a
+          class="detail-tab"
+          routerLink="similar"
+          scroll="manual"
+          routerLinkActive="detail-tab--active"
+          ariaCurrentWhenActive="page"
+          speculate="hover"
+          data-uf="tab-similar"
+        >
+          More like this
+        </a>
+      </nav>
     } @else {
       <!-- Between two movies: the route is kept, and the browser loads the next one. -->
       <ui-detail-skeleton kind="movie" />
+      <ng-container [ngTemplateOutlet]="linksWhileLoading" />
     }
   } @placeholder {
     <ui-detail-skeleton kind="movie" />
+    <ng-container [ngTemplateOutlet]="linksWhileLoading" />
   }
 </article>
 <!--
-  The pages inside this one. Each link keeps this page, so the server renders
-  the page it leads to alone, and the window stays where it is
-  (`scroll="manual"`: the app scrolls to the top on a navigation).
-
-  `speculate="hover"`: the three are always in view together, so a page is
-  fetched when its link is pointed at or focused, not when it is seen.
+  The three links while the movie loads: their names, in their places, and no
+  address yet. Which one is shown is known from the URL.
+-->
+<ng-template #linksWhileLoading>
+  <div class="detail-tabs" aria-hidden="true">
+    <span class="detail-tab" [class.detail-tab--active]="inside() === ''">Cast</span>
+    <span class="detail-tab" [class.detail-tab--active]="inside() === 'reviews'">Reviews</span>
+    <span class="detail-tab" [class.detail-tab--active]="inside() === 'similar'">
+      More like this
+    </span>
+  </div>
+</ng-template>
+<!--
+  The page inside this one. Its place is at least as tall as the window: a page
+  in here that is shorter than the last one would make the document shorter,
+  and the browser would move the window up.
 -->
 <article class="detail-pages">
-  <nav class="detail-tabs" aria-label="More about this movie">
-    <a
-      class="detail-tab"
-      routerLink="./"
-      scroll="manual"
-      routerLinkActive="detail-tab--active"
-      ariaCurrentWhenActive="page"
-      [routerLinkActiveOptions]="{ exact: true }"
-      speculate="hover"
-      data-uf="tab-cast"
-    >
-      Cast
-    </a>
-    <a
-      class="detail-tab"
-      routerLink="reviews"
-      scroll="manual"
-      routerLinkActive="detail-tab--active"
-      ariaCurrentWhenActive="page"
-      speculate="hover"
-      data-uf="tab-reviews"
-    >
-      Reviews
-    </a>
-    <a
-      class="detail-tab"
-      routerLink="similar"
-      scroll="manual"
-      routerLinkActive="detail-tab--active"
-      ariaCurrentWhenActive="page"
-      speculate="hover"
-      data-uf="tab-similar"
-    >
-      More like this
-    </a>
-  </nav>
-  <!--
-  At least as tall as the window: a page in here that is shorter than the last
-  one would make the document shorter, and the browser would move the window up.
--->
   <div class="detail-inner">
     <platform-router-outlet />
   </div>

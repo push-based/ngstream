@@ -261,6 +261,10 @@ What it took:
   route. It is the cast route's now, and the movie's route loads the movie
   alone. An inner page reads the movie's id off the route above it, with
   `withRouterConfig({ paramsInheritanceStrategy: 'always' })`.
+- **The links to the inner pages are in the movie's `@defer` block.** Their
+  addresses have the movie's id in them, and what is outside a route's blocks is
+  its [skeleton](fetch-ahead.md), the same for every movie. The block's
+  placeholder shows the three names without addresses.
 - **The title is said again after each navigation.** The movie's page sets the
   title from its data. The router sets it anew with every navigation, also one
   that keeps the page, so the page listens for `NavigationEnd`.
