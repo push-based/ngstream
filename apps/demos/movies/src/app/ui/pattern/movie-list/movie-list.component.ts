@@ -1,15 +1,17 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { type SpeculateChoice, SpeculateLink } from '@push-based/ngstream-platform-router';
 import { StarRatingComponent } from '../star-rating/star-rating.component';
 import { ElementVisibilityDirective } from '../../../shared/cdk/element-visibility/element-visibility.directive';
 import { FastSvgComponent } from '@push-based/ngx-fast-svg';
 import { GridListComponent } from '../../component/grid-list/grid-list.component';
-import { Movie } from '../../../state/movie.state';
+import type { Movie } from '../../../data-access/api/movie-page';
 
 @Component({
   imports: [
     RouterLink,
+    SpeculateLink,
     StarRatingComponent,
     ElementVisibilityDirective,
     FastSvgComponent,
@@ -29,6 +31,7 @@ import { Movie } from '../../../state/movie.state';
           <a
             class="ui-grid-list-item"
             [routerLink]="['/detail/movie', movie.id]"
+            [speculate]="speculate()"
             [attr.data-uf]="'movie-' + idx"
           >
             <!--
@@ -87,6 +90,12 @@ export class MovieListComponent {
    * count towards LCP; lists further down the page pass `0`.
    */
   readonly withImgPriority = input(2);
+
+  /**
+   * When a poster's page is fetched ahead of a click on it: `visible`, `hover`
+   * or `never`. Empty leaves it to the movie route, which says `visible`.
+   */
+  readonly speculate = input<SpeculateChoice | ''>('');
 
   /** Fires when the end of the list becomes visible. */
   readonly paginate = output<void>();

@@ -1,22 +1,27 @@
 <article>
-  @defer (on immediate; hydrate when heading()) {
-    <h1 class="page-title" data-uf="header-main">{{ heading() }}</h1>
-  }
-  @defer (on immediate; hydrate when listReady()) {
-    @if (featured(); as movie) {
-      <ui-billboard [movie]="movie" [kicker]="featuredKicker()" />
+  @defer (on immediate; hydrate when ready()) {
+    @if (ready()) {
+      <h1 class="page-title" data-uf="header-main">{{ heading() }}</h1>
+      @if (featured(); as movie) {
+        <ui-billboard [movie]="movie" [kicker]="featuredKicker()" />
+      }
+      <!--
+        With a billboard, its backdrop is the LCP image and gets the priority
+        fetch. The posters below it lazy-load so they don't compete with it.
+      -->
+      <ui-movie-list
+        (paginate)="list.loadNext()"
+        [movies]="gridMovies()"
+        [withImgPriority]="featured() ? 0 : 2"
+      />
+      @if (list.loadingMore()) {
+        <ui-movie-list-skeleton more [count]="6" />
+      }
+    } @else {
+      <!-- Between two lists: the route is kept, and the browser loads the next one. -->
+      <ct-movies-list-skeleton [billboard]="withBillboard()" />
     }
-    <!--
-      With a billboard, its backdrop is the LCP image and gets the priority
-      fetch. The posters below it lazy-load so they don't compete with it.
-    -->
-    <ui-movie-list
-      (paginate)="paginate()"
-      [movies]="gridMovies()"
-      [withImgPriority]="featured() ? 0 : 2"
-    />
-    @if (loading()) {
-      <div class="loader"></div>
-    }
+  } @placeholder {
+    <ct-movies-list-skeleton [billboard]="withBillboard()" />
   }
 </article>

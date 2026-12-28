@@ -1,6 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SpeculateLink } from '@push-based/ngstream-platform-router';
 import { TMDBMovieModel } from '../../../data-access/api/model/movie.model';
 import { BACKDROP_SIZES, BACKDROP_SRCSET } from '../../../data-access/images/image-sizes';
 import { formatRating, formatYear } from '../../../shared/cdk/format/format';
@@ -14,7 +15,7 @@ import { formatRating, formatYear } from '../../../shared/cdk/format/format';
  * priority, which keeps it from delaying LCP.
  */
 @Component({
-  imports: [NgOptimizedImage, RouterLink],
+  imports: [NgOptimizedImage, RouterLink, SpeculateLink],
   selector: 'ui-billboard',
   template: `
     @if (imagePath(); as path) {
@@ -52,6 +53,7 @@ import { formatRating, formatYear } from '../../../shared/cdk/format/format';
         class="billboard-cta"
         data-uf="billboard-cta"
         [routerLink]="['/detail/movie', movie().id]"
+        speculate
         [attr.aria-label]="'More info about ' + movie().title"
       >
         More info

@@ -1,0 +1,158 @@
+@use '../../component/skeleton/skeleton';
+@use '../../token/mixins/photo-surface';
+@use '../../token/mixins/media';
+
+:host {
+  @include skeleton.colors;
+  display: block;
+}
+
+// The back button's place: 40px high, 1.6rem below it.
+.back {
+  @include skeleton.bone(20px);
+  width: 8.4rem;
+  height: 40px;
+  margin-bottom: 1.6rem;
+}
+
+// The measures of `detail-hero.component.scss`, so the real hero takes this
+// one's place without anything below it moving.
+.hero {
+  @include photo-surface.dark-surface;
+  @include skeleton.colors;
+  --hero-poster-width: clamp(16rem, 22vw, 28rem);
+
+  display: grid;
+  grid-template-columns: var(--hero-poster-width) minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto;
+  grid-template-areas:
+    'poster .'
+    'poster heading'
+    'poster extra';
+  column-gap: 4rem;
+  margin-bottom: 4rem;
+  padding: 4rem;
+  overflow: hidden;
+  border-radius: 1.6rem;
+  background-image: radial-gradient(
+    120% 100% at 0% 0%,
+    rgba(var(--palette-primary-main-rgb), 0.35),
+    transparent 70%
+  );
+
+  @include media.isSmall {
+    --hero-poster-width: 11rem;
+
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      '. .'
+      'poster heading'
+      'extra extra';
+    column-gap: 1.6rem;
+    margin-bottom: 3rem;
+    padding: 2rem;
+  }
+}
+
+.hero--photo {
+  min-height: clamp(40rem, 36vw, 56rem);
+
+  @include media.isSmall {
+    min-height: 0;
+    padding-top: 14rem;
+  }
+}
+
+.poster {
+  @include skeleton.bone(1.2rem);
+  grid-area: poster;
+  align-self: end;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+
+  @include media.isSmall {
+    border-radius: 0.8rem;
+  }
+}
+
+.heading {
+  grid-area: heading;
+  align-self: end;
+  max-width: 72rem;
+}
+
+.title {
+  @include skeleton.bone(0.8rem);
+  width: min(100%, 42rem);
+  height: clamp(2.8rem, 4.2vw, 5.6rem);
+}
+
+.tagline {
+  @include skeleton.bone;
+  width: min(80%, 34rem);
+  height: 1.8rem;
+  margin-top: 1.4rem;
+}
+
+.meta {
+  @include skeleton.bone;
+  width: min(60%, 24rem);
+  height: 1.6rem;
+  margin-top: 1.6rem;
+}
+
+.extra {
+  grid-area: extra;
+  max-width: 72rem;
+}
+
+.chips,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.chips {
+  gap: 0.8rem;
+  margin-top: 2rem;
+
+  span {
+    @include skeleton.bone(999px);
+    width: 9rem;
+    height: 32px;
+  }
+}
+
+.actions {
+  gap: 1.2rem;
+  margin-top: 2.4rem;
+
+  span {
+    @include skeleton.bone(0.8rem);
+    width: 11.5rem;
+    height: 44px;
+  }
+}
+
+.section {
+  max-width: 120rem;
+  margin: 0 0 4rem;
+}
+
+.section-title {
+  @include skeleton.bone;
+  width: 12rem;
+  height: 2.2rem;
+  margin-bottom: 1.6rem;
+}
+
+.line {
+  @include skeleton.bone;
+  width: min(100%, 72ch);
+  height: 1.5rem;
+  margin-top: 1rem;
+
+  &--short {
+    width: min(60%, 44ch);
+  }
+}

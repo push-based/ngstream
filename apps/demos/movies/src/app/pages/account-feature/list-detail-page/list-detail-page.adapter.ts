@@ -14,7 +14,7 @@ import { addImageTag } from '../../../shared/cdk/image/image-tag.transform';
 import { addVideoTag } from '../../../shared/cdk/video/video-tag.transform';
 import { addLinkTag } from '../../../shared/cdk/link/a-tag.transform';
 import { TMDBMovieCastModel } from '../../../data-access/api/model/movie-credits.model';
-import { Movie } from '../../../state/movie.state';
+import { Movie } from '../../../data-access/api/movie-page';
 import { TMDBMovieDetailsModel } from '../../../data-access/api/model/movie-details.model';
 import { LinkTag } from '../../../shared/cdk/link/a-tag.interface';
 import { VideoTag } from '../../../shared/cdk/video/video.interface';

@@ -1,6 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SpeculateLink } from '@push-based/ngstream-platform-router';
 import { TMDBMovieCastModel } from '../../../data-access/api/model/movie-credits.model';
 import { ImageTag } from '../../../shared/cdk/image/image-tag.interface';
 
@@ -15,7 +16,7 @@ export type CastMember = TMDBMovieCastModel & ImageTag;
  * link to link), so it needs no scroll buttons or scroll arithmetic.
  */
 @Component({
-  imports: [NgOptimizedImage, RouterLink],
+  imports: [NgOptimizedImage, RouterLink, SpeculateLink],
   selector: 'ui-cast-list',
   template: `
     <ul class="cast-list">
@@ -24,6 +25,7 @@ export type CastMember = TMDBMovieCastModel & ImageTag;
           <a
             class="cast-member"
             [routerLink]="['/detail/person/', member.id]"
+            speculate
             [attr.data-uf]="'cast-' + idx"
           >
             <span class="cast-photo">

@@ -1,13 +1,34 @@
 import { Routes } from '@angular/router';
+import { routeSkeleton, speculate } from '@push-based/ngstream-platform-router';
+import { movieDetailResources } from './pages/movie-detail-page/movie-detail-page.resources';
+import { movieListResources } from './pages/movie-list-page/movie-list-page.resources';
+import { personDetailResources } from './pages/person-detail-page/person-detail-page.resources';
+
+/**
+ * The three main pages load their data as their route's `resources`: see the
+ * `*.resources.ts` file next to each. Every resource is `nonBlocking()`, so a
+ * route can say two more things in its `data`:
+ *
+ *  - `routeSkeleton()`: what the page shows while its data loads is the same
+ *    for every URL of the route, so the browser fetches it once and shows it
+ *    the moment a link is clicked;
+ *  - `speculate('visible')`: a link with the `speculate` attribute has its page
+ *    rendered on the server while the link is in view.
+ */
 
 export const ROUTES: Routes = [
   {
     path: 'list/:type/:identifier',
     loadComponent: () => import('./pages/movie-list-page/movie-list-page.component'),
+    resources: movieListResources,
+    // A search has no billboard, so the skeleton is another one for `type=search`.
+    data: { ...routeSkeleton({ vary: ['type'] }), ...speculate('visible') },
   },
   {
     path: 'detail/movie/:identifier',
     loadComponent: () => import('./pages/movie-detail-page/movie-detail-page.component'),
+    resources: movieDetailResources,
+    data: { ...routeSkeleton(), ...speculate('visible') },
   },
   {
     path: 'detail/list/:identifier',
@@ -17,6 +38,9 @@ export const ROUTES: Routes = [
   {
     path: 'detail/person/:identifier',
     loadComponent: () => import('./pages/person-detail-page/person-detail-page.component'),
+    resources: personDetailResources,
+    // The chosen order of the filmography is shown outside the page's blocks.
+    data: { ...routeSkeleton({ vary: ['sort_by'] }), ...speculate('visible') },
   },
   {
     path: 'account',

@@ -1,0 +1,43 @@
+// Placeholders in the shape of what is loading: grey "bones" with one band of
+// light passing over all of them.
+//
+// The band is a gradient fixed to the viewport, so every bone on the page
+// shows its own slice of the same sweep instead of blinking on its own.
+
+/// A bone. Give it a size where it is used.
+@mixin bone($radius: 0.6rem) {
+  display: block;
+  border-radius: $radius;
+  background-color: var(--skeleton-base);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    var(--skeleton-shine) 50%,
+    transparent 70%
+  );
+  background-attachment: fixed;
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-sweep 1.6s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    background-image: none;
+    animation: none;
+  }
+}
+
+/// The colours, from the text colour of wherever the skeleton sits: a dark
+/// tint on the light theme, a light one on the dark theme and on photo panels.
+@mixin colors {
+  --skeleton-base: color-mix(in srgb, var(--palette-text-primary) 9%, transparent);
+  --skeleton-shine: color-mix(in srgb, var(--palette-text-primary) 16%, transparent);
+}
+
+@keyframes skeleton-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
