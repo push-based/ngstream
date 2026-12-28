@@ -1,5 +1,6 @@
 import { type EnvironmentProviders, InjectionToken, makeEnvironmentProviders } from '@angular/core';
 import type { RenderOnChoice } from './render-on';
+import type { SpeculateChoice } from './speculate';
 
 export interface PlatformRouterOptions {
   /**
@@ -8,6 +9,25 @@ export interface PlatformRouterOptions {
    * `server`, a fragment for every navigation.
    */
   renderOn?: RenderOnChoice;
+  /**
+   * When the links with the `speculate` attribute have their page fetched
+   * ahead of a click, when neither the link nor its route says: `visible`,
+   * `hover` or `never`, for the route's skeleton and for the page each or for
+   * both. Default: `visible`.
+   */
+  speculate?: SpeculateChoice;
+  /**
+   * How many pages are rendered ahead at once. A link that asks while that
+   * many are on their way waits for one of them to finish. A skeleton does not
+   * count: there is one for a route. Default: 4.
+   */
+  speculateAtOnce?: number;
+  /**
+   * How many pages that were rendered ahead are kept. With one more, the
+   * oldest that no link in view wants goes; when every one is still wanted,
+   * the next link goes without. Default: 20.
+   */
+  speculateKept?: number;
 }
 
 /** What `providePlatformRouter()` was given; nothing, without it. */

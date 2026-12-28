@@ -1,15 +1,34 @@
 export {
   type AdoptedFragment,
   PLATFORM_ROUTER,
-  FRAGMENT_LOADER,
   PlatformRouter,
   RESOURCES_LOADER,
-  type FragmentLoader,
   type NavigationReport,
   type ResourcesLoader,
-  fetchFragment,
   fetchResources,
 } from './platform-router';
+export {
+  FRAGMENT_LOADER,
+  FRAGMENT_PARTS_LOADER,
+  type FragmentLoader,
+  type FragmentPartsLoader,
+  fetchFragment,
+  fetchFragmentParts,
+} from './fragment-loader';
+export {
+  type PrerenderOptions,
+  type Prerendering,
+  SPECULATION,
+  Speculation,
+  type SpeculationState,
+} from './speculation';
+export {
+  type SpeculateChoice,
+  type SpeculateParts,
+  type SpeculateWhen,
+  speculate,
+} from './speculate';
+export { SpeculateLink } from './speculate-link';
 export { fetchFragmentFromPage, fragmentOfPage } from './page-fragment';
 export { PlatformRouterOutlet } from './platform-router-outlet';
 export { type PlatformRoutesOptions, platformRoutes } from './platform-routes';
@@ -29,8 +48,11 @@ export {
   FRAGMENT_BUILD_HEADER,
   FRAGMENT_ONLY_HEADER,
   FRAGMENT_PREFIX,
+  FRAGMENT_SKELETON_HEADER,
   FRAGMENT_STREAM_TYPE,
   type FragmentChunk,
+  type FragmentContent,
+  type FragmentPart,
   type FragmentPayload,
   type FragmentRequest,
   type ResourcesPayload,
@@ -38,3 +60,4 @@ export {
   fragmentUrl,
 } from '../shared/protocol';
 export { type TransferResourcesOptions, transferResources } from '../shared/transfer-resources';
+export { type RouteSkeletonOptions, routeSkeleton, skeletonKey } from '../shared/skeleton';

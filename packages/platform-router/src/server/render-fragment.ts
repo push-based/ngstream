@@ -12,7 +12,7 @@ import {
 import { createApplication } from '@angular/platform-browser';
 import { INITIAL_CONFIG, platformServer, ɵSERVER_CONTEXT } from '@angular/platform-server';
 import { ActivatedRoute, ChildrenOutletContexts, PRIMARY_OUTLET, Router } from '@angular/router';
-import { SERVER_REQUEST_TRACKER } from '@push-based/ngstream-core';
+import { SERVER_REQUEST_TRACKER, STREAM_HYDRATION_CLIENT } from '@push-based/ngstream-core';
 import {
   ChunkRenderer,
   MANUAL_DEFER_BLOCKS,
@@ -25,10 +25,14 @@ import { INPUT_BINDER } from '../shared/input-binding';
 import {
   FRAGMENT_BUILD,
   type FragmentChunk,
+  type FragmentContent,
+  type FragmentPart,
   type FragmentPayload,
+  NGH,
   type ResourcesPayload,
   type TransferredResources,
 } from '../shared/protocol';
+import { fingerprint, skeletonKeyOf } from '../shared/skeleton';
 import { RESOURCE_TRANSFER, SENT_RESOURCES } from '../shared/transfer-resources';
 
 /**
@@ -68,6 +72,21 @@ export interface RenderFragmentOptions {
    * `fragmentResponse()` do the same for a handler of your own.
    */
   stream?: boolean;
+  /**
+   * One half of the fragment, for a route with `routeSkeleton()`, in an
+   * application with `provideStreamHydration()`; null is what resolves for
+   * any other.
+   *
+   *  - `skeleton`: the routed component as it is before any request has been
+   *    answered. The render holds its requests back, and they are never made:
+   *    it costs the API nothing, and is the same for every URL of the route.
+   *  - `content`: the parts that follow that skeleton for this URL, as
+   *    `chunks`. The requests are held back until the skeleton has been
+   *    taken, so the parts fit it whatever the API's pace.
+   *
+   * `stream` says nothing for either.
+   */
+  part?: FragmentPart;
 }
 
 /** Angular's server renderer marks the stylesheets it adds for components with this attribute. */
@@ -97,13 +116,29 @@ const COMPONENT_STYLES = 'style[ng-app-id], link[rel="stylesheet"][ng-app-id]';
  * navigation until a root component has been bootstrapped, and here there is
  * none.
  */
+export function renderFragment(
+  options: RenderFragmentOptions & { part: 'content' },
+): Promise<FragmentContent | null>;
+export function renderFragment(
+  options: RenderFragmentOptions & { part?: 'skeleton' },
+): Promise<FragmentPayload | null>;
+export function renderFragment(
+  options: RenderFragmentOptions,
+): Promise<FragmentPayload | FragmentContent | null>;
 export async function renderFragment(
   options: RenderFragmentOptions,
-): Promise<FragmentPayload | null> {
+): Promise<FragmentPayload | FragmentContent | null> {
+  const part = options.part;
   // What `provideStreamHydration()` goes by: with a tracker on the platform it
   // takes HTTP requests and pending tasks out of `whenStable()`, and they are
   // followed here. An application without it never reports to the tracker.
-  const tracker = options.stream === true ? new RequestTracker() : null;
+  const tracker = options.stream === true || part !== undefined ? new RequestTracker() : null;
+  if (part !== undefined) {
+    // Neither half may depend on how fast the API is: the skeleton is what the
+    // page shows with no request answered, and the content is what comes after
+    // exactly that.
+    tracker?.hold();
+  }
   const platformRef = platformServer([
     { provide: INITIAL_CONFIG, useValue: { document: EMPTY_DOCUMENT, url: options.url } },
     { provide: ɵSERVER_CONTEXT, useValue: 'fragment' },
@@ -132,7 +167,16 @@ export async function renderFragment(
     giveUp = resolve;
   });
   const timer = setTimeout(
-    () => giveUp(new Error('[platform-router] the render did not finish in time')),
+    () =>
+      giveUp(
+        new Error(
+          tracker?.held() != null
+            ? `[platform-router] the ${part} of ${options.url} did not render in time: its ` +
+                'navigation waits for a request, and a route with routeSkeleton() must not ' +
+                '(a guard, a resolver, or a resource without nonBlocking())'
+            : '[platform-router] the render did not finish in time',
+        ),
+      ),
     options.timeoutMs ?? 10_000,
   );
   // Whoever was reading may never read again, so this does not wait for them.
@@ -145,7 +189,7 @@ export async function renderFragment(
   // Nobody is waiting for it once the first part has been returned.
   gaveUp.catch(() => undefined);
 
-  const render = async (): Promise<FragmentPayload | null> => {
+  const render = async (): Promise<FragmentPayload | FragmentContent | null> => {
     const appRef = await createApplication(
       // `hydrate when` blocks are rendered from here, between change detection
       // passes; see `ServerDeferBlocks` for why Angular cannot be left to.
@@ -168,6 +212,15 @@ export async function renderFragment(
     const route = context?.route ?? null;
     const component = route?.component ?? null;
     if (context === null || route === null || component === null) {
+      return null;
+    }
+    // Which skeleton this is, for a render of one half: none without the
+    // route's word for it, and none where requests cannot be held back.
+    const skeleton =
+      part === undefined || !injector.get(STREAM_HYDRATION_CLIENT).isProvided
+        ? null
+        : skeletonKeyOf(router.routerState.snapshot.root);
+    if (part !== undefined && skeleton === null) {
       return null;
     }
 
@@ -214,6 +267,34 @@ export async function renderFragment(
       events: [...new Set([...replay.regular, ...replay.capture])],
       styles: styles(),
     };
+    if (skeleton !== null && tracker !== null) {
+      const mark = fingerprint(
+        fragment.markup,
+        JSON.stringify(fragment.state[NGH.dataKey] ?? null),
+        JSON.stringify(fragment.state[NGH.deferKey] ?? null),
+      );
+      if (part === 'skeleton') {
+        // Its requests are still held, and go with the application.
+        return { ...fragment, skeleton, mark };
+      }
+
+      const content: FragmentContent = {
+        url: fragment.url,
+        ...(fragment.build === undefined ? {} : { build: fragment.build }),
+        mark,
+        pending: [],
+      };
+      if (!tracker.idle) {
+        const chunks = new ChunkRenderer(appRef, doc);
+        content.pending = chunks.begin(tracker.pending()).p;
+        content.chunks = readOnce(
+          renderChunks(appRef, tracker, deferBlocks, chunks, styles, new Set(fragment.styles)),
+        );
+        // The skeleton has been taken: from here on it is a fragment in parts.
+        tracker.release();
+      }
+      return content;
+    }
     if (tracker === null || tracker.idle) {
       return fragment;
     }
@@ -311,7 +392,10 @@ export async function renderFragment(
 }
 
 /** What `loadRouteResources` is told: what `renderFragment` is, without what is only for a render. */
-export type LoadRouteResourcesOptions = Omit<RenderFragmentOptions, 'resources' | 'stream'>;
+export type LoadRouteResourcesOptions = Omit<
+  RenderFragmentOptions,
+  'resources' | 'stream' | 'part'
+>;
 
 /**
  * Runs the router to `url` and answers with what the resources of the routes

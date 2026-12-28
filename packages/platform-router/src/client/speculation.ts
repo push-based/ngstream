@@ -1,0 +1,936 @@
+import { isPlatformBrowser } from '@angular/common';
+import {
+  EnvironmentInjector,
+  InjectionToken,
+  PLATFORM_ID,
+  type Signal,
+  TransferState,
+  inject,
+  makeStateKey,
+  runInInjectionContext,
+  signal,
+} from '@angular/core';
+import {
+  type ActivatedRouteSnapshot,
+  NavigationEnd,
+  PRIMARY_OUTLET,
+  type Route,
+  Router,
+  type Routes,
+  type UrlTree,
+} from '@angular/router';
+import { EVERY_REQUEST } from '@push-based/ngstream-core';
+import {
+  FRAGMENT_BUILD,
+  type FragmentChunk,
+  type FragmentContent,
+  type FragmentPayload,
+  type FragmentRequest,
+  NGH,
+} from '../shared/protocol';
+import { skeletonKey, skeletonKeyOf } from '../shared/skeleton';
+import { FRAGMENT_LOADER, FRAGMENT_PARTS_LOADER } from './fragment-loader';
+import { PLATFORM_ROUTER_OPTIONS } from './provide-platform-router';
+import { renderOnOf } from './render-on';
+import { type MatchedRoutes, matchRoutes } from './route-match';
+import {
+  type SpeculateChoice,
+  type SpeculateResolved,
+  resolveSpeculate,
+  speculateOf,
+} from './speculate';
+
+const NGH_DATA_KEY = makeStateKey<unknown[]>(NGH.dataKey);
+
+/** How long a skeleton the server did not give is left alone before it is asked for again, in milliseconds. */
+const ASK_AGAIN_AFTER = 60_000;
+
+/** What can be fetched ahead for a URL. */
+export interface PrerenderOptions {
+  /** The skeleton of the URL's route, if it has one and it is not here yet. Default: `true`. */
+  skeleton?: boolean;
+  /** The page for the URL. Default: `true`. */
+  content?: boolean;
+  /** How long that page may be shown for a click, in seconds. Default: what the route says, or 30. */
+  maxAge?: number;
+}
+
+/** A page that is being fetched ahead, for whoever asked. */
+export interface Prerendering {
+  /**
+   * Says that the page is not wanted any more by whoever asked: the link went
+   * out of view, say. A page that is still on its way, and that nobody else
+   * wants, is given up, and the server stops rendering it. One that has
+   * arrived is kept for as long as it is good.
+   */
+  cancel(): void;
+}
+
+const NOTHING: Prerendering = { cancel: () => undefined };
+
+/** What is held for clicks to come: for a panel that shows it, and for tests. */
+export interface SpeculationState {
+  /** The skeletons that are here, each by its name: the route's paths, and what it varies by. */
+  skeletons: string[];
+  /**
+   * The pages that were rendered ahead, by URL. `waiting`: the server has not
+   * answered. `arriving`: its parts are coming in. `ready`: all of it is here.
+   */
+  pages: Array<{ url: string; state: 'waiting' | 'arriving' | 'ready' }>;
+}
+
+/** What `PlatformRouter` gets for a navigation, in place of a fetch. */
+export interface TakenFragment {
+  /** The fragment: at once when a skeleton is here, when it arrives otherwise. */
+  payload: FragmentPayload | Promise<FragmentPayload | null>;
+  /**
+   * Gives the fragment up for this navigation. The request behind it is
+   * aborted with it while that is still open; what has arrived in full is
+   * kept for the next click.
+   */
+  fetching: AbortController;
+  /**
+   * What was here before the click. `skeleton`: the route's skeleton, and the
+   * page was asked for with the click. `content`: the page too, or at least a
+   * request for it.
+   */
+  speculated: 'skeleton' | 'content';
+}
+
+type ContentHead = Omit<FragmentContent, 'chunks'>;
+type FragmentHead = Omit<FragmentPayload, 'chunks'>;
+
+interface Skeleton {
+  /** Null while it is being fetched, and when the server gave none. */
+  payload: FragmentHead | null;
+  loading: boolean;
+  /** When it may be asked for again, for one the server did not give. */
+  askAgainAt: number;
+}
+
+interface Page {
+  url: string;
+  /** The parts that go into a skeleton, or a fragment of its own. */
+  kind: 'content' | 'fragment';
+  /** What the server says first, when it has. */
+  head: Promise<ContentHead | FragmentHead | null>;
+  /** The same once it is here: null when the server had no answer. */
+  first: ContentHead | FragmentHead | null | undefined;
+  /** Whether parts follow `first`. */
+  inParts: boolean;
+  chunks: Replay<FragmentChunk>;
+  fetching: AbortController;
+  /** How long it is good for once it has arrived, in milliseconds. */
+  maxAge: number;
+  /** When it stops being good, in milliseconds since the epoch. */
+  until: number;
+  /** How many links want it. */
+  holders: number;
+  /** Whether a navigation has used it. */
+  taken: boolean;
+  /** Whether all of it is here. */
+  complete: boolean;
+  /** Whether it was given up, or broke off. */
+  dead: boolean;
+  /** While it waits for its turn: starts it at once. */
+  hurry: (() => void) | null;
+}
+
+/**
+ * What arrived of a stream, for any number of readers: each gets all of it
+ * from the start, and waits where the stream is.
+ */
+class Replay<T> {
+  private readonly items: T[] = [];
+  private ended = false;
+  private waiting: Array<() => void> = [];
+
+  push(item: T): void {
+    this.items.push(item);
+    this.wake();
+  }
+
+  end(): void {
+    this.ended = true;
+    this.wake();
+  }
+
+  async *read(): AsyncGenerator<T, void, void> {
+    for (let next = 0; ;) {
+      if (next < this.items.length) {
+        yield this.items[next++] as T;
+      } else if (this.ended) {
+        return;
+      } else {
+        await new Promise<void>((resolve) => this.waiting.push(resolve));
+      }
+    }
+  }
+
+  private wake(): void {
+    const waiting = this.waiting;
+    this.waiting = [];
+    for (const resolve of waiting) {
+      resolve();
+    }
+  }
+}
+
+/**
+ * Fetches pages ahead of the click that asks for them, and keeps them until
+ * it comes: what `SPECULATION` gives.
+ *
+ * Two things are kept apart, since they are worth different amounts.
+ *
+ *  - A route's **skeleton**: what its page shows while its data loads, for a
+ *    route with `routeSkeleton()`. It is the same for every URL of the route,
+ *    so one request brings it for all of them, and it is kept for as long as
+ *    the tab is open.
+ *  - A **page**, for one URL: the parts that go into the skeleton, or, for a
+ *    route without one, the whole fragment. It is as old as its data, so it
+ *    is kept for a short while only (`maxAge`).
+ *
+ * A navigation asks here first (`take`). With the skeleton it does not wait
+ * for the server at all: the router shows the skeleton at once, and the page's
+ * parts are streamed into it, from what was fetched ahead or from a request
+ * made with the click. Without anything it goes the usual way.
+ *
+ * Links ask through the `speculate` attribute (`SpeculateLink`), and code can
+ * with `prerender()`. Nothing is fetched for a visitor who asked to save data
+ * or is on a 2G connection, in an application that does not hydrate, or on
+ * the server.
+ *
+ * It carries no decorator: it is reached through `SPECULATION`, a
+ * root-provided token.
+ */
+export class Speculation {
+  private readonly router = inject(Router);
+  private readonly injector = inject(EnvironmentInjector);
+  private readonly transferState = inject(TransferState);
+  private readonly load = inject(FRAGMENT_LOADER);
+  private readonly parts = inject(FRAGMENT_PARTS_LOADER);
+  private readonly options = inject(PLATFORM_ROUTER_OPTIONS);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
+  private readonly skeletons = new Map<string, Skeleton>();
+  /** By URL. In the order they were asked for: the first is the oldest. */
+  private readonly pages = new Map<string, Page>();
+  /** How many pages the server is rendering ahead right now, and who waits for a turn. */
+  private running = 0;
+  private readonly queue: Array<() => void> = [];
+  /** The routes a `loadChildren` brought when it was called from here. */
+  private readonly lazyRoutes = new WeakMap<Route, Routes>();
+  /** The lazy routes whose code has been asked for from here. */
+  private readonly codeAsked = new WeakSet<Route>();
+
+  /** What was not fetched because the page that was up would have been kept: asked again on the next one. */
+  private readonly afterNavigation = new Set<() => void>();
+
+  private readonly state = signal<SpeculationState>({ skeletons: [], pages: [] });
+  /** What is held right now. */
+  readonly held: Signal<SpeculationState> = this.state.asReadonly();
+
+  constructor() {
+    if (this.isBrowser) {
+      this.router.events.subscribe((event) => {
+        if (event instanceof NavigationEnd && this.afterNavigation.size > 0) {
+          const again = [...this.afterNavigation];
+          this.afterNavigation.clear();
+          for (const attempt of again) {
+            attempt();
+          }
+        }
+      });
+    }
+  }
+
+  /**
+   * Fetches what the page at `url` needs, ahead of a navigation to it: the
+   * skeleton of its route, when it has one and it is not here yet, and the
+   * page itself. Also asks for the code of the lazy routes on the way, as a
+   * preloading strategy would.
+   *
+   * Guards do not run for it. They do for the navigation, and a page that was
+   * fetched ahead is then used only if the router ends up where it was
+   * rendered for.
+   */
+  prerender(url: string | UrlTree, options: PrerenderOptions = {}): Prerendering {
+    const tree = typeof url === 'string' ? this.router.parseUrl(url) : url;
+    return this.begin(tree, (matched) => ({
+      skeleton: options.skeleton !== false,
+      content: options.content !== false,
+      maxAge: options.maxAge ?? this.choiceFor(matched, undefined).maxAge,
+    }));
+  }
+
+  /**
+   * The same for a link that was seen or pointed at: what is fetched is what
+   * the link, its route and the app say for that moment, asked in that order.
+   */
+  prerenderFor(
+    tree: UrlTree,
+    own: SpeculateChoice | '' | null | undefined,
+    moment: 'visible' | 'hover',
+  ): Prerendering {
+    return this.begin(tree, (matched) => {
+      const choice = this.choiceFor(matched, own);
+      // What is due when a link is seen is due when it is pointed at, too.
+      const due = (when: SpeculateResolved['skeleton']): boolean =>
+        when === moment || (moment === 'hover' && when === 'visible');
+      return {
+        skeleton: due(choice.skeleton),
+        content: due(choice.content),
+        maxAge: choice.maxAge,
+      };
+    });
+  }
+
+  /**
+   * Drops what was rendered ahead: for one URL, or all of it. For when the
+   * data behind it has changed, as after something the visitor saved.
+   * Skeletons stay: they have no data in them.
+   */
+  forget(url?: string | UrlTree): void {
+    const one =
+      url === undefined ? null : typeof url === 'string' ? url : this.router.serializeUrl(url);
+    for (const page of this.pages.values()) {
+      if (one === null || page.url === one) {
+        this.drop(page);
+      }
+    }
+  }
+
+  /**
+   * For `PlatformRouter`: what is here for the navigation to `url`, whose
+   * routes are `root`. `request` is what a fetch for it would send.
+   *
+   * With the route's skeleton here, a fragment is made of it there and then:
+   * the skeleton as its markup, holding every request back until the server
+   * has said which ones it makes, and as its parts the ones that were fetched
+   * ahead for the URL, or those of a request that starts now. Without a
+   * skeleton, the fragment that was fetched ahead for the URL. Null when there
+   * is neither.
+   */
+  take(url: string, root: ActivatedRouteSnapshot, request?: FragmentRequest): TakenFragment | null {
+    if (!this.isBrowser) {
+      return null;
+    }
+    const key = skeletonKeyOf(root);
+    const held = this.fresh(url);
+    const skeleton = key === null ? null : (this.skeletons.get(key)?.payload ?? null);
+
+    if (key !== null && skeleton !== null) {
+      let page = held?.kind === 'content' ? held : null;
+      const first = page?.first as ContentHead | null | undefined;
+      if (first !== undefined && first !== null) {
+        if (first.mark !== skeleton.mark) {
+          this.doesNotFit(key, url);
+          return null;
+        }
+        if (!sameUrl(first.url, url)) {
+          // The server's router went elsewhere; the navigation finds out its own way.
+          return null;
+        }
+      }
+      const ahead = page !== null;
+      page ??= this.start(url, 'content', this.maxAgeOf(root), request, true);
+      page.taken = true;
+      // A click does not wait for the pages in front of it.
+      page.hurry?.();
+      return {
+        payload: this.compose(key, skeleton, page, url),
+        fetching: this.taking(page),
+        speculated: ahead ? 'content' : 'skeleton',
+      };
+    }
+
+    if (held?.kind === 'fragment') {
+      held.taken = true;
+      held.hurry?.();
+      return {
+        payload: held.head.then((first) =>
+          first === null
+            ? null
+            : {
+                ...(structuredClone(first) as FragmentHead),
+                ...(held.inParts ? { chunks: copies(held.chunks.read()) } : {}),
+              },
+        ),
+        fetching: this.taking(held),
+        speculated: 'content',
+      };
+    }
+    return null;
+  }
+
+  /**
+   * What one navigation gives a page up with. Each gets its own: a page that
+   * is all here is used again, and the navigation before it has long given
+   * its own up, when its component was destroyed.
+   */
+  private taking(page: Page): AbortController {
+    const taking = new AbortController();
+    taking.signal.addEventListener(
+      'abort',
+      () => {
+        if (!page.complete) {
+          page.fetching.abort();
+        }
+      },
+      { once: true },
+    );
+    return taking;
+  }
+
+  /** A fragment out of a skeleton and the parts for one URL. */
+  private compose(key: string, skeleton: FragmentHead, page: Page, url: string): FragmentPayload {
+    const first = page.first as ContentHead | null | undefined;
+    const known = first !== undefined && first !== null;
+    const follow = async function* (this: Speculation): AsyncGenerator<FragmentChunk, void, void> {
+      const head = (await page.head) as ContentHead | null;
+      if (head === null) {
+        // No parts will come. The stream ends without a last one, and the
+        // browser makes the page's requests itself.
+        return;
+      }
+      if (head.mark !== skeleton.mark) {
+        this.doesNotFit(key, url);
+        return;
+      }
+      if (!sameUrl(head.url, url)) {
+        // A guard or a redirect that only the server knows of.
+        void this.router.navigateByUrl(head.url, { replaceUrl: true });
+        return;
+      }
+      if (!known) {
+        // What the skeleton could not say: which requests the server makes.
+        yield { chunk: { b: [], s: {}, p: [...head.pending] }, markup: {} };
+      }
+      yield* copies(page.chunks.read());
+    }.bind(this);
+
+    return {
+      ...(structuredClone(skeleton) as FragmentHead),
+      url,
+      pending: known ? [...first.pending] : [EVERY_REQUEST],
+      chunks: follow(),
+    };
+  }
+
+  /** The skeleton is not the one the page's parts were rendered after: it is not used again. */
+  private doesNotFit(key: string, url: string): void {
+    const skeleton = this.skeletons.get(key);
+    if (skeleton?.payload != null) {
+      console.warn(
+        `[platform-router] the skeleton of ${key} does not fit ${url}, so the browser renders ` +
+          "that page's blocks. Something outside the route's @defer blocks differs by URL: " +
+          'name the parameter it goes by in routeSkeleton({ vary }).',
+      );
+      skeleton.payload = null;
+      skeleton.askAgainAt = Number.POSITIVE_INFINITY;
+      this.changed();
+    }
+  }
+
+  private begin(
+    tree: UrlTree,
+    decide: (matched: MatchedRoutes) => { skeleton: boolean; content: boolean; maxAge: number },
+  ): Prerendering {
+    if (!this.allowed()) {
+      return NOTHING;
+    }
+    const url = this.router.serializeUrl(tree);
+    let cancelled = false;
+    let page: Page | null = null;
+
+    const attempt = (): void => {
+      void this.match(tree).then((matched) => {
+        if (cancelled || matched === null || this.rendersInBrowser(matched)) {
+          return;
+        }
+        if (this.keepsPage(matched)) {
+          // The router would keep the page that is up now, and the browser
+          // renders that. From the next page on it may be another matter.
+          this.afterNavigation.add(attempt);
+          return;
+        }
+        fetchFor(matched);
+      });
+    };
+    const fetchFor = (matched: MatchedRoutes): void => {
+      const what = decide(matched);
+      if (!what.skeleton && !what.content) {
+        return;
+      }
+      this.loadCode(matched.routes);
+
+      const key = matched.complete
+        ? skeletonKey(matched.routes, matched.params, tree.queryParams)
+        : null;
+      const skeleton = key === null ? null : this.fetchSkeleton(key, url);
+      if (!what.content || sameUrl(url, this.router.url)) {
+        return;
+      }
+      // The parts alone are of no use without a skeleton to put them in.
+      const withSkeleton = skeleton !== null && (skeleton.loading || skeleton.payload !== null);
+      const kind = withSkeleton ? 'content' : 'fragment';
+      const held = this.fresh(url);
+      if (held !== undefined && held.kind !== kind) {
+        this.drop(held);
+      }
+      if (held?.kind === kind) {
+        page = held;
+      } else if (this.makeRoom()) {
+        page = this.start(url, kind, Math.max(0, what.maxAge) * 1000, undefined, false);
+      } else {
+        // As many pages as are kept are still wanted: this link goes without.
+        return;
+      }
+      page.holders++;
+    };
+    attempt();
+
+    return {
+      cancel: () => {
+        cancelled = true;
+        this.afterNavigation.delete(attempt);
+        if (page === null) {
+          return;
+        }
+        const wanted = --page.holders > 0;
+        if (!wanted && !page.taken && !page.complete) {
+          page.fetching.abort();
+        }
+        page = null;
+      },
+    };
+  }
+
+  /**
+   * Whether a navigation to these routes would keep the component that is in
+   * the root outlet now, as the router does when a route stays and only its
+   * parameters change. The browser renders such a navigation, so nothing that
+   * was fetched ahead would be used. Told by the routes alone, which is what
+   * the router's own reuse strategy goes by; with another strategy the
+   * navigation finds out.
+   */
+  private keepsPage(matched: MatchedRoutes): boolean {
+    let now = primaryChild(this.router.routerState.snapshot.root);
+    for (const route of matched.routes) {
+      if (now === null || now.routeConfig !== route) {
+        return false;
+      }
+      if (route.component !== undefined || route.loadComponent !== undefined) {
+        return true;
+      }
+      now = primaryChild(now);
+    }
+    return false;
+  }
+
+  /**
+   * Whether one more page may be kept. With as many as are kept, the oldest
+   * that no link wants and no navigation is reading goes; when every one of
+   * them is still wanted, there is no room.
+   */
+  private makeRoom(): boolean {
+    const limit = Math.max(1, this.options.speculateKept ?? 20);
+    if (this.pages.size < limit) {
+      return true;
+    }
+    for (const page of this.pages.values()) {
+      if (page.holders === 0 && (!page.taken || page.complete)) {
+        this.drop(page);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Whether anything is fetched ahead at all, here and for this visitor. */
+  private allowed(): boolean {
+    if (!this.isBrowser || this.transferState.get(NGH_DATA_KEY, null) === null) {
+      // On the server, or in an application that does not hydrate: no fragments.
+      return false;
+    }
+    const connection = (
+      globalThis.navigator as { connection?: { saveData?: boolean; effectiveType?: string } }
+    ).connection;
+    return connection?.saveData !== true && !(connection?.effectiveType ?? '').includes('2g');
+  }
+
+  /** What the link, the routes it leads to and the app say, the most specific first. */
+  private choiceFor(
+    matched: MatchedRoutes,
+    own: SpeculateChoice | '' | null | undefined,
+  ): SpeculateResolved {
+    return resolveSpeculate([
+      own,
+      ...[...matched.routes].reverse().map((route) => speculateOf(route.data)),
+      this.options.speculate,
+    ]);
+  }
+
+  /** How long a page that is fetched with the click is good for, in milliseconds. */
+  private maxAgeOf(root: ActivatedRouteSnapshot): number {
+    const choices: Array<SpeculateChoice | undefined> = [];
+    for (
+      let route: ActivatedRouteSnapshot | undefined = root;
+      route !== undefined;
+      route = route.children.find((child) => child.outlet === 'primary')
+    ) {
+      choices.unshift(speculateOf(route.routeConfig?.data));
+    }
+    return resolveSpeculate([...choices, this.options.speculate]).maxAge * 1000;
+  }
+
+  /**
+   * Whether the page is one the browser renders, as far as that can be told
+   * before the navigation: by what is said outright. A rule is asked when the
+   * navigation starts, and is taken to say `server` until then.
+   */
+  private rendersInBrowser(matched: MatchedRoutes): boolean {
+    const choices = [
+      ...[...matched.routes].reverse().map((route) => renderOnOf(route.data)),
+      this.options.renderOn,
+    ];
+    return choices.find((choice) => choice === 'server' || choice === 'browser') === 'browser';
+  }
+
+  /**
+   * The routes the URL leads to. Where a lazy route is on the way, its
+   * children are loaded to find out, which is what a navigation would do
+   * first as well.
+   */
+  private async match(tree: UrlTree): Promise<MatchedRoutes | null> {
+    for (let depth = 0; ; depth++) {
+      const matched = matchRoutes(
+        this.router.config,
+        tree,
+        (route) =>
+          this.lazyRoutes.get(route) ?? (route as { _loadedRoutes?: Routes })._loadedRoutes,
+      );
+      const last = matched?.routes[matched.routes.length - 1];
+      if (matched === null || matched.complete || last === undefined || depth === 8) {
+        return matched;
+      }
+      if (!(await this.loadChildren(last))) {
+        return matched;
+      }
+    }
+  }
+
+  /** Calls a route's `loadChildren`, and keeps the routes when routes are what it brings. */
+  private async loadChildren(route: Route): Promise<boolean> {
+    const load = route.loadChildren;
+    if (load === undefined) {
+      return false;
+    }
+    try {
+      const loaded: unknown = await runInInjectionContext(this.injector, () => load());
+      const routes: unknown =
+        typeof loaded === 'object' && loaded !== null && 'default' in loaded
+          ? (loaded as { default: unknown }).default
+          : loaded;
+      if (Array.isArray(routes)) {
+        this.lazyRoutes.set(route, routes as Routes);
+        return true;
+      }
+    } catch {
+      // The router reports it, when a navigation gets there.
+    }
+    // An NgModule, or an observable: the routes are the router's to find.
+    return false;
+  }
+
+  /** Asks for the code of the lazy components on the way, once each. */
+  private loadCode(routes: readonly Route[]): void {
+    for (const route of routes) {
+      const load = route.loadComponent;
+      if (load === undefined || this.codeAsked.has(route)) {
+        continue;
+      }
+      this.codeAsked.add(route);
+      try {
+        void Promise.resolve(runInInjectionContext(this.injector, load)).catch(() => undefined);
+      } catch {
+        // As above.
+      }
+    }
+  }
+
+  /** The skeleton with this name: fetched now, unless it is here or was just refused. */
+  private fetchSkeleton(key: string, url: string): Skeleton {
+    const held = this.skeletons.get(key);
+    if (
+      held !== undefined &&
+      (held.loading || held.payload !== null || held.askAgainAt > Date.now())
+    ) {
+      return held;
+    }
+    const skeleton: Skeleton = { payload: null, loading: true, askAgainAt: 0 };
+    this.skeletons.set(key, skeleton);
+    void this.parts
+      .skeleton(url, key)
+      .catch(() => null)
+      .then((payload) => {
+        skeleton.loading = false;
+        if (
+          payload !== null &&
+          typeof payload.markup === 'string' &&
+          typeof payload.mark === 'string' &&
+          // The server's routes name it otherwise: its skeleton is for another page.
+          payload.skeleton === key &&
+          !fromAnotherBuild(payload)
+        ) {
+          const { chunks: _chunks, ...head } = payload;
+          skeleton.payload = head;
+        } else {
+          skeleton.askAgainAt = Date.now() + ASK_AGAIN_AFTER;
+        }
+        this.changed();
+      });
+    return skeleton;
+  }
+
+  /** The page held for a URL, if it is still good. */
+  private fresh(url: string): Page | undefined {
+    const page = this.pages.get(url);
+    if (page === undefined || page.dead) {
+      return undefined;
+    }
+    if (Date.now() > page.until) {
+      this.drop(page);
+      return undefined;
+    }
+    return page;
+  }
+
+  /**
+   * Starts fetching a page. `atOnce` for a click, which does not wait for a
+   * turn; a page fetched ahead does when enough are on their way.
+   */
+  private start(
+    url: string,
+    kind: Page['kind'],
+    maxAge: number,
+    request: FragmentRequest | undefined,
+    atOnce: boolean,
+  ): Page {
+    const fetching = new AbortController();
+    let free: () => void = () => undefined;
+    const page: Page = {
+      url,
+      kind,
+      head: Promise.resolve(null),
+      first: undefined,
+      inParts: false,
+      chunks: new Replay<FragmentChunk>(),
+      fetching,
+      maxAge,
+      until: Number.POSITIVE_INFINITY,
+      holders: 0,
+      taken: false,
+      complete: false,
+      dead: false,
+      hurry: null,
+    };
+    fetching.signal.addEventListener(
+      'abort',
+      () => {
+        // What has arrived in full is still good: only its request is over.
+        if (!page.complete) {
+          this.drop(page);
+        }
+      },
+      { once: true },
+    );
+
+    const finish = (): void => {
+      page.chunks.end();
+      free();
+      if (!page.complete) {
+        // It broke off. What a navigation is reading ends there; nobody else gets it.
+        this.drop(page);
+      }
+      this.changed();
+    };
+    const pump = async (chunks: AsyncIterable<FragmentChunk>): Promise<void> => {
+      try {
+        for await (const chunk of chunks) {
+          page.chunks.push(chunk);
+          if (chunk.chunk.done === true) {
+            page.complete = true;
+          }
+        }
+      } catch {
+        // Given up, or the connection went: `finish` deals with what is missing.
+      }
+      finish();
+    };
+
+    page.head = (async () => {
+      if (!atOnce) {
+        free = await this.turn(fetching.signal, (hurry) => {
+          page.hurry = hurry;
+        });
+        page.hurry = null;
+      }
+      if (fetching.signal.aborted) {
+        return null;
+      }
+      const answer =
+        kind === 'content'
+          ? await this.parts.content(url, fetching.signal, request)
+          : await this.load(url, fetching.signal, request);
+      if (answer === null || fromAnotherBuild(answer)) {
+        return null;
+      }
+      const { chunks, ...first } = answer;
+      page.inParts = chunks !== undefined;
+      if (chunks === undefined) {
+        page.complete = true;
+      } else {
+        void pump(chunks);
+      }
+      return first;
+    })()
+      .catch(() => null)
+      .then((first) => {
+        page.first = first;
+        if (first === null || !page.inParts) {
+          finish();
+        }
+        if (first === null) {
+          this.drop(page);
+        } else {
+          page.until = Date.now() + page.maxAge;
+          // Not while a navigation reads it: `fresh` lets it go afterwards.
+          setTimeout(() => {
+            if (!page.taken || page.complete) {
+              this.drop(page);
+            }
+          }, page.maxAge);
+        }
+        this.changed();
+        return first;
+      });
+
+    this.pages.delete(url);
+    this.pages.set(url, page);
+    // For a click, which is not turned away: what nobody wants goes first, and
+    // what links still want stays, even when that is one more than are kept.
+    const limit = Math.max(1, this.options.speculateKept ?? 20);
+    for (const oldest of this.pages.values()) {
+      if (this.pages.size <= limit) {
+        break;
+      }
+      if (oldest !== page && oldest.holders === 0 && (!oldest.taken || oldest.complete)) {
+        this.drop(oldest);
+      }
+    }
+    this.changed();
+    return page;
+  }
+
+  /**
+   * Resolves when the server may be asked for one more page, with what gives
+   * the turn back. Whoever waits is handed a way to take its turn at once.
+   */
+  private turn(signal: AbortSignal, waits: (hurry: () => void) => void): Promise<() => void> {
+    const limit = Math.max(1, this.options.speculateAtOnce ?? 4);
+    return new Promise((resolve) => {
+      const go = (): void => {
+        this.running++;
+        let given = true;
+        resolve(() => {
+          if (given) {
+            given = false;
+            this.running--;
+            this.queue.shift()?.();
+          }
+        });
+      };
+      if (this.running < limit) {
+        go();
+        return;
+      }
+      this.queue.push(go);
+      waits(() => {
+        const index = this.queue.indexOf(go);
+        if (index >= 0) {
+          this.queue.splice(index, 1);
+          go();
+        }
+      });
+      signal.addEventListener(
+        'abort',
+        () => {
+          const index = this.queue.indexOf(go);
+          if (index >= 0) {
+            this.queue.splice(index, 1);
+            resolve(() => undefined);
+          }
+        },
+        { once: true },
+      );
+    });
+  }
+
+  /** Lets a page go: nobody gets it from here any more, and what is still arriving is given up. */
+  private drop(page: Page): void {
+    page.dead = true;
+    if (this.pages.get(page.url) === page) {
+      this.pages.delete(page.url);
+      this.changed();
+    }
+    if (!page.complete && !page.taken && !page.fetching.signal.aborted) {
+      page.fetching.abort();
+    }
+  }
+
+  private changed(): void {
+    this.state.set({
+      skeletons: [...this.skeletons]
+        .filter(([, skeleton]) => skeleton.payload !== null)
+        .map(([key]) => key),
+      pages: [...this.pages.values()].map((page) => ({
+        url: page.url,
+        state: page.complete ? 'ready' : page.first == null ? 'waiting' : 'arriving',
+      })),
+    });
+  }
+}
+
+function primaryChild(route: ActivatedRouteSnapshot | null): ActivatedRouteSnapshot | null {
+  return route?.children.find((child) => child.outlet === PRIMARY_OUTLET) ?? null;
+}
+
+/** The application's one `Speculation`. */
+export const SPECULATION = new InjectionToken<Speculation>('SPECULATION', {
+  providedIn: 'root',
+  factory: () => new Speculation(),
+});
+
+/**
+ * Each part as a copy of its own. Whoever takes a fragment in renames its
+ * blocks in place, and what is held here is read again for the next click.
+ */
+async function* copies(
+  chunks: AsyncIterable<FragmentChunk>,
+): AsyncGenerator<FragmentChunk, void, void> {
+  for await (const chunk of chunks) {
+    yield structuredClone(chunk);
+  }
+}
+
+/** Whether a server of another build rendered it: its components are not this page's. */
+function fromAnotherBuild(payload: { build?: string }): boolean {
+  return FRAGMENT_BUILD !== null && payload.build !== undefined && payload.build !== FRAGMENT_BUILD;
+}
+
+/** Whether two URLs are the same page; a `#fragment` never reaches a server. */
+function sameUrl(one: string, other: string): boolean {
+  const withoutHash = (url: string): string => url.split('#', 1)[0] ?? '';
+  return withoutHash(one) === withoutHash(other);
+}
