@@ -12,7 +12,9 @@ import {
   type FragmentPayload,
   type FragmentRequest,
 } from '../shared/protocol';
+import type { PageAssembler } from '@push-based/ngstream-core/server';
 import { type FragmentStore, type KeptFragment, createFragmentStore } from './fragment-store';
+import { type ShellOptions, createPageAssembler } from './page-assembler';
 import { loadRouteResources, renderFragment } from './render-fragment';
 
 /**
@@ -144,6 +146,30 @@ export interface PlatformRouterHandlerOptions {
    * one with `Cache-Control: no-cache` is rendered and kept anew.
    */
   store?: FragmentStore | false;
+  /**
+   * How `assemble` keeps the application's shell: for how long, and whether a
+   * URL has one of its own. `false` has `assemble` render every page load
+   * whole, as the page handler does without it.
+   */
+  shell?: ShellOptions | false;
+}
+
+/** What `createPlatformRouterHandler()` returns. */
+export interface PlatformRouterHandler {
+  /**
+   * Answers a request for a fragment. Null for any other request, so it can
+   * sit in front of the page handler.
+   */
+  (request: Request, context?: FragmentRequestContext): Promise<Response> | null;
+  /**
+   * For the page handler's `assemble` option: answers a page load with the
+   * application's shell, rendered once and kept, and the page's fragment put
+   * into it as text. The fragment is the one a navigation in the browser gets:
+   * from the store for a route with `routeCache()`, and rendered otherwise,
+   * after the shell has gone out. A URL that has no fragment is rendered as a
+   * whole page.
+   */
+  assemble: PageAssembler;
 }
 
 /**
@@ -184,7 +210,7 @@ export interface PlatformRouterHandlerOptions {
  */
 export function createPlatformRouterHandler(
   options: PlatformRouterHandlerOptions,
-): (request: Request, context?: FragmentRequestContext) => Promise<Response> | null {
+): PlatformRouterHandler {
   const allowedHosts = new Set<string>(options.allowedHosts);
   const kept: Kept = {
     skeletons: new Map(),
@@ -193,7 +219,7 @@ export function createPlatformRouterHandler(
     notKept: new Set(),
   };
 
-  return (request, context) => {
+  const handle = (request: Request, context?: FragmentRequestContext): Promise<Response> | null => {
     const url = new URL(request.url);
     if (url.pathname !== FRAGMENT_PREFIX && !url.pathname.startsWith(`${FRAGMENT_PREFIX}/`)) {
       return null;
@@ -201,6 +227,27 @@ export function createPlatformRouterHandler(
 
     return respond(request, url, options, allowedHosts, kept, context);
   };
+
+  const assemble = createPageAssembler(
+    {
+      allows: (hostname) => ɵisHostAllowed(hostname, allowedHosts),
+      fragment: (request, context) =>
+        respond(
+          request,
+          new URL(request.url),
+          options,
+          allowedHosts,
+          kept,
+          // What an adapter hands on of its runtime: `waitUntil`, on a Worker.
+          typeof (context as FragmentRequestContext | null | undefined)?.waitUntil === 'function'
+            ? (context as FragmentRequestContext)
+            : undefined,
+        ),
+    },
+    options.shell === false ? { maxAge: 0 } : (options.shell ?? {}),
+  );
+
+  return Object.assign(handle, { assemble });
 }
 
 async function respond(

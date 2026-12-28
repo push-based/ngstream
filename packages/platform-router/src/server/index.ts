@@ -1,6 +1,8 @@
+export { type ShellOptions } from './page-assembler';
 export {
   type FragmentRequestContext,
   type FragmentResponseOptions,
+  type PlatformRouterHandler,
   type PlatformRouterHandlerOptions,
   acceptsFragmentParts,
   createPlatformRouterHandler,
@@ -29,6 +31,7 @@ export {
   FRAGMENT_STREAM_TYPE,
   type FragmentChunk,
   type FragmentContent,
+  type FragmentHead,
   type FragmentPart,
   type FragmentPayload,
   type FragmentRequest,

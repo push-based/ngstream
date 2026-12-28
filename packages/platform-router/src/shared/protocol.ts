@@ -60,6 +60,22 @@ declare const __PLATFORM_ROUTER_BUILD__: string | undefined;
 export const FRAGMENT_BUILD: string | null =
   typeof __PLATFORM_ROUTER_BUILD__ === 'string' ? __PLATFORM_ROUTER_BUILD__ : null;
 
+/**
+ * What a render left in the document's `<head>`: the page's own part of it. A
+ * navigation in the browser does not need it, since the router and the
+ * component set it there themselves. A page load put together on the server
+ * from a shell and a fragment does: the shell's head is no page's.
+ */
+export interface FragmentHead {
+  /** The document's title, when the render set one. */
+  title?: string;
+  /**
+   * The `<meta>` elements the render added, its canonical `<link>` and the
+   * ones that preload something, as markup.
+   */
+  tags?: string[];
+}
+
 /** One routed component, rendered on the server without the page around it. */
 export interface FragmentPayload {
   /** The URL the server's router ended up on: path and query. */
@@ -78,6 +94,16 @@ export interface FragmentPayload {
   state: Record<string, unknown>;
   /** Event types the markup listens for, for event replay. */
   events: string[];
+  /** Those of `events` that are listened for while capturing: the ones that do not bubble. */
+  capture?: string[];
+  /**
+   * The name hydration knows the routed component's view by. A server that
+   * puts the fragment into a document names it with this where the root outlet
+   * is, as a render of the whole page would have. Not on a skeleton.
+   */
+  component?: string;
+  /** What the render left in the document's head. Not on a skeleton. */
+  head?: FragmentHead;
   /**
    * The stylesheets of the components in the markup, as Angular's server
    * renderer put them in `<head>`: `<style>` elements, or `<link>` elements in

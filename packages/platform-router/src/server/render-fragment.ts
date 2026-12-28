@@ -26,6 +26,7 @@ import {
   FRAGMENT_BUILD,
   type FragmentChunk,
   type FragmentContent,
+  type FragmentHead,
   type FragmentPart,
   type FragmentPayload,
   NGH,
@@ -33,6 +34,7 @@ import {
   type TransferredResources,
 } from '../shared/protocol';
 import { lifetimeOf } from '../shared/route-cache';
+import { hydrationIdOf } from '../shared/shell';
 import { fingerprint, skeletonKeyOf } from '../shared/skeleton';
 import { RESOURCE_TRANSFER, SENT_RESOURCES } from '../shared/transfer-resources';
 
@@ -88,6 +90,31 @@ export interface RenderFragmentOptions {
    * `stream` says nothing for either.
    */
   part?: FragmentPart;
+}
+
+/**
+ * What only a page load needs of a fragment: the name of the component's view,
+ * and what the render left in the head.
+ */
+function forThePage(
+  component: unknown,
+  doc: Document,
+): Pick<FragmentPayload, 'component' | 'head'> {
+  const id = hydrationIdOf(component);
+  const title = doc.querySelector('head > title')?.textContent ?? null;
+  const tags = Array.from(
+    // `preload`: what Angular adds for an image the page marks as its priority.
+    doc.head.querySelectorAll('meta, link[rel="canonical"], link[rel="preload"]'),
+    (tag) => tag.outerHTML,
+  );
+  const head: FragmentHead = {
+    ...(title === null ? {} : { title }),
+    ...(tags.length === 0 ? {} : { tags }),
+  };
+  return {
+    ...(id === null ? {} : { component: id }),
+    ...(Object.keys(head).length === 0 ? {} : { head }),
+  };
 }
 
 /** Angular's server renderer marks the stylesheets it adds for components with this attribute. */
@@ -268,6 +295,8 @@ export async function renderFragment(
       markup: host.outerHTML,
       state: JSON.parse(injector.get(TransferState).toJson()) as Record<string, unknown>,
       events: [...new Set([...replay.regular, ...replay.capture])],
+      ...(replay.capture.size === 0 || part !== undefined ? {} : { capture: [...replay.capture] }),
+      ...(part === undefined ? forThePage(component, doc) : {}),
       styles: styles(),
       ...(maxAge > 0 ? { maxAge } : {}),
     };

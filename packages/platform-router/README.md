@@ -128,6 +128,24 @@ On a Cloudflare Worker, pass the Worker's context to the handler as its second
 argument, so a render is finished and kept when its visitor leaves:
 `fragments(request, ctx)`.
 
+A page load can be answered from what the server keeps too. Give the handler's
+`assemble` to what renders your pages, and the server renders the app's shell
+once, keeps it, and puts each page load together from it and the page's
+fragment:
+
+```ts
+const fragments = createPlatformRouterHandler({ config, allowedHosts });
+const pages = createStreamingWorker({
+  rootComponent: App,
+  config,
+  allowedHosts,
+  assemble: fragments.assemble,
+});
+```
+
+A page load of a kept page then costs no render, and a page that waits for its
+data no longer holds the shell back.
+
 An app that prerenders its pages needs no server for a click: with
 `fetchFragmentFromPage` as its `FRAGMENT_LOADER`, the fragment is cut out of the
 page's own file.
