@@ -5,7 +5,7 @@ import { createPlatformRouterHandler } from '@push-based/ngstream-platform-route
 ```ts title="Signature"
 function createPlatformRouterHandler(
   options: PlatformRouterHandlerOptions,
-): (request: Request) => Promise<Response> | null;
+): (request: Request, context?: FragmentRequestContext) => Promise<Response> | null;
 
 interface PlatformRouterHandlerOptions {
   config: ApplicationConfig;
@@ -14,23 +14,29 @@ interface PlatformRouterHandlerOptions {
   maxRequestBytes?: number;
   stream?: boolean;
   skeletonMaxAge?: number;
+  store?: FragmentStore | false;
+}
+
+interface FragmentRequestContext {
+  waitUntil?(promise: Promise<unknown>): void;
 }
 ```
 
 ## Options
 
-| Option            | Type                | Default  | Description                                                                                                                                                                                                                |
-| ----------------- | ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config`          | `ApplicationConfig` | Required | The app's server config, the one its pages are rendered with                                                                                                                                                               |
-| `allowedHosts`    | `readonly string[]` | Required | Hostnames the app is served from. Requests for any other host are refused                                                                                                                                                  |
-| `timeoutMs`       | `number`            | `10_000` | How long one render may take, in milliseconds, before it is given up                                                                                                                                                       |
-| `maxRequestBytes` | `number`            | `65_536` | How much a browser may send with a request, in bytes: the values of route resources with [`toServer`](../platform-router/data.md#send-values-to-the-server)                                                                |
-| `stream`          | `boolean`           | `true`   | Whether a fragment may be sent in parts. With `false` it is always whole                                                                                                                                                   |
-| `skeletonMaxAge`  | `number`            | `0`      | For how many seconds a [route's skeleton](route-skeleton.md) is kept: by the handler, in memory, and by the browser and a CDN, with `Cache-Control: public, max-age`. A kept skeleton is sent to every visitor of the host |
+| Option            | Type                     | Default           | Description                                                                                                                                                                                                                |
+| ----------------- | ------------------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config`          | `ApplicationConfig`      | Required          | The app's server config, the one its pages are rendered with                                                                                                                                                               |
+| `allowedHosts`    | `readonly string[]`      | Required          | Hostnames the app is served from. Requests for any other host are refused                                                                                                                                                  |
+| `timeoutMs`       | `number`                 | `10_000`          | How long one render may take, in milliseconds, before it is given up                                                                                                                                                       |
+| `maxRequestBytes` | `number`                 | `65_536`          | How much a browser may send with a request, in bytes: the values of route resources with [`toServer`](../platform-router/data.md#send-values-to-the-server)                                                                |
+| `stream`          | `boolean`                | `true`            | Whether a fragment may be sent in parts. With `false` it is always whole                                                                                                                                                   |
+| `skeletonMaxAge`  | `number`                 | `0`               | For how many seconds a [route's skeleton](route-skeleton.md) is kept: by the handler, in memory, and by the browser and a CDN, with `Cache-Control: public, max-age`. A kept skeleton is sent to every visitor of the host |
+| `store`           | `FragmentStore \| false` | A store in memory | Where the answers for routes with [`routeCache()`](route-cache.md) are kept. Pass one from [`createFragmentStore()`](create-fragment-store.md) to read what it did, or one of your own. `false` keeps nothing              |
 
 ## Returns
 
-A function that takes a request and returns:
+A function that takes a request and, optionally, a context, and returns:
 
 - **`null`**, at once, when the request is not for a fragment. Pass it on to what
   renders your pages.
@@ -44,7 +50,7 @@ sent to a tab of any build.
 
 | Status | When                                                                           |
 | ------ | ------------------------------------------------------------------------------ |
-| `200`  | There is a fragment, with `Cache-Control: no-store`                            |
+| `200`  | There is a fragment. `Cache-Control: no-store`, unless it was a kept answer    |
 | `204`  | The browser runs another build than this server                                |
 | `403`  | The host is not in `allowedHosts`                                              |
 | `404`  | The URL leads to no component, or a guard refused it                           |
@@ -67,6 +73,25 @@ A fragment comes in parts only in an app with `provideStreamHydration()` and
 `streamHttpInterceptor`; see
 [Pages that arrive in parts](../platform-router/streaming.md).
 
+For a route with [`routeCache()`](route-cache.md), a `GET` is answered with what
+an earlier render left, while that is still good. Such an answer has two more
+headers:
+
+| Header          | Value                                                                      |
+| --------------- | -------------------------------------------------------------------------- |
+| `Age`           | How many seconds ago the render ended                                      |
+| `Cache-Control` | `public, max-age=` and the route's time, so a browser or a CDN may keep it |
+
+A request with `Cache-Control: no-cache` is rendered, and its answer is kept in
+place of the old one.
+
+### The context
+
+The second argument is what the runtime gives a handler next to a request. Only
+its `waitUntil` is used, and only for a route with `routeCache()`: with it, a
+render goes on to its end when the browser that asked has gone, so the page is
+kept for the next request. A Cloudflare Worker's `ctx` is such a context.
+
 ## Usage
 
 ### With Express, as `ng new --ssr` sets it up
@@ -88,11 +113,28 @@ Nothing to convert, so it is one line:
 const fragments = createPlatformRouterHandler({ config, allowedHosts });
 
 export default {
-  fetch: (request, env) => fragments(request) ?? pages.fetch(request, env),
+  fetch: (request, env, ctx) => fragments(request, ctx) ?? pages.fetch(request, env),
 } satisfies ExportedHandler<Env>;
 ```
 
-`pages` is whatever renders your pages.
+`pages` is whatever renders your pages. `ctx` is the
+[context](#the-context): leave it out if no route has `routeCache()`.
+
+### Keep rendered pages
+
+Nothing to do here: the routes say which pages are kept, with
+[`routeCache()`](route-cache.md). To read what the store did, or to empty it,
+pass one of your own:
+
+```ts
+import {
+  createFragmentStore,
+  createPlatformRouterHandler,
+} from '@push-based/ngstream-platform-router/server';
+
+const store = createFragmentStore({ maxEntries: 2000 });
+const fragments = createPlatformRouterHandler({ config, allowedHosts, store });
+```
 
 ### Always send whole fragments
 
@@ -109,12 +151,18 @@ streams its pages.
   page, and the browser renders the next one itself.
 - **It does not provide `REQUEST`.** If your app reads cookies or headers while it
   renders, use [`renderFragment()`](render-fragment.md#pass-the-request-to-the-app).
-- **One URL has two answers.** A fragment and the values of route resources are
-  asked for at the same URL, and differ by a request header. Both are sent with
-  `Cache-Control: no-store` and `Vary: accept, x-fragment-only, x-fragment-build`. A cache
-  in front of the server that stores them anyway has to keep them apart.
-- **Every navigation is a render.** Count it when you size your server. A request
-  for values runs the router and the loaders, and renders nothing.
+- **One URL has several answers.** A fragment, its two halves and the values of
+  route resources are asked for at the same URL, and differ by a request header.
+  Every answer is sent with
+  `Vary: accept, x-fragment-only, x-fragment-build, x-fragment-skeleton`, and
+  with `Cache-Control: no-store` unless it is a kept answer or a kept skeleton.
+  That goes for the error statuses too, so a cache in front of the server
+  stores only what the routes allow.
+- **Every navigation is a render, unless its route is kept.** Count it when you
+  size your server, and see [Keep rendered pages](../platform-router/keep-pages.md).
+  A request for values runs the router and the loaders, and renders nothing.
+- **Requests for one URL at once share a render**, for a route with
+  `routeCache()`. The ones that came later get every part the first one got.
 - **`timeoutMs` is for the whole render.** If it runs out after the first part
   was sent, the response ends there and the browser fetches what is missing.
 - **Parts need a response that is not held back.** A proxy or compression that
@@ -129,3 +177,5 @@ streams its pages.
 - [`platformRouterBuild()`](platform-router-build.md), which is behind the `204`
 - [`loadRouteResources()`](load-route-resources.md), which answers a request for
   values
+- [Keep rendered pages](../platform-router/keep-pages.md), for `store` and the
+  context

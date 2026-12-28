@@ -1757,6 +1757,133 @@ genres; a search has another, by `vary: ['type']`.
   two fixes above: no request for a menu link to the route that is up, and
   with 39 links in view 20 pages started and none given up.
 
+## 17. Pages the server keeps
+
+Added on 2026-12-28. Fetching ahead (section 16) moved a page's render before
+the click. It did not make a render cheaper, and it made more of them: on the
+movie browser's Worker a content render took 37 to 239 ms of CPU, 94 at the
+median, and a page with twenty links in view starts as many. A page that is the
+same for every visitor does not have to be rendered for each. This is step 7 of
+[`docs/route-pieces/README.md`](../route-pieces/README.md), section 10, built
+for the one level the platform router has.
+
+### 17.1 What was built
+
+- **`routeCache({ maxAge })`** (`shared/route-cache.ts`), for a route's `data`.
+  A fragment holds for the shortest `maxAge` of the routed components in it. A
+  route with a component that says nothing makes it 0: nothing is kept unless
+  every component in the fragment said it may be. A route without a component
+  speaks for the routes under it, down to the first that has one. The render
+  reads it from the router's state and puts `maxAge` on the fragment and on a
+  content head; a skeleton has none.
+- **A store** (`server/fragment-store.ts`): `get(key)` and `set(key, kept)`,
+  sync or async, so it can be a map or a service. `createFragmentStore()` is
+  the one in memory: 500 entries, the least recently used dropped, `stats()`
+  and `clear()`.
+- **The handler** keeps a `GET` answer by build, host, kind and URL. The kinds
+  are the whole fragment as JSON, the fragment in parts, and the content after
+  a skeleton: three bodies for one URL. A kept answer is sent with `Age` and
+  `Cache-Control: public, max-age=<what the route said>`. A render's answer is
+  `no-store`, as before. A request that arrives while its answer is being
+  rendered follows that render from its first byte. `Cache-Control: no-cache`
+  on a request renders, and replaces what was kept.
+- **The browser** reads `Age`. `Speculation` holds a page it fetched for what
+  is left of the server's time when that is longer than its own `maxAge`, and
+  `NavigationReport.kept` says how old the answer was.
+- Every answer that is not a fragment (403, 405, 204, 413, 400, 404, 500) is
+  now `no-store` with `Vary`, so no cache in front of the app keeps one.
+
+### 17.2 What it measured
+
+On the demo's dev server, one URL asked twice:
+
+| Answer                | Rendered | Kept |
+| --------------------- | -------- | ---- |
+| Content of `/trail/2` | 711 ms   | 9 ms |
+| Whole fragment, JSON  | 622 ms   | 7 ms |
+
+In Chrome, with every fragment request held for 150 ms to stand for a network,
+three runs each, click to the page complete:
+
+| Page             | Rendered      | Kept          |
+| ---------------- | ------------- | ------------- |
+| `/page/2`        | 200 to 220 ms | 190 to 201 ms |
+| `/trail/2`       | 448 to 461 ms | 190 to 201 ms |
+| `/trail/reports` | 781 to 795 ms | 190 to 201 ms |
+
+A kept page costs the round trip and nothing else, whatever its data takes. The
+browser made no API request for it.
+
+### 17.3 What broke on the way
+
+- **A render that outlives its request hangs on workerd.** The first version
+  let every request for a URL follow one render, whoever started it. On Node
+  that works. On workerd, when the browser gives up the request that started
+  the render, the runtime ends that request's work, and the render with it: the
+  requests that followed it never got another byte, and the runtime answered
+  them after 30 seconds with "the Workers runtime canceled this request because
+  it detected that your Worker's code had hung". Ten e2e tests timed out that
+  way. Now a render belongs to its first request, and is stopped with it,
+  unless the handler was given the Worker's context: with `waitUntil` the
+  runtime lets the render finish. Every wait on another request's render is
+  bounded by the render's timeout plus a second, and a render that does not
+  answer in that time is forgotten.
+- **Chrome asks for a fresh answer on a page Playwright routes.** A page with
+  any `page.route()` has its HTTP cache off, and Chrome then sends
+  `Cache-Control: no-cache` and `Pragma: no-cache` with every request. They are
+  not in `request.allHeaders()`. A test of a kept answer in the browser has to
+  send the request itself: `route.fulfill({ response: await route.fetch() })`.
+- **A kept answer arrives at once**, so the tests that read a fragment's parts
+  over time failed as soon as a test before them had asked for the same URL.
+  The fixture sends `Cache-Control: no-cache`; the tests of kept answers undo
+  that.
+
+### 17.4 Limits
+
+- The store is the memory of one process. On Cloudflare that is one isolate,
+  kept for as long as the runtime keeps it. The research for a shared store is
+  in section 17.5.
+- A page load is rendered every time. Only a navigation inside the app is
+  answered from the store.
+- The key is the URL as asked: another query string is another page.
+- Nothing is dropped when data changes. `clear()` on the store, a new build
+  (`FRAGMENT_BUILD`), or the route's `maxAge`.
+- A render still makes the whole routed component, skeleton included. That is
+  step 2 of the plan in `docs/route-pieces/README.md`.
+
+### 17.5 A shared store on Cloudflare: read, not run
+
+From Cloudflare's docs, on 2026-12-28. Nothing here was run against Cloudflare.
+
+- **Workers Cache** can be the store without code: `cache: { enabled: true }`
+  on the Worker. It keeps a response by its `Cache-Control`, honours the
+  response's `Vary` for any header, joins requests to a response that is still
+  streaming, and works on `*.workers.dev`. Its key is the entrypoint, the path
+  and query, the Worker's version and `ctx.props`: not the host and not the
+  method. A hit costs no CPU and is billed as a request, and with it on,
+  requests for static assets are billed too.
+- It keeps a response without `Cache-Control` as well: a 200 or 204 for two
+  hours, a 404 for three minutes. That is why every answer of the handler now
+  says `no-store` unless it is a kept one.
+- A hit does not run the Worker, so the movie browser's crawler check would not
+  run for it.
+- The Cache API is per data centre and joins nothing. KV on the Free plan
+  takes 1,000 writes a day.
+
+What to try on a deployed Worker before it is turned on: that a kept answer's
+`Vary` separates the three kinds of one URL; that a render's `no-store` is
+obeyed; that two requests at once cost one render; what a hit shows in the
+Worker's analytics; that a skeleton with `skeletonMaxAge` is kept per build;
+and that static assets stay as fast.
+
+### 17.6 Checks
+
+`apps/demos/platform-router-e2e/src/kept.spec.ts`, seven tests: a page rendered
+once and sent again with its age; the three kinds kept apart; a request during
+a render answered by it; `no-cache`; a route without `routeCache()` rendered
+every time; a click on a kept page, which makes no API request in the browser
+and is reported as kept; and a page fetched ahead that came from the store.
+
 ## Not verified / open
 
 - A redirect on the server that the browser's router does not make, a Trusted

@@ -384,6 +384,15 @@ export const DOCS: DocSection[] = [
           },
           {
             dir: 'platform-router',
+            slug: 'keep-pages',
+            title: 'Keep rendered pages',
+            headline: 'Pages the server renders once and sends again',
+            description:
+              'A route says how long its page holds, and the server renders it once for a URL in that time: routeCache(), the store, requests that share a render, and what it needs on Cloudflare Workers.',
+            load: () => import('../../content/platform-router/keep-pages.md'),
+          },
+          {
+            dir: 'platform-router',
             slug: 'how-it-works',
             title: 'How a navigation works',
             headline: 'One navigation through the platform router, step by step',
@@ -481,6 +490,14 @@ export const DOCS: DocSection[] = [
           },
           {
             dir: 'api',
+            slug: 'route-cache',
+            title: 'routeCache()',
+            description:
+              'Says of a route that its rendered page is the same for everyone and for how long it holds, so the server renders it once for a URL in that time.',
+            load: () => import('../../content/api/route-cache.md'),
+          },
+          {
+            dir: 'api',
             slug: 'speculate',
             title: 'speculate()',
             description:
@@ -558,6 +575,14 @@ export const DOCS: DocSection[] = [
             description:
               "Answers the browser's requests for fragments, on the server. It works with any server that can make a web Request and send a web Response.",
             load: () => import('../../content/api/create-platform-router-handler.md'),
+          },
+          {
+            dir: 'api',
+            slug: 'create-fragment-store',
+            title: 'createFragmentStore()',
+            description:
+              'A store in memory for the answers of routes with routeCache(). Make one to read what it did, to empty it, or as the model for a store of your own.',
+            load: () => import('../../content/api/create-fragment-store.md'),
           },
           {
             dir: 'api',

@@ -147,7 +147,7 @@ route levels, one inside the other (`figures/piece-sketch.ts`): `piece-store`,
 five requests and what the server renders and keeps for each, `piece-renderers`,
 one request answered by one renderer, by three and from the store on one clock,
 `piece-arrival`, a response stepped through in which a piece arrives before the
-one around it, and `piece-click`, a storyboard of two clicks. `fetch-ahead` is one click with four amounts of the next page already in the browser, on one clock, for the guide on fetching ahead; that guide also holds a video, `public/media/fetch-ahead.mp4`, recorded from `docs/route-pieces/media/fetch-ahead.html`. To add one, write the component, list its name in
+one around it, and `piece-click`, a storyboard of two clicks. `kept-pages` is five requests for one page of a route with `routeCache()`, on one clock, with the kept answer's time as a bar that is used up, for the guide on keeping rendered pages. `fetch-ahead` is one click with four amounts of the next page already in the browser, on one clock, for the guide on fetching ahead; that guide also holds a video, `public/media/fetch-ahead.mp4`, recorded from `docs/route-pieces/media/fetch-ahead.html`. To add one, write the component, list its name in
 `figures/names.ts` and give it a case in `docs/doc-page.html`; a name that is
 not listed fails the build. A figure is prerendered with the page, so it has to
 say something before any script runs, and it must not depend on a request. Its

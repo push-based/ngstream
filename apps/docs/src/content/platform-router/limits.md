@@ -122,6 +122,22 @@ what is missing; see
 - **Not with prerendered pages.** [`fetchFragmentFromPage`](../api/fetch-fragment-from-page.md)
   cuts a whole fragment out of a file, which has no halves.
 
+### Pages the server keeps
+
+- **The default store is the memory of one process.** Several processes keep a
+  page once each, and a Cloudflare Worker keeps it for as long as the runtime
+  keeps that Worker. A [store of your own](keep-pages.md#choose-the-store) can
+  be shared.
+- **A page is kept by its URL as asked.** `/trail/2?utm=mail` is another page
+  than `/trail/2`, and is rendered once more.
+- **Nothing is dropped when your data changes.** A kept page is sent until its
+  time is over, unless you [empty the store](keep-pages.md#ask-for-a-new-render).
+- **A render ends with its request unless the handler has
+  [the context](keep-pages.md#2-on-cloudflare-workers-pass-the-context).** A page
+  whose only request was given up is then not kept.
+- **Page loads are rendered each time.** Only navigations inside the app are
+  answered from what was kept.
+
 ### Prerendered pages
 
 - **A tab that started from the app's empty shell does not hydrate.** On a host

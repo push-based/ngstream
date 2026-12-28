@@ -14,7 +14,8 @@ sends it whole; this works on the parts of a page, at three moments of a visit:
 - **Platform router** (experimental), for the next click. The server
   renders the component the router is about to show, alone, and the browser
   hydrates it. A link can have its page fetched while it is in view, so the
-  click shows it without a request.
+  click shows it without a request. A route can say for how long its page
+  holds, and the server then renders it once for all its visitors.
 - **Server render cache** (experimental), for the next visitor. A component the
   server has rendered is kept, and written into the next response that has the
   same key.
@@ -403,10 +404,10 @@ Changes that touch Angular's internals also go through `compat/`; see
 Two demos have Playwright tests, each in a project of its own next to the demo,
 run through `@nx/playwright`. CI runs the affected ones before it deploys.
 
-| Project                          | Demo                         | What it checks                                                                                                                                                                                                                                            |
-| -------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/demos/streaming-e2e`       | `apps/demos/streaming`       | The response on the wire: the shell at once, a chunk when its data is there. Each block arriving and hydrating in order, event replay, and no request from the browser.                                                                                   |
-| `apps/demos/platform-router-e2e` | `apps/demos/platform-router` | A navigation as a fragment, whole and in parts, and its response read to the end. A fragment beside the page's own stream, `renderOn`, back and forward. A route's skeleton and its content, and what links with `speculate` fetch before and at a click. |
+| Project                          | Demo                         | What it checks                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/demos/streaming-e2e`       | `apps/demos/streaming`       | The response on the wire: the shell at once, a chunk when its data is there. Each block arriving and hydrating in order, event replay, and no request from the browser.                                                                                                                                                                                                                       |
+| `apps/demos/platform-router-e2e` | `apps/demos/platform-router` | A navigation as a fragment, whole and in parts, and its response read to the end. A fragment beside the page's own stream, `renderOn`, back and forward. A route's skeleton and its content, and what links with `speculate` fetch before and at a click. A page of a route with `routeCache()` rendered once and sent again, the requests that join a render, and `Cache-Control: no-cache`. |
 
 ```sh
 pnpm exec playwright install chromium   # once: the browser

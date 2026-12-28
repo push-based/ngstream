@@ -1,0 +1,245 @@
+/* The frame and the controls are the `race` figure's. */
+@import './race.css';
+
+:host {
+  --stored: var(--color-primary-700);
+  --stored-bg: var(--color-primary-50);
+}
+
+.now {
+  min-width: 4.5rem;
+}
+
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-5);
+}
+
+@media (max-width: 860px) {
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pane {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.pane-name {
+  margin: 0;
+  color: var(--color-text-heading);
+}
+
+.asks {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * Every request has its row from the start, two lines of text high, so
+ * nothing moves when it is asked or answered.
+ */
+.ask {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'who at took'
+    'got got got';
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-height: calc(3.75rem + 2 * var(--space-2) + 2px);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-neutral-300);
+  border-radius: var(--radius-md);
+}
+
+.ask-who {
+  grid-area: who;
+  font-weight: 500;
+  color: var(--color-text-heading);
+}
+
+.ask-at,
+.ask-took {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-neutral-600);
+}
+
+.ask-at {
+  grid-area: at;
+}
+
+.ask-took {
+  grid-area: took;
+  text-align: right;
+}
+
+.ask-got {
+  grid-area: got;
+  color: var(--color-neutral-600);
+}
+
+.ask--coming {
+  background: none;
+  border-style: dashed;
+}
+
+.ask--waiting {
+  border-style: dashed;
+  border-color: var(--placeholder);
+  background: var(--placeholder-bg);
+}
+
+.ask--waiting .ask-got {
+  color: var(--placeholder);
+}
+
+.ask--answered.ask--render,
+.ask--answered.ask--join {
+  border-color: var(--server);
+  background: var(--server-bg);
+}
+
+.ask--answered.ask--kept {
+  border-color: var(--stored);
+  background: var(--stored-bg);
+}
+
+.ask--answered .ask-got,
+.ask--answered .ask-took {
+  color: var(--color-neutral-700);
+}
+
+.box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-neutral-300);
+  border-radius: var(--radius-md);
+}
+
+.box-name {
+  font-weight: 500;
+  color: var(--color-text-heading);
+}
+
+.box-state {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-neutral-600);
+}
+
+.box--busy {
+  border-color: var(--server);
+  background: var(--server-bg);
+}
+
+.box--busy .box-state {
+  color: var(--server);
+}
+
+.box--kept {
+  border-color: var(--stored);
+  background: var(--stored-bg);
+}
+
+.box--kept .box-state {
+  color: var(--stored);
+}
+
+/* The render, as work going on: a band that moves while it does, and is not there otherwise. */
+.work,
+.life {
+  grid-column: 1 / -1;
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-200);
+  overflow: hidden;
+}
+
+.work {
+  height: var(--space-2);
+}
+
+.box--busy .work {
+  background: linear-gradient(
+    90deg,
+    var(--color-info-200) 0%,
+    var(--color-info-500) 50%,
+    var(--color-info-200) 100%
+  );
+  background-size: 200% 100%;
+  animation: working 1s linear infinite;
+}
+
+@keyframes working {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box--busy .work {
+    animation: none;
+  }
+}
+
+/* The time the kept answer has left: thick, and shorter with every step of the clock. */
+.life {
+  height: var(--space-5);
+}
+
+.life-left {
+  display: block;
+  height: 100%;
+  background: var(--stored);
+}
+
+.totals {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--color-neutral-600);
+}
+
+.totals div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.totals dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-heading);
+}
+
+.note code,
+.pane-name code,
+.box-name code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}

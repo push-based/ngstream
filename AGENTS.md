@@ -128,7 +128,23 @@ together; the short version:
   (`figures/fetch-ahead.ts`) and video (`public/media/fetch-ahead.mp4`, recorded
   from `docs/route-pieces/media/fetch-ahead.html`) hold the same measured
   times: change them together. Both demos load their pages' data as route
-  `resources` in `nonBlocking()`, and mark their links with `speculate`. It supports Angular from 21.2.13 on:
+  `resources` in `nonBlocking()`, and mark their links with `speculate`.
+  A route with `routeCache({ maxAge })` in its `data` has its answers kept by
+  the handler (`server/fragment-store.ts`, `shared/route-cache.ts`): a
+  fragment holds for the shortest `maxAge` of the routed components in it, and
+  not at all when one of them says nothing. Kept by build, host, kind (whole,
+  parts, content) and URL, `GET` only; a request during a render follows that
+  render; `Cache-Control: no-cache` renders again. A render belongs to the
+  request that started it unless the handler is given the Worker's context as
+  its second argument (`fragments(request, ctx)`): on workerd a request that
+  is given up takes its render with it, and every wait on another request's
+  render is bounded for that reason. Do not remove either. The e2e fixture
+  sends `Cache-Control: no-cache` so a test never gets another test's kept
+  answer; `withKeptAnswers()` in `demo.ts` undoes that, and passes fragment
+  requests through `route.fetch()`, because Chrome sends `no-cache` on every
+  request of a page that has a Playwright route. Its docs are
+  `content/platform-router/keep-pages.md` and the figure
+  `figures/kept-pages.ts`. It supports Angular from 21.2.13 on:
   before that, `createApplication()` cannot be given a server platform. The
   compat matrix checks a navigation with it, to a page whose fragment comes in
   two parts, and one with `<router-outlet />` on 19 and 20. What was measured and what does not work yet is in
