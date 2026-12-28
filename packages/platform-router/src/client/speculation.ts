@@ -413,6 +413,8 @@ export class Speculation {
       ...(structuredClone(skeleton) as FragmentHead),
       url,
       pending: known ? [...first.pending] : [EVERY_REQUEST],
+      // The skeleton is the browser's own by now; how old the page is, is what counts.
+      ...(known && first.age !== undefined ? { age: first.age } : {}),
       chunks: follow(),
     };
   }
@@ -804,13 +806,17 @@ export class Speculation {
         if (first === null) {
           this.drop(page);
         } else {
-          page.until = Date.now() + page.maxAge;
+          // What the server keeps for a URL is as good here as it is there:
+          // the next request would be answered with the same.
+          const kept = Math.max(0, (first.maxAge ?? 0) - (first.age ?? 0)) * 1000;
+          const goodFor = Math.max(page.maxAge, kept);
+          page.until = Date.now() + goodFor;
           // Not while a navigation reads it: `fresh` lets it go afterwards.
           setTimeout(() => {
             if (!page.taken || page.complete) {
               this.drop(page);
             }
-          }, page.maxAge);
+          }, goodFor);
         }
         this.changed();
         return first;

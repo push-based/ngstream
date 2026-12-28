@@ -113,6 +113,18 @@ export interface FragmentPayload {
    * after, and only fits a skeleton with the same one.
    */
   mark?: string;
+  /**
+   * For how many seconds the server may keep this answer and send it again:
+   * what the routes of the page say with `routeCache()`. Not there when one of
+   * them says nothing, and never on a skeleton.
+   */
+  maxAge?: number;
+  /**
+   * Not on the wire: how many seconds ago the server rendered this, when what
+   * it sent was an answer it had kept. `fetchFragment` reads it off the
+   * response's `Age` header.
+   */
+  age?: number;
 }
 
 /**
@@ -129,6 +141,10 @@ export interface FragmentContent {
   mark: string;
   /** The requests the server was making when it took the skeleton; see `FragmentPayload.pending`. */
   pending: string[];
+  /** As `FragmentPayload.maxAge`. */
+  maxAge?: number;
+  /** As `FragmentPayload.age`: not on the wire. */
+  age?: number;
   /** The parts, as for `FragmentPayload.chunks`. Not there when the skeleton is all there is. */
   chunks?: AsyncIterable<FragmentChunk>;
 }

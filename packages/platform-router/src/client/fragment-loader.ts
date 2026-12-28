@@ -101,6 +101,19 @@ function isLines(response: Response): boolean {
   );
 }
 
+/**
+ * Notes on an answer how old it is, when the server sent one it had kept: it
+ * says so with `Age`, which no render's answer has.
+ */
+function aged<T extends { age?: number }>(answer: T, response: Response): T {
+  const age = response.headers.get('age');
+  const seconds = age === null ? Number.NaN : Number(age);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    answer.age = seconds;
+  }
+  return answer;
+}
+
 /** Asks the server for the fragment: what `FRAGMENT_LOADER` does unless told otherwise. */
 export const fetchFragment: FragmentLoader = async (url, signal, request) => {
   const response = await ask(url, signal, request, {});
@@ -108,7 +121,7 @@ export const fetchFragment: FragmentLoader = async (url, signal, request) => {
     return null;
   }
   if (response.body === null || !isLines(response)) {
-    return (await response.json()) as FragmentPayload;
+    return aged((await response.json()) as FragmentPayload, response);
   }
 
   const lines = readLines(response.body);
@@ -116,7 +129,7 @@ export const fetchFragment: FragmentLoader = async (url, signal, request) => {
   if (first.done === true) {
     return null;
   }
-  const payload = JSON.parse(first.value) as FragmentPayload;
+  const payload = aged(JSON.parse(first.value) as FragmentPayload, response);
   payload.chunks = readChunks(lines);
   return payload;
 };
@@ -211,7 +224,7 @@ export const fetchFragmentParts: FragmentPartsLoader = {
     if (first.done === true) {
       return null;
     }
-    const content = JSON.parse(first.value) as FragmentContent;
+    const content = aged(JSON.parse(first.value) as FragmentContent, response);
     content.chunks = readChunks(lines);
     return content;
   },

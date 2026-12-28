@@ -216,6 +216,13 @@ export interface NavigationReport {
    * page had been asked for ahead as well.
    */
   speculated?: 'skeleton' | 'content';
+  /**
+   * How many seconds ago the server rendered the fragment, when what it sent
+   * was an answer it had kept for a route with `routeCache()`: this
+   * navigation cost the server no render. Not there for a page whose content
+   * was still on its way when the router showed its skeleton.
+   */
+  kept?: number;
 }
 
 /** A fragment whose data Angular now holds, about to be hydrated. */
@@ -725,6 +732,7 @@ export class PlatformRouter {
               markupLength: payload.markup.length,
               ...(payload.chunks === undefined ? {} : { streamed: true }),
               ...(staged.speculated === undefined ? {} : { speculated: staged.speculated }),
+              ...(payload.age === undefined ? {} : { kept: payload.age }),
             }
           : {
               url: staged.url,

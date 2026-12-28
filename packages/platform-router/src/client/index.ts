@@ -60,4 +60,5 @@ export {
   fragmentUrl,
 } from '../shared/protocol';
 export { type TransferResourcesOptions, transferResources } from '../shared/transfer-resources';
+export { type RouteCacheOptions, routeCache } from '../shared/route-cache';
 export { type RouteSkeletonOptions, routeSkeleton, skeletonKey } from '../shared/skeleton';
