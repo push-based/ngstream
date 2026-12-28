@@ -2209,7 +2209,10 @@ around it cannot.
   the taller one (26rem, 37rem up to 600 px wide), the links to the other
   regions say `scroll="manual"` and sit above the inner page. Measured with
   real mouse clicks at 1728x1000, 1440x900, 1280x720 and 390x780: `scrollY`
-  is the same before and after each of the six clicks.
+  is the same before and after each of the six clicks. A click to another
+  region may still change `scrollY` by a line, where the region's own text
+  wraps differently (the CI machine's font did that, 754 to 726): the links
+  stay where they are in the window, and that is what the test asks.
 - **A loader that drops arguments** (the demo's switch) got the root outlet's
   fragment for a level. The browser now takes only an answer of the level it
   asked for.
