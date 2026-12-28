@@ -62,10 +62,37 @@ function skeletonOf(route: Route | null | undefined): RouteSkeletonOptions | und
     : undefined;
 }
 
+/** Whether a route puts a component in an outlet, loaded or still to load. */
+function hasComponent(route: Route | null): boolean {
+  return route != null && (route.component !== undefined || route.loadComponent !== undefined);
+}
+
+/**
+ * Where a route level starts in a list of routes from the root down: the
+ * place of the route whose component the outlet at `level` shows. 0 for the
+ * root outlet's, whatever is above its route; -1 when the routes do not go
+ * that deep.
+ */
+export function levelStart(routes: ReadonlyArray<Route | null>, level: number): number {
+  if (level <= 0) {
+    return 0;
+  }
+  let above = level;
+  for (let index = 0; index < routes.length; index++) {
+    if (hasComponent(routes[index] ?? null) && above-- === 0) {
+      return index;
+    }
+  }
+  return -1;
+}
+
 /**
  * Names the skeleton of the page a list of routes leads to: the routes' paths,
  * from the root down, and the values of the parameters the skeleton varies by.
  * Null when none of them says it has one. The nearest to the page decides.
+ *
+ * For a `level` below the root outlet's, the skeleton is of that level alone:
+ * only the routes from it down are asked, and the name says which level.
  *
  * The browser and the server both work it out, from the same routes, and a
  * skeleton is only used where they agree.
@@ -74,9 +101,14 @@ export function skeletonKey(
   routes: ReadonlyArray<Route | null>,
   params: Params,
   queryParams: Params,
+  level = 0,
 ): string | null {
+  const from = levelStart(routes, level);
+  if (from < 0) {
+    return null;
+  }
   let options: RouteSkeletonOptions | undefined;
-  for (let index = routes.length - 1; index >= 0 && options === undefined; index--) {
+  for (let index = routes.length - 1; index >= from && options === undefined; index--) {
     options = skeletonOf(routes[index]);
   }
   if (options === undefined) {
@@ -95,11 +127,13 @@ export function skeletonKey(
       return `${encodeURIComponent(name)}=${encodeURIComponent(value === undefined || value === null ? '' : String(value as string))}`;
     })
     .join('&');
-  return varied === '' ? `/${path}` : `/${path}?${varied}`;
+  // No path has a `#` in it, so no page's name is taken for a level's.
+  const name = level > 0 ? `#${level}/${path}` : `/${path}`;
+  return varied === '' ? name : `${name}?${varied}`;
 }
 
 /** The same, for the page a router state leads to in the primary outlet. */
-export function skeletonKeyOf(root: ActivatedRouteSnapshot): string | null {
+export function skeletonKeyOf(root: ActivatedRouteSnapshot, level = 0): string | null {
   const routes: Array<Route | null> = [];
   let params: Params = {};
   let last = root;
@@ -109,7 +143,7 @@ export function skeletonKeyOf(root: ActivatedRouteSnapshot): string | null {
     last = route;
     route = route.children.find((child) => child.outlet === 'primary');
   }
-  return skeletonKey(routes, params, last.queryParams);
+  return skeletonKey(routes, params, last.queryParams, level);
 }
 
 /**

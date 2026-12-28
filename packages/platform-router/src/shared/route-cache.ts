@@ -56,11 +56,15 @@ function cacheOf(route: Route | null | undefined): RouteCacheOptions | undefined
  * For how many seconds the page a router state leads to may be kept, in the
  * primary outlet from below the root: the shortest time its routed components
  * give, and 0 when one of them gives none.
+ *
+ * For a `level` below the root outlet's, only the components from that level
+ * down are asked: what is above them is not in the fragment.
  */
-export function lifetimeOf(root: ActivatedRouteSnapshot): number {
+export function lifetimeOf(root: ActivatedRouteSnapshot, level = 0): number {
   let lifetime: number | null = null;
   // What a route without a component said for the ones under it.
   let inherited: RouteCacheOptions | undefined;
+  let above = level;
   for (
     let route = root.children.find((child) => child.outlet === 'primary');
     route !== undefined;
@@ -72,6 +76,11 @@ export function lifetimeOf(root: ActivatedRouteSnapshot): number {
       continue;
     }
     inherited = undefined;
+    if (above > 0) {
+      // A component the fragment does not hold has no say in how long it is kept.
+      above--;
+      continue;
+    }
     const maxAge = Number(own?.maxAge);
     if (!(maxAge > 0)) {
       return 0;

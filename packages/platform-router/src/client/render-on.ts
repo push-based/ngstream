@@ -22,6 +22,12 @@ export interface RenderOnNavigation {
    * navigation that needs none.
    */
   readonly loaded: boolean;
+  /**
+   * The route level the navigation changes: 0 when it puts another page in
+   * the root outlet, 1 when it keeps that page and changes the one inside it,
+   * and so on. The server would render that level and nothing above it.
+   */
+  readonly level: number;
 }
 
 /**
