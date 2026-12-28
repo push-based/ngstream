@@ -8,7 +8,41 @@ import { type BootstrapContext, bootstrapApplication } from '@angular/platform-b
 import { renderApplication, ɵisHostAllowed } from '@angular/platform-server';
 import { nameTemplates } from '../angular/template-ids';
 import { withEventDispatchContract } from './event-replay';
-import { renderStreamingAngular } from './streaming-angular-renderer';
+import {
+  type StreamingAngularRenderOptions,
+  renderStreamingAngular,
+} from './streaming-angular-renderer';
+
+/** What a `PageAssembler` may ask of the render it is handed. */
+export interface PageRenderOptions extends Pick<
+  StreamingAngularRenderOptions,
+  'platformProviders' | 'settle' | 'onCommit' | 'signal'
+> {
+  /**
+   * The URL the application is rendered at, in place of the request's: for a
+   * render that is no single page's, as an application's shell is.
+   */
+  url?: string;
+}
+
+/**
+ * Renders the page the request is for, as the handler does without an
+ * assembler: streamed, and buffered when that fails before its first part.
+ */
+export type PageRender = (options?: PageRenderOptions) => Promise<Response>;
+
+/**
+ * Answers a page request in place of the handler. It is handed the render the
+ * handler would have run, and decides whether to run it, with what, and what to
+ * send: the platform router's handler has one that puts a document together
+ * from a shell and a page it has kept.
+ */
+export type PageAssembler = (
+  request: Request,
+  render: PageRender,
+  /** What the runtime handed the handler next to the request. */
+  context?: unknown,
+) => Promise<Response>;
 
 export interface StreamingAppOptions {
   /** The application's root component. */
@@ -34,6 +68,12 @@ export interface StreamingAppOptions {
    * With Vite: `import contract from '@angular/core/event-dispatch-contract.min.js?raw'`.
    */
   eventDispatchContract?: string;
+  /**
+   * Answers page requests in place of the handler, which hands it the render
+   * to run when it has no answer of its own. From
+   * `createPlatformRouterHandler(…).assemble`, for one.
+   */
+  assemble?: PageAssembler;
 }
 
 /**
@@ -135,20 +175,36 @@ export function createStreamingHandler<Context = void>(
       options.eventDispatchContract,
     );
 
-    try {
-      return await renderStreamingAngular({
-        rootComponent: options.rootComponent,
-        config: options.config,
-        document,
-        url: request.url,
-      });
-    } catch (error) {
-      console.error('[ssr] streaming render failed before commit, falling back', error);
-      const html = await render(request.url, document);
+    const renderPage: PageRender = async (extra = {}) => {
+      try {
+        return await renderStreamingAngular({
+          rootComponent: options.rootComponent,
+          config: options.config,
+          document,
+          url: request.url,
+          ...extra,
+        });
+      } catch (error) {
+        if (
+          extra.onCommit !== undefined ||
+          extra.url !== undefined ||
+          extra.signal?.aborted === true
+        ) {
+          // Its caller is putting a document together from the parts, or has
+          // given up: a buffered page is of no use to either.
+          throw error;
+        }
+        console.error('[ssr] streaming render failed before commit, falling back', error);
+        const html = await render(request.url, document);
 
-      return new Response(html, {
-        headers: { 'content-type': 'text/html;charset=utf-8' },
-      });
-    }
+        return new Response(html, {
+          headers: { 'content-type': 'text/html;charset=utf-8' },
+        });
+      }
+    };
+
+    return options.assemble === undefined
+      ? renderPage()
+      : options.assemble(request, renderPage, context);
   };
 }

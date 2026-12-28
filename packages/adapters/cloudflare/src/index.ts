@@ -7,6 +7,11 @@ export interface AssetsBinding {
   fetch(input: URL | string): Promise<Response>;
 }
 
+/** The part of a Worker's `ctx` the handler uses. */
+export interface StreamingWorkerContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
 /** The bindings `createStreamingWorker()` needs from the Worker's `env`. */
 export interface StreamingWorkerEnv {
   ASSETS: AssetsBinding;
@@ -22,14 +27,29 @@ export interface StreamingWorkerEnv {
  *
  * In `vite dev` the binding is backed by the Vite dev server, so the template
  * already carries Vite's dev transforms.
+ *
+ * `fetch` takes the Worker's `ctx` as its third argument. It is only needed
+ * with `assemble`: the platform router's handler then finishes the render of a
+ * page it keeps when the visitor has left.
  */
 export function createStreamingWorker(options: StreamingAppOptions): {
-  fetch(request: Request, env: StreamingWorkerEnv): Promise<Response>;
+  fetch(request: Request, env: StreamingWorkerEnv, ctx?: StreamingWorkerContext): Promise<Response>;
 } {
-  const handle = createStreamingHandler<StreamingWorkerEnv>({
+  const handle = createStreamingHandler<{
+    env: StreamingWorkerEnv;
+    waitUntil?: (promise: Promise<unknown>) => void;
+  }>({
     ...options,
-    loadTemplate: (request, env) => env.ASSETS.fetch(new URL('/index.html', request.url)),
+    loadTemplate: (request, { env }) => env.ASSETS.fetch(new URL('/index.html', request.url)),
   });
 
-  return { fetch: handle };
+  return {
+    fetch: (request, env, ctx) =>
+      handle(request, {
+        env,
+        // For `assemble`: a page that is to be kept is rendered to its end
+        // when its visitor has left.
+        ...(ctx === undefined ? {} : { waitUntil: (promise) => ctx.waitUntil(promise) }),
+      }),
+  };
 }
