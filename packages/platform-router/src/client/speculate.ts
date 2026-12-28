@@ -2,7 +2,8 @@
  * When a link has what its page needs fetched ahead of a click:
  *
  *  - `visible`: once it has been in view for a moment;
- *  - `hover`: when the pointer is over it, or it has the focus;
+ *  - `hover`: when the pointer is over it, or it has the focus; where nothing
+ *    can hover, as on a phone, when it is in view (`speculateWithoutHover`);
  *  - `never`: not before the click.
  */
 export type SpeculateWhen = 'visible' | 'hover' | 'never';

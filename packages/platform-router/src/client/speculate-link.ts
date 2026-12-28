@@ -74,11 +74,14 @@ const LINK_OBSERVER = new InjectionToken<LinkObserver>('LINK_OBSERVER', {
  *
  * A link that leaves the view, or that the pointer leaves, gives up a page
  * that is still on its way.
+ *
+ * Where nothing can hover, as on a phone, `hover` is taken as `visible`: see
+ * `speculateWithoutHover` in `providePlatformRouter()`.
  */
 @Directive({
   selector: '[routerLink][speculate]',
   host: {
-    '(pointerenter)': 'pointedAt()',
+    '(pointerenter)': 'pointedAt($event)',
     '(focusin)': 'pointedAt()',
     '(pointerleave)': 'leftAlone()',
     '(focusout)': 'leftAlone()',
@@ -130,7 +133,12 @@ export class SpeculateLink {
     }, SEEN_AFTER);
   }
 
-  protected pointedAt(): void {
+  protected pointedAt(event?: Event): void {
+    // A finger does not point: it comes down with the tap, or with a scroll
+    // that starts on the link, and is lifted before the click.
+    if ((event as PointerEvent | undefined)?.pointerType === 'touch') {
+      return;
+    }
     const tree = this.link.urlTree;
     if (tree !== null && this.whilePointedAt === null) {
       this.whilePointedAt = this.speculation.prerenderFor(tree, this.speculate(), 'hover');

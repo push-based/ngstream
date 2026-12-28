@@ -227,6 +227,11 @@ export class Speculation {
   private readonly parts = inject(FRAGMENT_PARTS_LOADER);
   private readonly options = inject(PLATFORM_ROUTER_OPTIONS);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  /** Matches where the pointer most visitors of the device use cannot hover: a finger. */
+  private readonly withoutHover =
+    this.isBrowser && typeof globalThis.matchMedia === 'function'
+      ? globalThis.matchMedia('(hover: none), (pointer: coarse)')
+      : null;
 
   private readonly skeletons = new Map<string, Skeleton>();
   /** By URL and level. In the order they were asked for: the first is the oldest. */
@@ -284,6 +289,8 @@ export class Speculation {
   /**
    * The same for a link that was seen or pointed at: what is fetched is what
    * the link, its route and the app say for that moment, asked in that order.
+   * Where nothing can hover, what they say for `hover` is fetched when the
+   * link is seen, unless the app says `speculateWithoutHover: 'never'`.
    */
   prerenderFor(
     tree: UrlTree,
@@ -292,9 +299,16 @@ export class Speculation {
   ): Prerendering {
     return this.begin(tree, (matched) => {
       const choice = this.choiceFor(matched, own);
+      // Where nothing can hover, seeing the link is all there is to go by.
+      const forHover =
+        moment === 'visible' &&
+        this.withoutHover?.matches === true &&
+        this.options.speculateWithoutHover !== 'never';
       // What is due when a link is seen is due when it is pointed at, too.
       const due = (when: SpeculateResolved['skeleton']): boolean =>
-        when === moment || (moment === 'hover' && when === 'visible');
+        when === moment ||
+        (moment === 'hover' && when === 'visible') ||
+        (forHover && when === 'hover');
       return {
         skeleton: due(choice.skeleton),
         content: due(choice.content),

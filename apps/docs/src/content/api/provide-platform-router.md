@@ -8,6 +8,7 @@ function providePlatformRouter(options?: PlatformRouterOptions): EnvironmentProv
 interface PlatformRouterOptions {
   renderOn?: 'server' | 'browser' | RenderOnRule;
   speculate?: SpeculateChoice;
+  speculateWithoutHover?: 'visible' | 'never';
   speculateAtOnce?: number;
   speculateKept?: number;
 }
@@ -18,12 +19,13 @@ without it: leave it out when the defaults are what you want.
 
 ## Parameters
 
-| Parameter                 | Type                                                           | Default     | Description                                                                                                                  |
-| ------------------------- | -------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `options.renderOn`        | `'server' \| 'browser' \|` [`RenderOnRule`](render-on-rule.md) | `'server'`  | Who renders the next page when the navigation, the route, the outlet and `platformRoutes()` do not say                       |
-| `options.speculate`       | [`SpeculateChoice`](speculate.md)                              | `'visible'` | When the links with [`speculate`](speculate-link.md) have their page fetched ahead, when neither the link nor its route says |
-| `options.speculateAtOnce` | `number`                                                       | `4`         | How many pages the server renders ahead at once for one visitor. A link that asks for one more waits for a turn              |
-| `options.speculateKept`   | `number`                                                       | `20`        | How many pages that were fetched ahead are kept. With one more, the oldest that no link in view wants goes                   |
+| Parameter                       | Type                                                           | Default     | Description                                                                                                                       |
+| ------------------------------- | -------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `options.renderOn`              | `'server' \| 'browser' \|` [`RenderOnRule`](render-on-rule.md) | `'server'`  | Who renders the next page when the navigation, the route, the outlet and `platformRoutes()` do not say                            |
+| `options.speculate`             | [`SpeculateChoice`](speculate.md)                              | `'visible'` | When the links with [`speculate`](speculate-link.md) have their page fetched ahead, when neither the link nor its route says      |
+| `options.speculateWithoutHover` | `'visible' \| 'never'`                                         | `'visible'` | What `'hover'` comes to on a device where nothing can hover, such as a phone: fetched when the link is in view, or with the click |
+| `options.speculateAtOnce`       | `number`                                                       | `4`         | How many pages the server renders ahead at once for one visitor. A link that asks for one more waits for a turn                   |
+| `options.speculateKept`         | `number`                                                       | `20`        | How many pages that were fetched ahead are kept. With one more, the oldest that no link in view wants goes                        |
 
 ## Returns
 
@@ -88,6 +90,10 @@ has what each choice costs.
   has all five.
 - **`speculate` marks no link.** It says when the links that have the
   [`speculate`](speculate-link.md) attribute fetch their page.
+- **A touch is not a hover.** On a phone a link that says `'hover'` is fetched
+  for when it is in view, unless `speculateWithoutHover` is `'never'`.
+  [Where nothing can hover](../platform-router/fetch-ahead.md#where-nothing-can-hover)
+  has the rule.
 - **It does not turn the platform router on.** That takes
   [`platformRoutes()`](platform-routes.md) around the routes and
   [`<platform-router-outlet />`](platform-router-outlet.md) in the root component.

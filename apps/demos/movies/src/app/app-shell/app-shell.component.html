@@ -5,8 +5,11 @@
   <nav class="navigation">
     <h3 class="navigation--headline">Discover</h3>
     <!--
-      `speculate="hover"`: the menu is always in view, so a list is fetched when
-      its link is pointed at or focused, not when it is seen.
+      `speculate="hover"`: on a wide window the menu is always in view, so a
+      list is fetched when its link is pointed at or focused, not when it is
+      seen. On a phone nothing can hover, and there `hover` is taken as
+      `visible`: the menu is out of view until it is opened, and the lists
+      behind its links are fetched when it opens.
     -->
     <a
       aria-label="Popular"
