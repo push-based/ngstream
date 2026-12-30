@@ -284,7 +284,7 @@ link is in view, as if it said `'visible'`. Nothing changes for a mouse.
 A menu that is out of view until it is opened then needs nothing more. In the
 movies app the menu is always in view on a wide window, so its links say
 `'hover'`. On a phone the menu slides in, and the lists behind its links are
-fetched when it opens. `images` is about [their images](#fetch-the-pages-main-image-too):
+fetched when it opens. `images` is about [their images](#fetch-the-main-image-too):
 
 ```html title="src/app/app-shell/app-shell.component.html"
 <a
@@ -318,7 +318,7 @@ The browser says which kind of device it is with the media query
 `(hover: none), (pointer: coarse)`. A laptop with a touch screen has a mouse as
 its main pointer and is not one of them.
 
-### Fetch the page's main image too
+### Fetch the main image too
 
 A page that is here before the click still has its images to load after it. The
 large one at the top is then what the visitor waits for. An image with
