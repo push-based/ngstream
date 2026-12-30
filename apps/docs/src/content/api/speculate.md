@@ -110,7 +110,7 @@ So a route can say `{ content: 'hover' }` and leave the skeleton to the app.
 - **`images` is only said on its own.** `speculate: 'visible'` is about the
   skeleton and the page. Their images stay at `'hover'`, which is a finger
   coming down on the link where nothing can hover. They are fetched
-  [after the page](../platform-router/fetch-ahead.md#fetch-the-pages-main-image-too),
+  [after the page](../platform-router/fetch-ahead.md#fetch-the-main-image-too),
   never without it.
 - **A route that says `speculate()` is fetched for Back.** When a visit starts
   on it, its page is fetched
