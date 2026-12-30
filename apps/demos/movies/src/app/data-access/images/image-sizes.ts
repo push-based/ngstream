@@ -51,8 +51,15 @@ export const W780H1170: ImageDimensions = {
  */
 export const POSTER_GRID_SIZES = '(min-width: 1298px) 13vw, (min-width: 600px) 22vw, 31vw';
 
-/** TMDB poster widths offered for a poster in `ui-grid-list`. */
-export const POSTER_GRID_SRCSET = '154w, 185w, 342w';
+/**
+ * TMDB poster widths offered for a poster in `ui-grid-list`. A phone draws one
+ * about 107px wide, which is 187px at a pixel ratio of 1.75 and 300px at 2.8:
+ * just more than `w185` has, and well short of `w342`. TMDB serves `w200` and
+ * `w300` as well, though its configuration does not list them for posters; with
+ * them a list of twenty is less than half the bytes on such a phone, and the
+ * billboard above it has the connection sooner.
+ */
+export const POSTER_GRID_SRCSET = '154w, 200w, 300w, 342w';
 
 /**
  * TMDB backdrop widths offered for a wide still (the list billboard and the
@@ -66,8 +73,12 @@ export const BACKDROP_SRCSET = '300w, 780w, 1280w';
  */
 export const BACKDROP_SIZES = '(min-width: 1298px) calc(100vw - 25rem), 100vw';
 
-/** TMDB poster widths offered for the poster in a detail hero. */
-export const DETAIL_POSTER_SRCSET = '154w, 185w, 342w, 500w';
+/**
+ * TMDB poster widths offered for the poster in a detail hero. On a phone it is
+ * as wide as a tile of the grid, and with the same widths it is the same file:
+ * the one the browser has from the list the visitor came from.
+ */
+export const DETAIL_POSTER_SRCSET = '154w, 200w, 300w, 342w, 500w';
 
 /**
  * `sizes` for the poster in a detail hero, matched to its CSS width
