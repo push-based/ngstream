@@ -1,5 +1,10 @@
 import type { Routes } from '@angular/router';
-import { pagePerUrl, routeCache, routeSkeleton } from '@push-based/ngstream-platform-router';
+import {
+  pagePerUrl,
+  routeCache,
+  routeSkeleton,
+  speculate,
+} from '@push-based/ngstream-platform-router';
 import {
   catalogResources,
   regionHutsResources,
@@ -47,6 +52,22 @@ export const routes: Routes = [
     data: { ...routeSkeleton(), ...pagePerUrl(), ...routeCache({ maxAge: KEPT_FOR }) },
   },
   // #enddocregion walk
+  {
+    // Not in the menu. A page whose largest thing is an image that is only
+    // known with its data: what is preloaded, by a document and by a link.
+    // `speculate()` says what the links would do anyway; said by the route, it
+    // also has the page fetched for Back when it was the visit's first.
+    path: 'picture/:id',
+    title: `A picture${DEMO}`,
+    loadComponent: () => import('./pages/picture').then((m) => m.PicturePage),
+    resources: trailResources,
+    data: {
+      ...routeSkeleton(),
+      ...pagePerUrl(),
+      ...speculate('visible'),
+      ...routeCache({ maxAge: KEPT_FOR }),
+    },
+  },
   {
     path: 'today',
     title: `Open today${DEMO}`,

@@ -134,6 +134,9 @@ further page.
 - **Nothing is fetched on the server**, in an app that does not hydrate, for a
   page the browser renders by `renderOn`, or for a visitor with Save-Data or a 2G
   connection. `prerender()` then does nothing.
+- **The page a visit starts on is fetched by itself**, one second after it was
+  left, when its route or the app says [`speculate`](speculate.md). It came as a
+  document, and Back to it would ask the server.
 - **Nothing is fetched for the route that is on the screen.** The router would
   keep its component. What was asked for is fetched after the next navigation,
   unless it was cancelled.

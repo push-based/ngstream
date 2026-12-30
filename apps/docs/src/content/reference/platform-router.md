@@ -132,6 +132,8 @@ interface FragmentChunk {
   markup: Record<string, string>;
   /** Stylesheets of components that are new to the page with this part. */
   styles?: string[];
+  /** The `<link rel="preload">` of images with `priority` that are new with this part. */
+  preloads?: string[];
 }
 
 const RESOURCES_KEY = '__ngsResources__';
