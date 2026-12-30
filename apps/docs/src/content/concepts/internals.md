@@ -23,6 +23,11 @@ the chunk carries its stylesheet, ahead of the markup that needs it. Without
 that, the block would stay unstyled until the browser rendered the component
 itself at hydration.
 
+The `<link rel="preload">` that `NgOptimizedImage` adds for an image with
+`priority` goes the same way. A browser does not look for images inside a
+`<template>`, so without it the image would wait for the script that moves the
+block into the page, and that waits for the stylesheets.
+
 The script comes last so every template ahead of it has been fully parsed when
 it runs.
 

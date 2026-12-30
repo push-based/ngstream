@@ -157,6 +157,26 @@ test.describe('a page load', () => {
     expect(after.page).toMatch(KEPT);
   });
 
+  test('preloads the image that comes with its data', async ({ request }) => {
+    await withShell(request);
+    const path = `/picture/1${unused()}`;
+    const preload = /<link(?=[^>]*rel="preload")[^>]*favicon\.svg\?trail=1[^>]*>/g;
+
+    // Not known when the head went out: it is in front of the part the image
+    // is in, whose `<template>` the browser does not look into.
+    const rendered = await (await request.get(path)).text();
+    expect(rendered.match(preload)).toHaveLength(1);
+    expect(rendered.search(preload)).toBeGreaterThan(rendered.indexOf('</head>'));
+    expect(rendered.search(preload)).toBeLessThan(rendered.indexOf('<template data-ngs='));
+
+    // Known from the start for a page that was kept.
+    const kept = await request.get(path);
+    expect(madeOf(kept).page).toMatch(KEPT);
+    const html = await kept.text();
+    expect(html.match(preload)).toHaveLength(1);
+    expect(html.search(preload)).toBeLessThan(html.indexOf('</head>'));
+  });
+
   test('to a URL that redirects is rendered whole, as it was before', async ({ request }) => {
     await withShell(request);
 

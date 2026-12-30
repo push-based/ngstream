@@ -75,6 +75,9 @@ const LINK_OBSERVER = new InjectionToken<LinkObserver>('LINK_OBSERVER', {
  * A link that leaves the view, or that the pointer leaves, gives up a page
  * that is still on its way.
  *
+ * When the pointer is over the link, or a finger comes down on it, the images
+ * the page preloads are fetched too (`images`).
+ *
  * Where nothing can hover, as on a phone, `hover` is taken as `visible`: see
  * `speculateWithoutHover` in `providePlatformRouter()`.
  */
@@ -82,6 +85,7 @@ const LINK_OBSERVER = new InjectionToken<LinkObserver>('LINK_OBSERVER', {
   selector: '[routerLink][speculate]',
   host: {
     '(pointerenter)': 'pointedAt($event)',
+    '(pointerdown)': 'pressed()',
     '(focusin)': 'pointedAt()',
     '(pointerleave)': 'leftAlone()',
     '(focusout)': 'leftAlone()',
@@ -131,6 +135,17 @@ export class SpeculateLink {
         this.whileVisible = this.speculation.prerenderFor(tree, this.speculate(), 'visible');
       }
     }, SEEN_AFTER);
+  }
+
+  /**
+   * A click is about to come: what is here of the page has its images fetched
+   * now. For a finger, which has not pointed at the link before.
+   */
+  protected pressed(): void {
+    const tree = this.link.urlTree;
+    if (tree !== null) {
+      this.speculation.pressed(tree, this.speculate());
+    }
   }
 
   protected pointedAt(event?: Event): void {

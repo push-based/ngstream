@@ -127,9 +127,16 @@ The shell's `<head>` is no page's. The page's own goes into it:
 | A `<link rel="preload">`                 | Added: Angular writes one for an image marked as the priority |
 | The components' stylesheets              | Added, unless the shell has them                              |
 
+An image in a `@defer` block that waits for data is only known once the block is
+rendered. Its preload is then sent right in front of the block. A page that the
+server [has kept](keep-pages.md) is known to its end, so its document has every
+preload in the head.
+
 When the shell goes first, the head is sent before the page is rendered. The
 server remembers what the URL's page put there the last time and sends that. If
-the title has changed since, a script sets the new one. A changed `<meta>` is
+the title has changed since, a script sets the new one. The preloads of the last
+time are sent only for a page with [`routeCache()`](../api/route-cache.md),
+which is the same for every visitor. A changed `<meta>` is
 sent with the next page load.
 
 ## Options

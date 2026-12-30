@@ -406,6 +406,127 @@ test.describe('where nothing can hover, as on a phone', () => {
   });
 });
 
+test.describe('the image a page preloads', () => {
+  /** The pictures asked for from here on, by the trail each is of. */
+  const watchImages = (page: Page): string[] => {
+    const images: string[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === '/favicon.svg' && url.searchParams.has('trail')) {
+        images.push(url.searchParams.get('trail') ?? '');
+      }
+    });
+    return images;
+  };
+
+  test('is fetched when its link is pointed at, and not when it is in view', async ({ page }) => {
+    await open(page, '/picture/1');
+    const images = watchImages(page);
+    await expect(held(page).filter({ hasText: '/picture/2' })).toContainText('ready');
+    await page.waitForTimeout(300);
+    expect(images).toEqual([]);
+
+    await main(page).getByRole('link', { name: /^Next/ }).hover();
+    await expect.poll(() => images).toEqual(['2']);
+  });
+
+  test('is fetched when a finger comes down on its link', async ({ page }) => {
+    await open(page, '/picture/1');
+    const images = watchImages(page);
+    await expect(held(page).filter({ hasText: '/picture/2' })).toContainText('ready');
+
+    // Down only: the click would have the page itself ask for it.
+    await main(page)
+      .getByRole('link', { name: /^Next/ })
+      .dispatchEvent('pointerdown', { pointerType: 'touch' });
+    await expect.poll(() => images).toEqual(['2']);
+    await expect(title(page)).toHaveText('Larch Saddle');
+  });
+});
+
+test.describe('a click that is faster than the skeleton', () => {
+  test('waits for it, and uses the page that is on its way', async ({ page }) => {
+    let letGo: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    await page.route('**/_fragment/**', async (route) => {
+      if (route.request().headers()['x-fragment-only'] === 'skeleton') {
+        await held;
+      }
+      await route.continue();
+    });
+    const fragments = watchFragments(page);
+    await open(page, '/');
+    await expect.poll(() => asked(fragments, 'content')).toContain('/trail/2');
+
+    await main(page).getByRole('link', { name: 'Three Tarns' }).click();
+    await page.waitForTimeout(300);
+    await expect(title(page)).toHaveText('Open a trail');
+    letGo();
+
+    await expect(title(page)).toHaveText('Three Tarns');
+    await expect(answers(page)).toHaveText([FROM_SERVER, FROM_SERVER]);
+    await expect(log(page).first()).toContainText('Fetched before the click');
+    expect(asked(fragments, 'fragment')).toEqual([]);
+    expect(asked(fragments, 'content').filter((url) => url === '/trail/2')).toHaveLength(1);
+    await main(page).getByRole('button', { name: 'Save this trail' }).click();
+    await expect(main(page).getByRole('button', { name: 'Saved' })).toBeVisible();
+  });
+
+  test('asks for the whole page when no skeleton comes', async ({ page }) => {
+    let letGo: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    await page.route('**/_fragment/**', async (route) => {
+      if (route.request().headers()['x-fragment-only'] === 'skeleton') {
+        await held;
+        // What the handler says to a browser of another build.
+        await route.fulfill({ status: 204 });
+        return;
+      }
+      await route.continue();
+    });
+    const fragments = watchFragments(page);
+    await open(page, '/');
+    await expect.poll(() => asked(fragments, 'content')).toContain('/trail/2');
+
+    await main(page).getByRole('link', { name: 'Three Tarns' }).click();
+    letGo();
+
+    await expect(title(page)).toHaveText('Three Tarns');
+    await expect(answers(page)).toHaveText([FROM_SERVER, FROM_SERVER]);
+    expect(asked(fragments, 'fragment')).toEqual(['/trail/2']);
+  });
+});
+
+test.describe('the page a visit starts on', () => {
+  test('is fetched once it is left, and Back asks for nothing', async ({ page }) => {
+    const fragments = watchFragments(page);
+    await open(page, '/picture/1');
+    await menu(page, 'How it works').click();
+    await expect(title(page)).toHaveText('How a navigation works');
+    await expect(held(page).filter({ hasText: '/picture/1' })).toContainText('ready');
+    const before = fragments.length;
+
+    await page.goBack();
+
+    await expect(title(page)).toHaveText('Larch Saddle');
+    await expect(log(page).first()).toContainText('Fetched before the click');
+    expect(fragments.slice(before).filter(({ page: of }) => of === '/picture/1')).toEqual([]);
+  });
+
+  test('is not, when nobody says that its links have it fetched ahead', async ({ page }) => {
+    const fragments = watchFragments(page);
+    await open(page, '/today');
+    await menu(page, 'How it works').click();
+    await expect(title(page)).toHaveText('How a navigation works');
+    await page.waitForTimeout(1500);
+    expect(fragments.filter(({ page: of }) => of === '/today')).toEqual([]);
+  });
+});
+
 test.describe('a visitor who asked to save data', () => {
   test('has nothing fetched ahead', async ({ page }) => {
     await page.addInitScript(() => {
