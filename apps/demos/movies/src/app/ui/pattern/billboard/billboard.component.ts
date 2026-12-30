@@ -11,8 +11,8 @@ import { formatRating, formatYear } from '../../../shared/cdk/format/format';
  * year, rating and synopsis laid over it, and a link to the detail page.
  *
  * The backdrop is the page's largest image, so it loads with `priority`.
- * The server then renders a preload for it and the browser fetches it at high
- * priority, which keeps it from delaying LCP.
+ * The server then renders a preload for it, which goes out ahead of the block
+ * this is in, and the browser fetches it at high priority.
  */
 @Component({
   imports: [NgOptimizedImage, RouterLink, SpeculateLink],

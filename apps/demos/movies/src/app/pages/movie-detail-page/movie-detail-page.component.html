@@ -44,8 +44,10 @@
         <ul class="hero-chips" aria-label="Genres">
           @for (genre of details.genres; track genre.id) {
             <li>
-              <!-- `speculate`: the genre's list is fetched while its chip is in view. -->
-              <a [routerLink]="['/list/genre/', genre.id]" speculate>{{ genre.name }}</a>
+              <!-- The genre's list is fetched while its chip is in view, and its billboard's image. -->
+              <a [routerLink]="['/list/genre/', genre.id]" [speculate]="{ images: 'visible' }">{{
+                genre.name
+              }}</a>
             </li>
           }
         </ul>
