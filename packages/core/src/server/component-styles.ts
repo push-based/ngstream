@@ -10,6 +10,11 @@
  * stylesheet of a component a `@defer` block depends on can already be in
  * `<head>` while the component has not rendered, and serialization leaves it
  * out.
+ *
+ * The same goes for the `<link rel="preload">` that `NgOptimizedImage` adds for
+ * an image with `priority`: in front of the block's `<template>` the browser
+ * asks for the image as the chunk arrives, not once a script has moved the
+ * block into the page.
  */
 export class ComponentStyles {
   private readonly sent: Set<Element>;
@@ -21,7 +26,7 @@ export class ComponentStyles {
     this.sent = new Set(this.current().filter((element) => shell.includes(element.outerHTML)));
   }
 
-  /** Markup for every component stylesheet the client does not have yet. */
+  /** Markup for every component stylesheet and preload the client does not have yet. */
   takeNew(): string {
     let markup = '';
     for (const element of this.current()) {
@@ -35,7 +40,9 @@ export class ComponentStyles {
 
   private current(): Element[] {
     return Array.from(
-      this.doc.head.querySelectorAll('style[ng-app-id], link[rel="stylesheet"][ng-app-id]'),
+      this.doc.head.querySelectorAll(
+        'style[ng-app-id], link[rel="stylesheet"][ng-app-id], link[rel="preload"]',
+      ),
     );
   }
 }
