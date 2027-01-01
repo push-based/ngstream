@@ -141,7 +141,12 @@ together; the short version:
   `resources` in `nonBlocking()`, and mark their links with `speculate`.
   Where nothing can hover (`(hover: none), (pointer: coarse)`), what is due at
   `hover` is due when the link is seen (`speculateWithoutHover`), and a touch
-  is not a hover. A route with `pagePerUrl()` in its `data`
+  is not a hover. The images a page preloads (`FragmentChunk.preloads`, from
+  `NgOptimizedImage`'s `priority`) are fetched after it, at `images`: `hover`
+  unless said otherwise, which for a finger is `pointerdown`. A document has the
+  same preloads, in its head for a kept page and in front of the part for
+  another. The page a visit starts on is fetched a second after it was left
+  (`fetchForBack`). A route with `pagePerUrl()` in its `data`
   (`shared/page-per-url.ts`) is not kept by the router when its own part of
   the URL changes: `providePlatformRouter()` provides
   `PlatformRouteReuseStrategy` for that, and `Speculation.changedLevel()` goes
@@ -251,8 +256,11 @@ together; the short version:
   scripts, which call Vite+ (`vp`). Angular is compiled by
   `@push-based/vite-plugin-ngp`, except in `apps/examples/angular-cli` and
   `apps/examples/platform-router`, apps made by `ng new --ssr` and built by
-  `ng build` (their `package.json` scripts call `ng`). Nowhere else is there an `angular.json`; `@nx/angular`
-  does not apply here. At the root: `pnpm dev` /
+  `ng build` (their `package.json` scripts call `ng`). Nowhere else is there an `angular.json`. `@nx/angular`
+  is here for one executor, `@nx/angular:package`, which builds the two packages
+  that have Angular declarations (see Packages); it is a target under `nx` in
+  their `package.json`, which have no `build` script, so build them through Nx
+  (`pnpm nx build <project>`). At the root: `pnpm dev` /
   `dev:demo` / `build` / `ready`. Run `vp check` before committing; it formats
   with Oxfmt (not Prettier), lints with Oxlint and enforces module boundaries.
   Import from `vite-plus`, not `vite`. Use pnpm, never npm.
@@ -268,8 +276,21 @@ together; the short version:
   by Angular when published): provide services through an `InjectionToken`
   with a factory, as `STREAM_HYDRATION_CLIENT` does. `packages/platform-router`
   (for `<platform-router-outlet />` and `renderOn`) and `packages/ssr-cache` (for
-  `*ssrCache`) are the exceptions: their builds run `ngc` in partial
-  mode into `out-tsc/`, and `vp pack` bundles that.
+  `*ssrCache`) are the exceptions: `@nx/angular:package` (ng-packagr, in
+  partial mode) builds them from an `ng-package.json`, one for the package and
+  one in a folder per further entry point (`server/`, `vite/`). The `dist/` it
+  writes is the package that is published, with the `package.json` and
+  `exports` ng-packagr generates: `publishConfig.directory` sends pnpm there
+  (with `linkDirectory: false`, or pnpm links the apps to `dist/` and not to
+  the source), and `nx.release` in their `package.json` has the version written into
+  `dist/package.json` too. They have no `files` and no
+  `publishConfig.exports`. ng-packagr compiles each entry point alone, from the folder its
+  entry file is in: the main one is `src/index.ts` and takes `client/` and
+  `shared/`, and `server/` imports what it needs of those from the package's
+  own name, never by a path into `shared/`. What is not for applications is
+  exported for it in `src/private-export.ts` under a `ɵ` name. ng-packagr is
+  deprecated since 22.3 in favour of `@angular/build:library`; this is the
+  build for now.
 - **New runtime adapter**: a new `packages/adapters/<runtime>` named
   `@push-based/ngstream-<runtime>`, tagged `type:package` and
   `runtime:<runtime>`, depending on the core with `workspace:*`, wrapping

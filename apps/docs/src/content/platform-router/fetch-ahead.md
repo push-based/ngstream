@@ -204,6 +204,7 @@ speculate({ skeleton: 'visible', content: 'hover', maxAge: 10 });
 | ---------- | --------------------------------------------------------------------------- | ----------- |
 | `skeleton` | When the route's skeleton is fetched                                        | `'visible'` |
 | `content`  | When the page for the link's URL is rendered                                | `'visible'` |
+| `images`   | When the images that page preloads are fetched                              | `'hover'`   |
 | `maxAge`   | For how many seconds a page that was fetched ahead may be shown for a click | `30`        |
 
 A half that one place leaves out is decided by the next. The example app has one trail
@@ -283,14 +284,14 @@ link is in view, as if it said `'visible'`. Nothing changes for a mouse.
 A menu that is out of view until it is opened then needs nothing more. In the
 movies app the menu is always in view on a wide window, so its links say
 `'hover'`. On a phone the menu slides in, and the lists behind its links are
-fetched when it opens:
+fetched when it opens. `images` is about [their images](#fetch-the-main-image-too):
 
 ```html title="src/app/app-shell/app-shell.component.html"
 <a
   class="navigation--link"
   [routerLink]="['/list', 'category', 'popular']"
   routerLinkActive="active"
-  speculate="hover"
+  [speculate]="{ skeleton: 'hover', content: 'hover', images: 'visible' }"
   ariaCurrentWhenActive="page"
 >
   …
@@ -316,6 +317,38 @@ providePlatformRouter({ speculateWithoutHover: 'never' }),
 The browser says which kind of device it is with the media query
 `(hover: none), (pointer: coarse)`. A laptop with a touch screen has a mouse as
 its main pointer and is not one of them.
+
+### Fetch the main image too
+
+A page that is here before the click still has its images to load after it. The
+large one at the top is then what the visitor waits for. An image with
+[`priority`](https://angular.dev/guide/image-optimization) on its
+`NgOptimizedImage` is one the page preloads, and it can be fetched ahead with
+the page:
+
+- **`'hover'`, the default:** when the pointer has been over the link for 80 ms.
+  On a phone, when a finger comes down on the link: about 100 ms before the
+  click.
+- **`'visible'`:** when the link is in view, at a low priority.
+- **`'never'`:** with the page, after the click.
+
+```html
+<a [routerLink]="['/list/genre', genre.id]" [speculate]="{ images: 'visible' }">
+  {{ genre.name }}
+</a>
+```
+
+An image is often more bytes than the page it is on, so say `'visible'` for a
+few links and not for a list of twenty. An image is only fetched for a page that
+is: with `content: 'hover'` it waits for the pointer too, where there is one.
+
+In the movies app a list opens with a wide picture. How long after the tap the
+largest thing on the screen was there, on Lighthouse's phone with its slow 4G:
+
+| The tap                              | The image after the click | The image ahead |
+| ------------------------------------ | ------------------------- | --------------- |
+| A list in the menu, which was opened | 3.3 s                     | 0.1 s           |
+| A genre on a movie's page            | 2.9 s                     | 0.1 s           |
 
 ## A link to the route that is up
 
@@ -388,6 +421,25 @@ closed or the app is deployed anew.
 A page of a route with [`routeCache()`](../api/route-cache.md) is held for as
 long as the server keeps it, when that is longer than `maxAge`: asking again
 would bring the same answer.
+
+## Back to the page the visit started on
+
+The first page of a visit comes as a document, so there is no fragment of it to
+go Back to. It is fetched when the visitor has left it, one second after the
+first navigation, and Back then shows it without a request. That is done when
+the page's route says [`speculate()`](../api/speculate.md) or the app says
+`providePlatformRouter({ speculate })`, and not with `content: 'never'`.
+
+## A click that is faster than the fetch
+
+A click takes what there is:
+
+| What is here at the click               | What the click does                                          |
+| --------------------------------------- | ------------------------------------------------------------ |
+| The skeleton and the page               | Shows the page                                               |
+| The skeleton                            | Shows it, and streams the page into it                       |
+| Neither, and the skeleton is on its way | Waits for the skeleton, and uses the page that was asked for |
+| Neither, and nothing was asked for      | Asks for the whole page, and waits for it                    |
 
 ## Fetch a page from code
 

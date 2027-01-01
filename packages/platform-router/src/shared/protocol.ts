@@ -225,6 +225,13 @@ export interface FragmentChunk {
   markup: Record<string, string>;
   /** Stylesheets of components that are new to the page with this part; see `FragmentPayload.styles`. */
   styles?: string[];
+  /**
+   * The `<link rel="preload">` elements this part's render added to the head,
+   * as markup: what `NgOptimizedImage` does for an image with `priority`. A
+   * document has them in front of the part, or in its head when the page was
+   * kept; a page that is fetched ahead can have its images fetched by them.
+   */
+  preloads?: string[];
 }
 
 /**

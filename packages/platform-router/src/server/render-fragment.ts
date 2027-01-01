@@ -22,22 +22,24 @@ import {
   nameTemplates,
   whenRendered,
 } from '@push-based/ngstream-core/server';
-import { INPUT_BINDER } from '../shared/input-binding';
 import {
+  ɵINPUT_BINDER as INPUT_BINDER,
   FRAGMENT_BUILD,
   type FragmentChunk,
   type FragmentContent,
   type FragmentHead,
   type FragmentPart,
   type FragmentPayload,
-  NGH,
+  ɵNGH as NGH,
   type ResourcesPayload,
   type TransferredResources,
-} from '../shared/protocol';
-import { lifetimeOf } from '../shared/route-cache';
-import { hydrationIdOf } from '../shared/shell';
-import { fingerprint, skeletonKeyOf } from '../shared/skeleton';
-import { RESOURCE_TRANSFER, SENT_RESOURCES } from '../shared/transfer-resources';
+  ɵlifetimeOf as lifetimeOf,
+  ɵhydrationIdOf as hydrationIdOf,
+  ɵfingerprint as fingerprint,
+  ɵskeletonKeyOf as skeletonKeyOf,
+  ɵRESOURCE_TRANSFER as RESOURCE_TRANSFER,
+  ɵSENT_RESOURCES as SENT_RESOURCES,
+} from '@push-based/ngstream-platform-router';
 
 /**
  * All the document a fragment needs. Angular's server platform wants one to
@@ -129,8 +131,26 @@ function forThePage(
   };
 }
 
+/** What the page has preloaded: Angular adds one for an image with `priority`. */
+function preloadsIn(doc: Document): string[] {
+  return Array.from(doc.head.querySelectorAll('link[rel="preload"]'), (link) => link.outerHTML);
+}
+
 /** Angular's server renderer marks the stylesheets it adds for components with this attribute. */
 const COMPONENT_STYLES = 'style[ng-app-id], link[rel="stylesheet"][ng-app-id]';
+
+function stylesIn(doc: Document): string[] {
+  return Array.from(doc.head.querySelectorAll(COMPONENT_STYLES), (style) => style.outerHTML);
+}
+
+/** Those of `markup` that are not in `sent`, which they are added to. */
+function notSent(markup: string[], sent: Set<string>): string[] {
+  const more = markup.filter((element) => !sent.has(element));
+  for (const element of more) {
+    sent.add(element);
+  }
+  return more;
+}
 
 /**
  * Renders what the application's root outlet shows at `url`, and nothing
@@ -319,9 +339,6 @@ export async function renderFragment(
     // The page may have come from another process: see `nameTemplates`.
     nameTemplates(appRef);
     const replay = ɵannotateForHydration(appRef, doc);
-    const styles = (): string[] =>
-      Array.from(doc.head.querySelectorAll(COMPONENT_STYLES), (style) => style.outerHTML);
-
     // What the routes say about keeping this answer; a skeleton has a time of its own.
     const maxAge = part === 'skeleton' ? 0 : lifetimeOf(router.routerState.snapshot.root, level);
     const fragment: FragmentPayload = {
@@ -334,7 +351,7 @@ export async function renderFragment(
       ...(replay.capture.size === 0 || part !== undefined ? {} : { capture: [...replay.capture] }),
       // A document is put together from the root outlet's fragment alone.
       ...(part === undefined && level === 0 ? forThePage(component, doc) : {}),
-      styles: styles(),
+      styles: stylesIn(doc),
       ...(maxAge > 0 ? { maxAge } : {}),
     };
     if (skeleton !== null && tracker !== null) {
@@ -360,7 +377,7 @@ export async function renderFragment(
         const chunks = new ChunkRenderer(appRef, doc);
         content.pending = chunks.begin(tracker.pending()).p;
         content.chunks = readOnce(
-          renderChunks(appRef, tracker, deferBlocks, chunks, styles, new Set(fragment.styles)),
+          renderChunks(appRef, tracker, deferBlocks, chunks, doc, new Set(fragment.styles)),
         );
         // The skeleton has been taken: from here on it is a fragment in parts.
         tracker.release();
@@ -377,7 +394,7 @@ export async function renderFragment(
     const chunks = new ChunkRenderer(appRef, doc);
     fragment.pending = chunks.begin(tracker.pending()).p;
     fragment.chunks = readOnce(
-      renderChunks(appRef, tracker, deferBlocks, chunks, styles, new Set(fragment.styles)),
+      renderChunks(appRef, tracker, deferBlocks, chunks, doc, new Set(fragment.styles)),
     );
     return fragment;
   };
@@ -387,9 +404,11 @@ export async function renderFragment(
     requests: RequestTracker,
     deferBlocks: ServerDeferBlocks,
     chunks: ChunkRenderer,
-    styles: () => string[],
+    doc: Document,
     sentStyles: Set<string>,
   ): AsyncGenerator<FragmentChunk, void, void> {
+    // Those of the first part are in its `head`.
+    const sentPreloads = new Set(preloadsIn(doc));
     try {
       for (;;) {
         const rendered = (async () => {
@@ -412,15 +431,15 @@ export async function renderFragment(
         const flush = chunks.flush(requests.pending(), done);
         // Taken after the flush: rendering the blocks it carries is what adds
         // the styles of components that are new to the page.
-        const newStyles = styles().filter((style) => !sentStyles.has(style));
-        for (const style of newStyles) {
-          sentStyles.add(style);
-        }
-        if (flush !== null || newStyles.length > 0) {
+        const newStyles = notSent(stylesIn(doc), sentStyles);
+        // And the preload of an image that is in one of them.
+        const newPreloads = notSent(preloadsIn(doc), sentPreloads);
+        if (flush !== null || newStyles.length > 0 || newPreloads.length > 0) {
           yield {
             chunk: flush?.chunk ?? { b: [], s: {}, p: requests.pending() },
             markup: Object.fromEntries(flush?.markup ?? []),
             ...(newStyles.length === 0 ? {} : { styles: newStyles }),
+            ...(newPreloads.length === 0 ? {} : { preloads: newPreloads }),
           };
         }
         if (done) {

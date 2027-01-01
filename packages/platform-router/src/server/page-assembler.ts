@@ -18,15 +18,13 @@ import {
   type FragmentChunk,
   type FragmentHead,
   type FragmentPayload,
-  NGH,
-} from '../shared/protocol';
-import {
-  PLATFORM_SHELL,
-  PlatformRouterSlot,
-  SHELL_PATH,
-  SLOT_ELEMENT,
-  hydrationIdOf,
-} from '../shared/shell';
+  ɵNGH as NGH,
+  ɵPLATFORM_SHELL as PLATFORM_SHELL,
+  ɵPlatformRouterSlot as PlatformRouterSlot,
+  ɵSHELL_PATH as SHELL_PATH,
+  ɵSLOT_ELEMENT as SLOT_ELEMENT,
+  ɵhydrationIdOf as hydrationIdOf,
+} from '@push-based/ngstream-platform-router';
 
 type SerializedView = Record<string, unknown>;
 type SerializedDeferBlock = Record<string, unknown>;
@@ -485,6 +483,8 @@ export interface DocumentStart {
   title: string | undefined;
   /** The stylesheets that went out in the head. */
   styles: ReadonlySet<string>;
+  /** The page's own tags that went out in the head, its preloads among them. */
+  preloads: ReadonlySet<string>;
 }
 
 /**
@@ -511,6 +511,7 @@ export function documentStart(
     ahead,
     title: head?.title,
     styles: new Set(styles),
+    preloads: new Set(head?.tags ?? []),
   };
 }
 
@@ -633,8 +634,12 @@ function withSlot(shell: Shell, component: string | null): SerializedView[] {
   return views;
 }
 
-/** One of a fragment's later parts, as a streamed page's chunk in this shell. */
-export function pageChunk(shell: Shell, part: FragmentChunk): string {
+/**
+ * One of a fragment's later parts, as a streamed page's chunk in this shell.
+ * `start` is what went out first: a preload that is in its head is not sent
+ * again.
+ */
+export function pageChunk(shell: Shell, part: FragmentChunk, start?: DocumentStart): string {
   const by = shell.blockBase;
   const chunk: StreamChunk =
     by === 0
@@ -653,7 +658,18 @@ export function pageChunk(shell: Shell, part: FragmentChunk): string {
   for (const [id, text] of Object.entries(part.markup)) {
     markup.set(raised(id, by) as string, rebaseMarkup(text, 0, by));
   }
-  return frameChunk(chunk, markup, (part.styles ?? []).join(''));
+  // In front of the part's markup, which is in a `<template>`: the browser asks
+  // for an image as this arrives, and not once a script has moved the part.
+  const preloads = (part.preloads ?? []).filter((link) => start?.preloads.has(link) !== true);
+  return frameChunk(chunk, markup, [...preloads, ...(part.styles ?? [])].join(''));
+}
+
+/** A page's head with the preloads of its later parts in it. */
+function withPreloads(
+  head: FragmentHead | undefined,
+  preloads: readonly string[],
+): FragmentHead | undefined {
+  return preloads.length === 0 ? head : { ...head, tags: [...(head?.tags ?? []), ...preloads] };
 }
 
 /** A body's lines, as they arrive. The last one needs no line break behind it. */
@@ -806,7 +822,11 @@ export function createPageAssembler(host: PageAssemblerHost, options: ShellOptio
     }
   };
 
-  const remember = (key: string, page: FragmentPayload): void => {
+  const remember = (key: string, page: FragmentPayload, preloads: readonly string[] = []): void => {
+    // The next document for the URL preloads them before its page is known.
+    // Only when the page is the same for everyone, as `routeCache()` says: one
+    // visitor's images are nothing to ask another's browser for.
+    const shared = (page.maxAge ?? 0) > 0 ? preloads : [];
     known.delete(key);
     if (known.size >= MAX_KNOWN) {
       const oldest = known.keys().next();
@@ -814,7 +834,7 @@ export function createPageAssembler(host: PageAssemblerHost, options: ShellOptio
         known.delete(oldest.value);
       }
     }
-    known.set(key, { head: page.head, styles: page.styles ?? [] });
+    known.set(key, { head: withPreloads(page.head, shared), styles: page.styles ?? [] });
   };
 
   return async (request, render, context) => {
@@ -920,9 +940,25 @@ export function createPageAssembler(host: PageAssemblerHost, options: ShellOptio
       const { page, rest } = got;
       const pageAge = there.answer?.headers.get('age') ?? null;
       remember(key, page);
-      const start = documentStart(shell, page.head, page.styles ?? []);
+      let parts: AsyncIterable<FragmentChunk> | FragmentChunk[] = partsOf(rest, (preloads) =>
+        remember(key, page, preloads),
+      );
+      let head = page.head;
+      if (pageAge !== null) {
+        // A page that was kept is here to its end, so the document's head can
+        // have what its later parts preload.
+        try {
+          parts = await all(parts);
+        } catch (error) {
+          console.error('[platform-router] the page could not be put into its shell', error);
+          known.delete(key);
+          return render();
+        }
+        head = known.get(key)?.head ?? head;
+      }
+      const start = documentStart(shell, head, page.styles ?? []);
       const lead = start.text + documentMiddle(shell, page, start);
-      return new Response(follow(lead, shell, rest, encoder), {
+      return new Response(follow(lead, shell, start, parts, rest, encoder), {
         headers: {
           ...headers,
           'server-timing': [
@@ -969,13 +1005,12 @@ export function createPageAssembler(host: PageAssemblerHost, options: ShellOptio
             rest = got.rest;
             remember(key, got.page);
             controller.enqueue(encoder.encode(documentMiddle(shell, got.page, start)));
-            for await (const line of got.rest) {
+            const page = got.page;
+            for await (const part of partsOf(got.rest, (more) => remember(key, page, more))) {
               if (cancelled) {
                 return;
               }
-              controller.enqueue(
-                encoder.encode(pageChunk(shell, JSON.parse(line) as FragmentChunk)),
-              );
+              controller.enqueue(encoder.encode(pageChunk(shell, part, start)));
             }
             controller.enqueue(encoder.encode(shell.parts.tail));
             controller.close();
@@ -1009,10 +1044,40 @@ export function createPageAssembler(host: PageAssemblerHost, options: ShellOptio
   };
 }
 
+/**
+ * The parts on a fragment's later lines. `preloading` is told of every preload
+ * in them so far, each time there are more.
+ */
+async function* partsOf(
+  lines: AsyncIterable<string>,
+  preloading: (preloads: readonly string[]) => void,
+): AsyncGenerator<FragmentChunk, void, void> {
+  const preloads: string[] = [];
+  for await (const line of lines) {
+    const part = JSON.parse(line) as FragmentChunk;
+    if (part.preloads !== undefined) {
+      preloads.push(...part.preloads);
+      preloading(preloads);
+    }
+    yield part;
+  }
+}
+
+async function all<T>(items: AsyncIterable<T>): Promise<T[]> {
+  const list: T[] = [];
+  for await (const item of items) {
+    list.push(item);
+  }
+  return list;
+}
+
 /** A body that sends `lead`, then each of the fragment's later parts as a chunk, then the tail. */
 function follow(
   lead: string,
   shell: Shell,
+  start: DocumentStart,
+  parts: AsyncIterable<FragmentChunk> | FragmentChunk[],
+  /** The lines the parts are read from: given up with the body. */
   rest: AsyncGenerator<string, void, void>,
   encoder: TextEncoder,
 ): ReadableStream<Uint8Array> {
@@ -1022,11 +1087,11 @@ function follow(
       controller.enqueue(encoder.encode(lead));
       void (async () => {
         try {
-          for await (const line of rest) {
+          for await (const part of parts) {
             if (cancelled) {
               return;
             }
-            controller.enqueue(encoder.encode(pageChunk(shell, JSON.parse(line) as FragmentChunk)));
+            controller.enqueue(encoder.encode(pageChunk(shell, part, start)));
           }
           controller.enqueue(encoder.encode(shell.parts.tail));
           controller.close();

@@ -12,6 +12,7 @@ type SpeculateWhen = 'visible' | 'hover' | 'never';
 interface SpeculateParts {
   skeleton?: SpeculateWhen;
   content?: SpeculateWhen;
+  images?: SpeculateWhen;
   maxAge?: number;
 }
 ```
@@ -40,6 +41,7 @@ And for each half:
 | ---------- | --------------- | ----------- | --------------------------------------------------------------------------- |
 | `skeleton` | `SpeculateWhen` | `'visible'` | When the [route's skeleton](route-skeleton.md) is fetched. Once for a route |
 | `content`  | `SpeculateWhen` | `'visible'` | When the page for the link's URL is rendered. Once for each URL             |
+| `images`   | `SpeculateWhen` | `'hover'`   | When the images the page preloads are fetched: those with `priority`        |
 | `maxAge`   | `number`        | `30`        | For how many seconds a page that was fetched ahead may be shown for a click |
 
 ## Returns
@@ -105,6 +107,14 @@ So a route can say `{ content: 'hover' }` and leave the skeleton to the app.
   a link that says `'hover'` is fetched for when it is in view.
   [`speculateWithoutHover: 'never'`](provide-platform-router.md) leaves it at
   the click instead.
+- **`images` is only said on its own.** `speculate: 'visible'` is about the
+  skeleton and the page. Their images stay at `'hover'`, which is a finger
+  coming down on the link where nothing can hover. They are fetched
+  [after the page](../platform-router/fetch-ahead.md#fetch-the-main-image-too),
+  never without it.
+- **A route that says `speculate()` is fetched for Back.** When a visit starts
+  on it, its page is fetched
+  [once it has been left](../platform-router/fetch-ahead.md#back-to-the-page-the-visit-started-on).
 - **`maxAge: 0` keeps nothing.** The content is fetched with every click.
 
 ## See also

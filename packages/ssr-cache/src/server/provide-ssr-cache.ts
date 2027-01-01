@@ -13,7 +13,7 @@ import {
 import { ɵDomRendererFactory2 } from '@angular/platform-browser';
 import { BEFORE_APP_SERIALIZED } from '@angular/platform-server';
 import { READY_MARKUP } from '@push-based/ngstream-core/server';
-import { SSR_CACHE } from '../shared/host';
+import { SSR_CACHE } from '@push-based/ngstream-ssr-cache';
 import { ServerSsrCache } from './server-ssr-cache';
 import { SsrCacheStore } from './store';
 

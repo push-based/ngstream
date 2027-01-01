@@ -38,6 +38,9 @@ export {
   type FragmentRequest,
   type ResourcesPayload,
   type TransferredResources,
-} from '../shared/protocol';
-export { type RouteCacheOptions, routeCache } from '../shared/route-cache';
-export { type RouteSkeletonOptions, routeSkeleton, skeletonKey } from '../shared/skeleton';
+  type RouteCacheOptions,
+  routeCache,
+  type RouteSkeletonOptions,
+  routeSkeleton,
+  skeletonKey,
+} from '@push-based/ngstream-platform-router';

@@ -24,6 +24,10 @@ It has the page a link leads to fetched ahead of the click. It goes on a
 | It leaves the view, or is removed         | A page that is still on its way, and that no other link wants, is given up    |
 | It is clicked                             | The router navigates. The platform router takes what is there for the URL     |
 
+The images the page preloads follow it: 80 ms after the pointer reaches the
+link, or when it is pressed, which a finger does about 100 ms before the click.
+[`images`](speculate.md) says otherwise.
+
 A touch does not count as the pointer reaching a link: it comes with the click,
 or with a scroll. Where nothing can hover, as on a phone, what is due at
 `'hover'` is fetched when the link has been in view, unless the app says

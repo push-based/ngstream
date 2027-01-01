@@ -45,7 +45,9 @@ jobs:
 
       # One call for all of them: the packages depend on each other, and only
       # packages published together are pointed at each other's preview.
-      #   --pnpm            applies `publishConfig.exports` (dist/, not src/)
+      #   --pnpm            applies `publishConfig.exports` (dist/, not src/),
+      #                     and packs `publishConfig.directory` where a
+      #                     package has one (the two ng-packagr builds)
       #   --no-compact      the short URLs need the packages to be on npm
       #   --previewVersion  0.0.0-preview-<commit>, never mistaken for a release
       #   --peerDeps        gives peers between the packages that version too

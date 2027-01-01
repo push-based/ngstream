@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   EnvironmentInjector,
   InjectionToken,
@@ -76,6 +76,15 @@ export interface Prerendering {
   cancel(): void;
 }
 
+/** How long a link is pointed at before its page's images are fetched, in milliseconds. */
+const IMAGES_AFTER = 80;
+
+/**
+ * How long after the first navigation the page before it is fetched, in
+ * milliseconds: the page that navigation leads to has the connection first.
+ */
+const ENTRY_AFTER = 1000;
+
 const NOTHING: Prerendering = { cancel: () => undefined };
 
 /** What is held for clicks to come: for a panel that shows it, and for tests. */
@@ -122,6 +131,8 @@ interface Skeleton {
   /** Null while it is being fetched, and when the server gave none. */
   payload: FragmentHead | null;
   loading: boolean;
+  /** Resolves when it is here, or is known not to come. */
+  coming: Promise<void>;
   /** When it may be asked for again, for one the server did not give. */
   askAgainAt: number;
 }
@@ -141,6 +152,8 @@ interface Page {
   /** Whether parts follow `first`. */
   inParts: boolean;
   chunks: Replay<FragmentChunk>;
+  /** Resolves when all of it is here, and when no more will come. */
+  settled: Promise<void>;
   fetching: AbortController;
   /** How long it is good for once it has arrived, in milliseconds. */
   maxAge: number;
@@ -154,6 +167,10 @@ interface Page {
   complete: boolean;
   /** Whether it was given up, or broke off. */
   dead: boolean;
+  /** What the page preloads, as far as it is here: `<link>` elements, as markup. */
+  preloads: string[];
+  /** How urgently those are fetched as they get here; null for not at all. */
+  images: 'low' | 'high' | null;
   /** While it waits for its turn: starts it at once. */
   hurry: (() => void) | null;
 }
@@ -220,7 +237,8 @@ class Replay<T> {
  * A navigation asks here first (`take`). With the skeleton it does not wait
  * for the server at all: the router shows the skeleton at once, and the page's
  * parts are streamed into it, from what was fetched ahead or from a request
- * made with the click. Without anything it goes the usual way.
+ * made with the click. A skeleton that is still on its way is waited for: it
+ * is small, and was asked for first. Without anything it goes the usual way.
  *
  * Links ask through the `speculate` attribute (`SpeculateLink`), and code can
  * with `prerender()`. Nothing is fetched for a visitor who asked to save data
@@ -232,6 +250,7 @@ class Replay<T> {
  */
 export class Speculation {
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
   private readonly injector = inject(EnvironmentInjector);
   private readonly transferState = inject(TransferState);
   private readonly load = inject(FRAGMENT_LOADER);
@@ -265,14 +284,26 @@ export class Speculation {
    */
   private readonly afterNavigation = new Set<() => void>();
 
+  /** The images that are on their way: a browser may let go of one nobody holds. */
+  private readonly images = new Set<HTMLImageElement>();
+
   private readonly state = signal<SpeculationState>({ skeletons: [], pages: [] });
   /** What is held right now. */
   readonly held: Signal<SpeculationState> = this.state.asReadonly();
 
   constructor() {
     if (this.isBrowser) {
+      // The URL the document was loaded at; null again once it has been left.
+      let entry: string | null | undefined = this.router.navigated ? this.router.url : undefined;
       this.router.events.subscribe((event) => {
         if (event instanceof NavigationEnd) {
+          if (entry === undefined) {
+            entry = event.urlAfterRedirects;
+          } else if (entry !== null && !sameUrl(entry, event.urlAfterRedirects)) {
+            const left = entry;
+            entry = null;
+            setTimeout(() => void this.fetchForBack(left), ENTRY_AFTER);
+          }
           // None of them changes the list while it is read: each asks first.
           for (const attempt of this.afterNavigation) {
             attempt();
@@ -297,8 +328,117 @@ export class Speculation {
     return this.begin(tree, (matched) => ({
       skeleton: options.skeleton !== false,
       content: options.content !== false,
+      images: null,
       maxAge: options.maxAge ?? this.choiceFor(matched, undefined).maxAge,
     }));
+  }
+
+  /**
+   * The page the document was loaded with, once it has been left. It came as a
+   * document and not as a fragment, so it is the one page of the visit that is
+   * not here when the visitor goes Back to it. Only when its route or the app
+   * says that its links have it fetched ahead.
+   */
+  private async fetchForBack(url: string): Promise<void> {
+    if (!this.allowed()) {
+      return;
+    }
+    const tree = this.router.parseUrl(url);
+    const routes = (await this.match(tree))?.routes ?? [];
+    const said =
+      this.options.speculate !== undefined ||
+      routes.some((route) => speculateOf(route.data) !== undefined);
+    if (!said) {
+      return;
+    }
+    const fetching = this.begin(
+      tree,
+      (matched) => {
+        const choice = this.choiceFor(matched, undefined);
+        return {
+          skeleton: choice.skeleton !== 'never',
+          content: choice.content !== 'never',
+          images: null,
+          maxAge: choice.maxAge,
+        };
+      },
+      // No link holds it: once it is here it is kept as one that was clicked is.
+      () => fetching.cancel(),
+    );
+  }
+
+  /**
+   * For a link that is pressed: the images of its page are fetched, if the
+   * page is here or on its way, and the link, its route or the app does not
+   * say `never` for them.
+   */
+  pressed(tree: UrlTree, own: SpeculateChoice | '' | null | undefined): void {
+    if (!this.allowed()) {
+      return;
+    }
+    const url = this.router.serializeUrl(tree);
+    void this.match(tree).then((matched) => {
+      const level = matched === null ? null : this.changedLevel(matched);
+      if (matched === null || level === null || this.choiceFor(matched, own).images === 'never') {
+        return;
+      }
+      const page = this.fresh(url, level);
+      if (page !== undefined) {
+        this.fetchImages(page, 'high');
+      }
+    });
+  }
+
+  /**
+   * Fetches what a page preloads: what is known of it now, and the rest as it
+   * gets here. `low` for a link that is only in view: the page that is up has
+   * the connection first.
+   */
+  private fetchImages(page: Page, priority: 'low' | 'high'): void {
+    if (page.images === null) {
+      page.images = priority;
+      page.preloads.forEach((link) => this.fetchImage(link, priority));
+    }
+  }
+
+  /** What `more` of a page has preloaded. */
+  private preloading(page: Page, more: readonly string[] | undefined): void {
+    for (const link of more ?? []) {
+      page.preloads.push(link);
+      if (page.images !== null) {
+        this.fetchImage(link, page.images);
+      }
+    }
+  }
+
+  /**
+   * Fetches the image a `<link rel="preload">` is for, into the browser's
+   * cache. As an image and not with the link itself: a browser keeps what a
+   * link brought for the page that is up, and warns when that does not show it.
+   */
+  private fetchImage(markup: string, priority: 'low' | 'high'): void {
+    const template = this.document.createElement('template');
+    template.innerHTML = markup;
+    const link = template.content.querySelector('link[rel="preload"][as="image"]');
+    const href = link?.getAttribute('href') ?? '';
+    const srcset = link?.getAttribute('imagesrcset') ?? '';
+    if (link === null || (href === '' && srcset === '')) {
+      return;
+    }
+    const image = this.document.createElement('img');
+    this.images.add(image);
+    image.onload = image.onerror = () => this.images.delete(image);
+    const crossOrigin = link.getAttribute('crossorigin');
+    if (crossOrigin !== null) {
+      image.crossOrigin = crossOrigin === 'use-credentials' ? crossOrigin : 'anonymous';
+    }
+    image.fetchPriority = priority;
+    // `src` last: the browser chooses when it has all of it.
+    image.sizes = link.getAttribute('imagesizes') ?? '';
+    image.srcset = srcset;
+    if (href !== '') {
+      image.src = href;
+    }
   }
 
   /**
@@ -327,6 +467,14 @@ export class Speculation {
       return {
         skeleton: due(choice.skeleton),
         content: due(choice.content),
+        // Not `due()`: they are more than the page, so seeing the link is not
+        // enough where nothing can hover. See `pressed`.
+        images:
+          choice.images === 'never' || (moment === 'visible' && choice.images !== 'visible')
+            ? null
+            : moment === 'visible'
+              ? 'low'
+              : 'high',
         maxAge: choice.maxAge,
       };
     });
@@ -381,35 +529,71 @@ export class Speculation {
       return { ...this.whole(held), speculated: 'page' };
     }
 
-    if (key !== null && skeleton !== null) {
-      let page = held?.kind === 'content' ? held : null;
-      const first = page?.first as ContentHead | null | undefined;
-      if (first !== undefined && first !== null) {
-        if (first.mark !== skeleton.mark) {
-          this.doesNotFit(key, url);
-          return null;
-        }
-        if (!sameUrl(first.url, url)) {
-          // The server's router went elsewhere; the navigation finds out its own way.
-          return null;
-        }
+    if (key !== null && (skeleton !== null || this.skeletons.get(key)?.loading === true)) {
+      const ahead = held?.kind === 'content' ? held : null;
+      if (ahead !== null && skeleton !== null && !this.fits(key, skeleton, ahead, url)) {
+        return null;
       }
-      const ahead = page !== null;
-      page ??= this.start(url, level, 'content', this.maxAgeOf(root), request, true);
+      const page = ahead ?? this.start(url, level, 'content', this.maxAgeOf(root), request, true);
       this.wanted(page);
       page.taken = true;
       // A click does not wait for the pages in front of it.
       page.hurry?.();
+      const fetching = this.taking(page);
       return {
-        payload: this.compose(key, skeleton, page, url),
-        fetching: this.taking(page),
-        speculated: ahead ? 'content' : 'skeleton',
+        payload:
+          skeleton !== null
+            ? this.compose(key, skeleton, page, url)
+            : this.composeWhenHere(key, page, url, request, fetching.signal),
+        fetching,
+        speculated: ahead !== null ? 'content' : 'skeleton',
       };
     }
 
     // Nothing is here. No longer than the server keeps it: a page nobody said
     // may be fetched ahead is not shown from memory for the 30 s one that was.
     return this.whole(this.start(url, level, 'fragment', 0, request, true));
+  }
+
+  /** Whether a page's parts, as far as the server has said, go into the skeleton at this URL. */
+  private fits(key: string, skeleton: FragmentHead, page: Page, url: string): boolean {
+    const first = page.first as ContentHead | null | undefined;
+    if (first === undefined || first === null) {
+      return true;
+    }
+    if (first.mark !== skeleton.mark) {
+      this.doesNotFit(key, url);
+      return false;
+    }
+    // Not the same: the server's router went elsewhere. The navigation finds out its own way.
+    return sameUrl(first.url, url);
+  }
+
+  /**
+   * The same as `compose`, for a click that was faster than the route's
+   * skeleton. When none comes after all, the parts have nothing to go into,
+   * and the page is asked for whole.
+   */
+  private async composeWhenHere(
+    key: string,
+    page: Page,
+    url: string,
+    request: FragmentRequest | undefined,
+    signal: AbortSignal,
+  ): Promise<FragmentPayload | null> {
+    await this.skeletons.get(key)?.coming;
+    if (signal.aborted) {
+      return null;
+    }
+    const skeleton = this.skeletons.get(key)?.payload ?? null;
+    if (skeleton !== null) {
+      return this.fits(key, skeleton, page, url) ? this.compose(key, skeleton, page, url) : null;
+    }
+    page.fetching.abort();
+    this.drop(page);
+    const instead = this.whole(this.start(url, page.level, 'fragment', 0, request, true));
+    signal.addEventListener('abort', () => instead.fetching.abort(), { once: true });
+    return instead.payload;
   }
 
   /** A page that is a fragment of its own, for a navigation. */
@@ -504,7 +688,14 @@ export class Speculation {
 
   private begin(
     tree: UrlTree,
-    decide: (matched: MatchedRoutes) => { skeleton: boolean; content: boolean; maxAge: number },
+    decide: (matched: MatchedRoutes) => {
+      skeleton: boolean;
+      content: boolean;
+      images: 'low' | 'high' | null;
+      maxAge: number;
+    },
+    /** Called when the page is here, or no more of it will come. */
+    settled?: () => void,
   ): Prerendering {
     if (!this.allowed()) {
       return NOTHING;
@@ -580,6 +771,19 @@ export class Speculation {
         return;
       }
       page.holders++;
+      const asked = page;
+      const { images } = what;
+      if (images !== null) {
+        // Not for a link the pointer only passes.
+        setTimeout(() => {
+          if (page === asked) {
+            this.fetchImages(asked, images);
+          }
+        }, IMAGES_AFTER);
+      }
+      if (settled !== undefined) {
+        void asked.settled.then(settled);
+      }
     };
     this.afterNavigation.add(attempt);
     attempt();
@@ -777,9 +981,14 @@ export class Speculation {
     ) {
       return held;
     }
-    const skeleton: Skeleton = { payload: null, loading: true, askAgainAt: 0 };
+    const skeleton: Skeleton = {
+      payload: null,
+      loading: true,
+      coming: Promise.resolve(),
+      askAgainAt: 0,
+    };
     this.skeletons.set(key, skeleton);
-    void this.parts
+    skeleton.coming = this.parts
       .skeleton(url, key, undefined, level)
       .catch(() => null)
       .then((payload) => {
@@ -830,6 +1039,10 @@ export class Speculation {
   ): Page {
     const fetching = new AbortController();
     let free: () => void = () => undefined;
+    let settle: () => void = () => undefined;
+    const settled = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
     const page: Page = {
       key: pageKey(url, level),
       url,
@@ -839,6 +1052,7 @@ export class Speculation {
       first: undefined,
       inParts: false,
       chunks: new Replay<FragmentChunk>(),
+      settled,
       fetching,
       maxAge,
       until: Number.POSITIVE_INFINITY,
@@ -846,6 +1060,8 @@ export class Speculation {
       taken: false,
       complete: false,
       dead: false,
+      preloads: [],
+      images: null,
       hurry: null,
     };
     fetching.signal.addEventListener(
@@ -866,12 +1082,14 @@ export class Speculation {
         // It broke off. What a navigation is reading ends there; nobody else gets it.
         this.drop(page);
       }
+      settle();
       this.changed();
     };
     const pump = async (chunks: AsyncIterable<FragmentChunk>): Promise<void> => {
       try {
         for await (const chunk of chunks) {
           page.chunks.push(chunk);
+          this.preloading(page, chunk.preloads);
           if (chunk.chunk.done === true) {
             page.complete = true;
           }
@@ -901,6 +1119,7 @@ export class Speculation {
         return null;
       }
       const { chunks, ...first } = answer;
+      this.preloading(page, 'head' in first ? first.head?.tags : undefined);
       page.inParts = chunks !== undefined;
       if (chunks === undefined) {
         page.complete = true;
