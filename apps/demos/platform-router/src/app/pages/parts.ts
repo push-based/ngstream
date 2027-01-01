@@ -113,5 +113,10 @@ export class ItemsSkeleton {}
 })
 export class DataPart {
   readonly name = input('Data');
-  protected readonly data = httpResource<Data>(() => DATA_URL);
+  /** Which item's data. Without it, the data is the same on every page. */
+  readonly item = input<string>();
+  protected readonly data = httpResource<Data>(() => {
+    const item = this.item();
+    return item === undefined ? DATA_URL : `${DATA_URL}?item=${encodeURIComponent(item)}`;
+  });
 }

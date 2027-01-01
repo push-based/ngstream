@@ -13,7 +13,7 @@ const whole = createPlatformRouterHandler({
   config,
   allowedHosts,
   stream: false,
-  // No page here is kept: each click shows what a render takes.
+  // Nothing is kept here: each click shows what a render takes.
   store: false,
 });
 
@@ -23,8 +23,18 @@ const whole = createPlatformRouterHandler({
  */
 const inParts = createPlatformRouterHandler({ config, allowedHosts, store: false });
 
+/** With a store, which is the default: it keeps the pages of routes with `routeCache()`. */
+const kept = createPlatformRouterHandler({ config, allowedHosts, stream: false });
+
 /** The cases that are about parts. A skeleton is the first of them, and the data follows. */
 const IN_PARTS = [fragmentUrl('/parts/'), fragmentUrl('/skeleton/')];
+
+function fragmentsFor(pathname: string) {
+  if (pathname.startsWith(fragmentUrl('/kept/'))) {
+    return kept;
+  }
+  return IN_PARTS.some((path) => pathname.startsWith(path)) ? inParts : whole;
+}
 
 /** A page load: the whole document. */
 const pages = createStreamingWorker({
@@ -39,9 +49,10 @@ export default {
   fetch: async (request, env, ctx) => {
     const { pathname } = new URL(request.url);
     if (pathname === DATA_URL) {
-      return Response.json(await answer('browser'), { headers: { 'cache-control': 'no-store' } });
+      return Response.json(await answer('browser', request.url), {
+        headers: { 'cache-control': 'no-store' },
+      });
     }
-    const fragments = IN_PARTS.some((path) => pathname.startsWith(path)) ? inParts : whole;
-    return fragments(request, ctx) ?? pages.fetch(request, env, ctx);
+    return fragmentsFor(pathname)(request, ctx) ?? pages.fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;

@@ -1,4 +1,9 @@
-import { type HttpBackend, type HttpEvent, HttpResponse } from '@angular/common/http';
+import {
+  type HttpBackend,
+  type HttpEvent,
+  type HttpRequest,
+  HttpResponse,
+} from '@angular/common/http';
 import { type Observable, from, map } from 'rxjs';
 import type { By } from './cases';
 import { DELAYS, wait } from './delays';
@@ -11,10 +16,12 @@ export interface Data {
   loadedBy: By;
 }
 
-/** The demo's API: one answer, after a while. */
-export async function answer(loadedBy: By): Promise<Data> {
+/** The demo's API: its answer after a while, for one item when the URL says which. */
+export async function answer(loadedBy: By, url: string): Promise<Data> {
   await wait(DELAYS.data);
-  return { items: ['Item 1', 'Item 2', 'Item 3'], loadedBy };
+  const item = new URL(url, 'http://localhost').searchParams.get('item');
+  const name = item === null ? 'Item' : `Item ${item}, part`;
+  return { items: [1, 2, 3].map((n) => `${name} ${n}`), loadedBy };
 }
 
 /**
@@ -22,7 +29,7 @@ export async function answer(loadedBy: By): Promise<Data> {
  * on: it answers itself. The browser makes a request, to see in the Network panel.
  */
 export class ServerBackend implements HttpBackend {
-  handle(): Observable<HttpEvent<unknown>> {
-    return from(answer('server')).pipe(map((body) => new HttpResponse({ status: 200, body })));
+  handle({ url }: HttpRequest<unknown>): Observable<HttpEvent<unknown>> {
+    return from(answer('server', url)).pipe(map((body) => new HttpResponse({ status: 200, body })));
   }
 }
