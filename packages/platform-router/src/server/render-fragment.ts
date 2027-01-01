@@ -22,22 +22,24 @@ import {
   nameTemplates,
   whenRendered,
 } from '@push-based/ngstream-core/server';
-import { INPUT_BINDER } from '../shared/input-binding';
 import {
+  ɵINPUT_BINDER as INPUT_BINDER,
   FRAGMENT_BUILD,
   type FragmentChunk,
   type FragmentContent,
   type FragmentHead,
   type FragmentPart,
   type FragmentPayload,
-  NGH,
+  ɵNGH as NGH,
   type ResourcesPayload,
   type TransferredResources,
-} from '../shared/protocol';
-import { lifetimeOf } from '../shared/route-cache';
-import { hydrationIdOf } from '../shared/shell';
-import { fingerprint, skeletonKeyOf } from '../shared/skeleton';
-import { RESOURCE_TRANSFER, SENT_RESOURCES } from '../shared/transfer-resources';
+  ɵlifetimeOf as lifetimeOf,
+  ɵhydrationIdOf as hydrationIdOf,
+  ɵfingerprint as fingerprint,
+  ɵskeletonKeyOf as skeletonKeyOf,
+  ɵRESOURCE_TRANSFER as RESOURCE_TRANSFER,
+  ɵSENT_RESOURCES as SENT_RESOURCES,
+} from '@push-based/ngstream-platform-router';
 
 /**
  * All the document a fragment needs. Angular's server platform wants one to

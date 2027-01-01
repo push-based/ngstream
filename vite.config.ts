@@ -14,6 +14,9 @@ export default defineConfig({
       'nx/enforce-module-boundaries': [
         'error',
         {
+          // A further entry point of an ng-packagr package (`./server`) imports
+          // the main one by the package's name: ng-packagr compiles each alone.
+          allowCircularSelfDependency: true,
           depConstraints: [
             { sourceTag: 'type:app', onlyDependOnLibsWithTags: ['type:package', 'type:lib'] },
             // Published packages can't reach into the private libs.

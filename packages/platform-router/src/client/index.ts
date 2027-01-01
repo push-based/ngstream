@@ -53,6 +53,7 @@ export {
   FRAGMENT_STREAM_TYPE,
   type FragmentChunk,
   type FragmentContent,
+  type FragmentHead,
   type FragmentPart,
   type FragmentPayload,
   type FragmentRequest,

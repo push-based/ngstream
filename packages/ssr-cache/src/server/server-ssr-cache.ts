@@ -20,7 +20,7 @@ import {
   isOneComponent,
   rootNodesOf,
 } from '@push-based/ngstream-core/server';
-import type { SsrCacheHost, SsrCacheRegion } from '../shared/host';
+import type { SsrCacheHost, SsrCacheRegion } from '@push-based/ngstream-ssr-cache';
 import { ShellEventTypes } from './event-types';
 import {
   type KeptPart,

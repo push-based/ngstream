@@ -55,10 +55,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The packages an Angular CLI app installs, packed as npm would get them.
+      # Built through Nx: the build of a package with Angular declarations is
+      # an Nx target (`@nx/angular:package`), not a script.
       - run: |
           mkdir -p packs
+          pnpm exec nx run-many -t build -p @push-based/ngstream-core @push-based/ngstream-angular-cli @push-based/ngstream-platform-router @push-based/ngstream-ssr-cache
           for name in core adapters/angular-cli platform-router ssr-cache; do
-            (cd packages/$name && pnpm run build && pnpm pack --pack-destination "$GITHUB_WORKSPACE/packs")
+            (cd packages/$name && pnpm pack --pack-destination "$GITHUB_WORKSPACE/packs")
           done
       - uses: actions/upload-artifact@v4
         with:
