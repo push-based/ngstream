@@ -18,15 +18,13 @@ import {
   type FragmentChunk,
   type FragmentHead,
   type FragmentPayload,
-  NGH,
-} from '../shared/protocol';
-import {
-  PLATFORM_SHELL,
-  PlatformRouterSlot,
-  SHELL_PATH,
-  SLOT_ELEMENT,
-  hydrationIdOf,
-} from '../shared/shell';
+  ɵNGH as NGH,
+  ɵPLATFORM_SHELL as PLATFORM_SHELL,
+  ɵPlatformRouterSlot as PlatformRouterSlot,
+  ɵSHELL_PATH as SHELL_PATH,
+  ɵSLOT_ELEMENT as SLOT_ELEMENT,
+  ɵhydrationIdOf as hydrationIdOf,
+} from '@push-based/ngstream-platform-router';
 
 type SerializedView = Record<string, unknown>;
 type SerializedDeferBlock = Record<string, unknown>;

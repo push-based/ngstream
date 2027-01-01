@@ -12,8 +12,8 @@ import {
   type FragmentContent,
   type FragmentPayload,
   type FragmentRequest,
-  fragmentLevelOf,
-} from '../shared/protocol';
+  ɵfragmentLevelOf as fragmentLevelOf,
+} from '@push-based/ngstream-platform-router';
 import type { PageAssembler } from '@push-based/ngstream-core/server';
 import { type FragmentStore, type KeptFragment, createFragmentStore } from './fragment-store';
 import { type ShellOptions, createPageAssembler } from './page-assembler';

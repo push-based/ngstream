@@ -140,8 +140,10 @@ package's `exports` points at `src/`) and ngp compiles it with the app, so
 when pnpm packs them. The packages carry no Angular decorators, so they need no
 partial compilation and work in any Angular build. `packages/platform-router`
 and `packages/ssr-cache` are the exceptions: `<platform-router-outlet />` and `*ssrCache`
-are directives, so their builds run Angular's
-compiler (`ngc`, in partial mode) before `vp pack`.
+are directives, so they are built by `@nx/angular:package` (ng-packagr, in
+partial mode) from an `ng-package.json`. What ng-packagr writes into `dist/` is
+the package, with a `package.json` of its own, and `publishConfig.directory`
+makes pnpm pack and publish that folder.
 
 **Module boundaries.** Each `package.json` carries Nx tags, and
 `nx/enforce-module-boundaries` (run by Oxlint in `vp check`) holds them:
@@ -211,10 +213,11 @@ In each app:
 
 In each package:
 
-| Target      | What it does                                  |
-| ----------- | --------------------------------------------- |
-| `build`     | `vp pack`: ESM and `.d.ts` to `dist/`         |
-| `typecheck` | `tsc --noEmit` against the strict base config |
+| Target      | What it does                                       |
+| ----------- | -------------------------------------------------- |
+| `build`     | `vp pack`: ESM and `.d.ts` to `dist/`              |
+|             | (`@nx/angular:package` in the two with directives) |
+| `typecheck` | `tsc --noEmit` against the strict base config      |
 
 ### TMDB credentials
 

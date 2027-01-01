@@ -25,36 +25,19 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/client/index.ts",
+    ".": "./src/index.ts",
     "./server": "./src/server/index.ts",
     "./vite": "./src/vite.ts",
     "./package.json": "./package.json"
   },
-  "files": [
-    "dist"
-  ],
   "scripts": {
-    "build": "ngc -p tsconfig.build.json && vp pack",
     "typecheck": "tsc --noEmit"
   },
   "publishConfig": {
     "access": "public",
     "tag": "next",
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "./server": {
-        "types": "./dist/server.d.ts",
-        "default": "./dist/server.js"
-      },
-      "./vite": {
-        "types": "./dist/vite.d.ts",
-        "default": "./dist/vite.js"
-      },
-      "./package.json": "./package.json"
-    }
+    "directory": "dist",
+    "linkDirectory": false
   },
   "dependencies": {
     "@push-based/ngstream-core": "workspace:*"
@@ -83,13 +66,35 @@
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "typescript": "~6.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
-    "vite-plus": "1.11.1"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001"
   },
   "nx": {
     "tags": [
       "type:package",
       "runtime:agnostic"
-    ]
+    ],
+    "targets": {
+      "build": {
+        "executor": "@nx/angular:package",
+        "dependsOn": [
+          "^build"
+        ],
+        "outputs": [
+          "{projectRoot}/dist"
+        ],
+        "options": {
+          "project": "packages/platform-router/ng-package.json",
+          "tsConfig": "packages/platform-router/tsconfig.build.json"
+        }
+      }
+    },
+    "release": {
+      "version": {
+        "manifestRootsToUpdate": [
+          "{projectRoot}",
+          "{projectRoot}/dist"
+        ]
+      }
+    }
   }
 }

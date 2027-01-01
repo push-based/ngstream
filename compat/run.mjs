@@ -335,9 +335,14 @@ function plainNavigation() {
 function packPackages(out) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  for (const name of ['core', 'adapters/angular-cli', 'platform-router', 'ssr-cache']) {
-    const dir = join(root, 'packages', name);
-    run('pnpm', ['run', 'build'], dir);
+  const dirs = ['core', 'adapters/angular-cli', 'platform-router', 'ssr-cache'].map((name) =>
+    join(root, 'packages', name),
+  );
+  // Through Nx: the build of a package with Angular declarations is an Nx
+  // target (`@nx/angular:package`), not a script.
+  const names = dirs.map((dir) => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name);
+  run('pnpm', ['exec', 'nx', 'run-many', '-t', 'build', '-p', ...names], root);
+  for (const dir of dirs) {
     run('pnpm', ['pack', '--pack-destination', out], dir);
   }
   return out;
