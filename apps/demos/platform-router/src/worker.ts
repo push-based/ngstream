@@ -1,37 +1,47 @@
 import eventDispatchContract from '@angular/core/event-dispatch-contract.min.js?raw';
+import { fragmentUrl } from '@push-based/ngstream-platform-router';
 import { createPlatformRouterHandler } from '@push-based/ngstream-platform-router/server';
 import { createStreamingWorker } from '@push-based/ngstream-cloudflare';
+import { DATA_URL, answer } from './app/api';
 import { App } from './app/app';
 import { config } from './app/app.config.server';
 
 const allowedHosts = ['localhost', 'ngstream-fragments-demo.chris-holder.workers.dev'];
 
-/**
- * A navigation inside the running app: `/_fragment/trail/3` is the component
- * the router shows at `/trail/3`, rendered without the document, the root
- * component or the navigation log around it.
- */
-const fragments = createPlatformRouterHandler({ config, allowedHosts });
+/** A click: one page's component, alone, sent when all of it is there. */
+const whole = createPlatformRouterHandler({
+  config,
+  allowedHosts,
+  stream: false,
+  // No page here is kept: each click shows what a render takes.
+  store: false,
+});
 
 /**
- * A page load: a streamed document. With `assemble` it is put together from the
- * app's shell, which is rendered once and kept, and the page's fragment: the
- * shell goes out before anything is rendered, and a page the server has kept
- * costs no render at all.
+ * The same, sent as it is before its data is there, and the data when it is.
+ * An app needs one of the two, and this is the default: the demo compares them.
  */
+const inParts = createPlatformRouterHandler({ config, allowedHosts, store: false });
+
+/** The cases that are about parts. A skeleton is the first of them, and the data follows. */
+const IN_PARTS = [fragmentUrl('/parts/'), fragmentUrl('/skeleton/')];
+
+/** A page load: the whole document. */
 const pages = createStreamingWorker({
   rootComponent: App,
   config,
-  // withEventReplay() needs Angular's event dispatch contract in the template,
-  // and the built index.html the Worker renders into doesn't have it.
+  // Hydration replays clicks made before it: Angular wants this in the page for that.
   eventDispatchContract,
   allowedHosts,
-  assemble: fragments.assemble,
 });
 
-/** Cloudflare Worker entry. Static assets are served before a request gets here. */
 export default {
-  // `ctx` for its `waitUntil`: a page the server keeps is rendered to its end
-  // when the browser that asked has gone on, as a link that leaves the view does.
-  fetch: (request, env, ctx) => fragments(request, ctx) ?? pages.fetch(request, env, ctx),
+  fetch: async (request, env, ctx) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === DATA_URL) {
+      return Response.json(await answer('browser'), { headers: { 'cache-control': 'no-store' } });
+    }
+    const fragments = IN_PARTS.some((path) => pathname.startsWith(path)) ? inParts : whole;
+    return fragments(request, ctx) ?? pages.fetch(request, env, ctx);
+  },
 } satisfies ExportedHandler<Env>;

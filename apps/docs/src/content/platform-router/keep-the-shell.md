@@ -12,7 +12,7 @@ pieces:
 
 <!-- figure kept-shell -->
 
-[The demo](https://ngstream-fragments-demo.chris-holder.workers.dev/), measured
+[The example app](../../../../demos/platform-router-full/src/worker.ts), measured
 with `curl` against a local build, from the request to the first byte and to the
 last:
 
@@ -39,14 +39,14 @@ The browser gets the same document either way, and Angular hydrates it the same.
   as the fragment handler.
 
 Nothing changes in the routes, in the components or in the browser. It has been
-run on Cloudflare Workers, in both demos.
+run on Cloudflare Workers, in the example app and in Angular Movies.
 
 ## Hand the page requests to the handler
 
 The fragment handler has an `assemble` function. Give it to what renders your
 pages:
 
-<!-- code ../../../../demos/platform-router/src/worker.ts -->
+<!-- code ../../../../demos/platform-router-full/src/worker.ts -->
 
 A page request still goes to `pages`. It asks `assemble` first, and renders the
 page itself when `assemble` has no shell or no page to give.
@@ -110,10 +110,10 @@ resource that is not `nonBlocking()`. Then the shell is sent ahead of it:
   URL waits for its page, because a URL can turn out to have none: it
   redirects, or no route matches. After that the server knows.
 
-In the demo, `/today` is such a page. Its route's resource holds the navigation
+In the example app, `/today` is such a page. Its route's resource holds the navigation
 up for 400 ms:
 
-<!-- code ../../../../demos/platform-router/src/app/trail-resources.ts -->
+<!-- code ../../../../demos/platform-router-full/src/app/trail-resources.ts -->
 
 ## The head
 
@@ -219,7 +219,7 @@ the server waited for a request: a Worker's clock stands still while it
 computes.
 
 The developer tools show the entries under the request's Timing tab, and the
-page can read them. The demo's log does:
+page can read them. The example app's log does:
 
 ```ts
 const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
@@ -257,7 +257,7 @@ empty outlet, and the browser renders the route when it hydrates.
 - **A document is `no-store`.** It is put together for each request. What is
   kept is its two pieces.
 - **A page load with nothing kept is two renders**, the shell and the page,
-  where it was one. In the demo the shell takes about 20 ms, once every five
+  where it was one. In the example app the shell takes about 20 ms, once every five
   minutes.
 - **The shell's render gets no request.** Like every render of
   `createPlatformRouterHandler()`, it cannot read a cookie or a header.

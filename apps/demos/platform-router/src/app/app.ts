@@ -1,29 +1,20 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { PlatformRouterOutlet, SpeculateLink } from '@push-based/ngstream-platform-router';
-import { FragmentSwitch } from './fragment-switch';
+import { PlatformRouterOutlet } from '@push-based/ngstream-platform-router';
 // `?no-inline`: Vite would inline an asset this small as a data: URI, which NgOptimizedImage rejects.
 import logo from '@ngstream/press-kit/symbol/ngstream-symbol.svg?no-inline';
-import { NavigationLogPanel } from './navigation-log';
+import { NavigationLog } from './navigation-log';
 
 const REPO = 'https://github.com/push-based/ngstream';
 
 /**
- * The shell: the header, the outlet and the log. A fragment holds none of it.
- * Everything here is rendered once, by the page load, and stays while the
- * pages change in the outlet.
+ * The shell: the header, the outlet and the log. It is rendered once, by the
+ * page load, and stays while the pages change in the outlet.
  */
 @Component({
   selector: 'app-root',
-  imports: [
-    NgOptimizedImage,
-    RouterLink,
-    RouterLinkActive,
-    PlatformRouterOutlet,
-    SpeculateLink,
-    NavigationLogPanel,
-  ],
+  imports: [NgOptimizedImage, RouterLink, RouterLinkActive, PlatformRouterOutlet, NavigationLog],
   template: `
     <header class="top">
       <div class="top-inner">
@@ -33,32 +24,17 @@ const REPO = 'https://github.com/push-based/ngstream';
           NgStream <span>platform router</span>
         </a>
         <nav class="top-nav text-link-mono" aria-label="Pages">
-          <!-- A menu is always in view: its pages are fetched when a link is pointed at. -->
           <a
             routerLink="/"
             routerLinkActive
             ariaCurrentWhenActive="page"
             [routerLinkActiveOptions]="{ exact: true }"
-            [speculate]="ahead()"
-            >Trails</a
-          >
-          <a routerLink="/today" routerLinkActive ariaCurrentWhenActive="page" [speculate]="ahead()"
-            >Today</a
-          >
-          <a
-            routerLink="/region/north-range"
-            routerLinkActive
-            ariaCurrentWhenActive="page"
-            [speculate]="ahead()"
-            >Regions</a
-          >
-          <a routerLink="/how" routerLinkActive ariaCurrentWhenActive="page" [speculate]="ahead()"
-            >How it works</a
+            >Start</a
           >
           <a [href]="repo">Source</a>
         </nav>
       </div>
-      <!-- The old page stays up while a fragment is on its way; this says so. -->
+      <!-- The old page stays up while the server renders the next; this says so. -->
       <div class="progress" [class.progress--busy]="navigating()" aria-hidden="true"></div>
     </header>
     <div class="layout">
@@ -86,7 +62,5 @@ export class App {
   protected readonly logo = logo;
 
   private readonly router = inject(Router);
-  private readonly switches = inject(FragmentSwitch);
-  protected readonly ahead = (): 'hover' | 'never' => (this.switches.ahead() ? 'hover' : 'never');
   protected readonly navigating = computed(() => this.router.currentNavigation() !== null);
 }

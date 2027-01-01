@@ -31,7 +31,7 @@ not get in the way of keys of your own, and a page's inputs are not bound to it.
 
 ### Say it for a route
 
-<!-- code ../../../../demos/platform-router/src/app/routes.ts -->
+<!-- code ../../../../demos/platform-router-full/src/app/routes.ts -->
 
 Each trail is rendered once a minute at most, however many visitors open it or
 have it [fetched ahead](../platform-router/fetch-ahead.md).

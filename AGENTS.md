@@ -102,9 +102,19 @@ together; the short version:
   `fetchFragmentFromPage`, as the `FRAGMENT_LOADER`, cuts a fragment out of a
   prerendered page's own file, so no server renders for a click.
   `apps/demos/movies` uses it, and
-  `apps/demos/platform-router` (`pnpm dev:platform-router`, deployed by CI like the other
-  demos) shows it with an in-process fake API.
-  Both build with `platformRouterBuild()` in their `vite.config.ts`, which gives the
+  `apps/demos/platform-router-full` uses every feature of it with an in-process
+  fake API: it is private, not deployed, and there for its end-to-end tests and
+  the docs' code. The demo people visit is `apps/demos/platform-router`
+  (`pnpm dev:platform-router`, deployed by CI like the other demos): eight
+  cases (plain, lazy code, data, both, both sent in parts, nested pages, the
+  skeleton loaded ahead, all of it loaded ahead), each opened with a browser and
+  with a server navigation, and a log of what each click waited for. Its Worker
+  has two handlers, since only `/parts` and `/skeleton` are sent in parts; the
+  others are whole (`stream: false`) to be compared with them. Its delays are
+  made up (`src/app/delays.ts`) and its texts say what is waited for:
+  `cases.spec.ts` holds both to it. Where this file says "the demo" about this
+  feature, it means the full app.
+  All build with `platformRouterBuild()` in their `vite.config.ts`, which gives the
   browser bundle and the Worker one build id; a server of another build
   answers a fragment request with `204`. A fragment is what is sent, one
   page's HTML with what hydration needs; the feature is the platform router. In an
@@ -201,7 +211,7 @@ together; the short version:
   `apps/examples/platform-router`, an `ng new --ssr` app without an adapter: the pages
   take its files in with `<!-- code … -->`, so change the app, not a copy. That
   app has no `provideStreamHydration()`, so what needs a streamed app (parts,
-  skeletons) is shown from `apps/demos/platform-router` the same way.
+  skeletons) is shown from `apps/demos/platform-router-full` the same way.
 - **Server render cache (experimental)**: `packages/ssr-cache`
   (`@push-based/ngstream-ssr-cache`) keeps the HTML of a component marked with
   `*ssrCache="key"` and writes it into the next response with that key:
@@ -418,8 +428,9 @@ together; the short version:
   `apple-touch-icon.png`. Do not redraw, recolour or inline the logo; add a
   file to the kit instead.
 - **End-to-end tests**: Playwright through `@nx/playwright`, in
-  `apps/demos/streaming-e2e` and `apps/demos/platform-router-e2e`
-  (`pnpm nx e2e <project>`, `pnpm e2e` for both; the README's "End-to-end
+  `apps/demos/streaming-e2e`, `apps/demos/platform-router-e2e` and
+  `apps/demos/platform-router-full-e2e`
+  (`pnpm nx e2e <project>`, `pnpm e2e` for all; the README's "End-to-end
   tests" has the rest). Each runs against its demo's production build, and CI
   runs the affected ones before deploying. They read the demo as a user does:
   its headings, its log, the tags that say who answered a request. When a

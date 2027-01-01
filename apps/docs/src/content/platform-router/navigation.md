@@ -170,9 +170,9 @@ export const appConfig: ApplicationConfig = {
 
 With [`serverUntilLoaded`](../api/server-until-loaded.md), the server renders a
 page for as long as the browser has not loaded its route's code. The first visit
-to a lazy route shows the server's HTML while the code is on its way. From then
-on the browser renders that route, with no request for a fragment and no render
-on your server.
+to a lazy route has the server render the page while the code loads, and waits
+for the slower of the two. From then on the browser renders that route, with no
+request for a fragment and no render on your server.
 
 A rule of your own runs in an injection context, so it can `inject()`. This one
 leaves every page to the browser while a setting is on, and passes the question

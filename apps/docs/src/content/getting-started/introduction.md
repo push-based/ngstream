@@ -81,7 +81,8 @@ something else is the better cache.
   one slow widget, timed as it arrives and as it hydrates, then a walkthrough
   with a log and every flush of a real response.
 - **[The platform router demo](https://ngstream-fragments-demo.chris-holder.workers.dev/)**:
-  three pages, a log of every navigation, and a switch that turns fragments off.
+  eight kinds of page, each to open with a browser and with a server navigation,
+  and a log of what each click waited for.
 - **[Angular Movies](https://ngstream-movies.chris-holder.workers.dev/)**:
   a real app on the TMDB API that streams its first load and navigates by
   fragment.
