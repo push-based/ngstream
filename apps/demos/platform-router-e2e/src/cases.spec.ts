@@ -72,7 +72,7 @@ async function expectLive(page: Page): Promise<void> {
 const dataFrom = (page: Page, by: By) =>
   expect(main(page).getByText(`loaded by the ${by}`)).toBeVisible();
 
-test('starts with eight cases, each to open either way', async ({ page }) => {
+test('starts with ten cases, each to open either way', async ({ page }) => {
   await page.goto('/');
   await expect(main(page).getByRole('heading', { level: 3 })).toHaveText([
     'Plain page',
@@ -81,10 +81,12 @@ test('starts with eight cases, each to open either way', async ({ page }) => {
     'Lazy code and data',
     'Sent in parts',
     'Nested pages',
+    'Next item',
     'Skeleton loaded ahead',
     'Loaded ahead',
+    'Kept for a minute',
   ]);
-  await expect(main(page).getByRole('link')).toHaveCount(16);
+  await expect(main(page).getByRole('link')).toHaveCount(20);
   await expect(entries(page)).toContainText('The page load.');
 });
 
@@ -314,18 +316,132 @@ test('Loaded ahead, browser: the code is, the data is not', async ({ page, asked
   expect(asked.filter((path) => path === '/api/data')).toHaveLength(1);
 });
 
+test('Next item, browser: the router keeps the page', async ({ page, asked }) => {
+  await open(page, asked, 'Next item', 'browser');
+  await expect(main(page).getByText('Item 1, part 1')).toBeVisible();
+  await expectLive(page);
+
+  const before = asked.length;
+  await main(page).getByRole('link', { name: 'Item 2' }).click();
+  await expect(main(page).getByRole('heading', { name: 'Item 2' })).toBeVisible();
+  await expect(main(page).getByText('Item 2, part 1')).toBeVisible();
+  await dataFrom(page, 'browser');
+  await expect(main(page).getByText('1 counted')).toBeVisible();
+  await expect(entries(page).first()).toContainText('The router kept the page');
+  expect(asked.slice(before)).toEqual(['/api/data']);
+});
+
+test('Next item, server: each one is a page of its own', async ({ page, asked }) => {
+  await open(page, asked, 'Next item', 'server');
+  await expect(main(page).getByText('Item 1, part 1')).toBeVisible();
+  await expectLive(page);
+
+  const before = asked.length;
+  await main(page).getByRole('link', { name: 'Item 2' }).click();
+  await expect(main(page).getByRole('heading', { name: 'Item 2' })).toBeVisible();
+  await expect(main(page).getByText('Item 2, part 1')).toBeVisible();
+  await dataFrom(page, 'server');
+  await expect(main(page).getByText('0 counted'), 'a new page').toBeVisible();
+  await expectLive(page);
+  await expect(entries(page).first()).toContainText('took the place of the last one');
+
+  await page.goBack();
+  await expect(main(page).getByText('Item 1, part 1')).toBeVisible();
+  expect(asked.slice(before)).toEqual(['/_fragment/item/server/2', '/_fragment/item/server/1']);
+});
+
+test('Kept for a minute, server: rendered once, and sent again', async ({ request }) => {
+  // A URL no other test asks for.
+  const url = `/_fragment/kept/server?unused=${Math.random()}`;
+  const ask = async () => {
+    const start = performance.now();
+    const answer = await request.get(url, { headers: { accept: 'application/json' } });
+    return {
+      age: answer.headers()['age'],
+      body: await answer.text(),
+      ms: performance.now() - start,
+    };
+  };
+  const rendered = await ask();
+  expect(rendered.age).toBeUndefined();
+  expect(rendered.ms).toBeGreaterThanOrEqual(590);
+
+  const kept = await ask();
+  expect(Number(kept.age)).toBeGreaterThanOrEqual(0);
+  expect(kept.body).toBe(rendered.body);
+  expect(kept.ms).toBeLessThan(590);
+});
+
+test('Kept for a minute, server: the browser has it, and after a reload the server', async ({
+  page,
+  asked,
+  request,
+}) => {
+  // Its minute starts here, and does not end during the test.
+  await request.get('/_fragment/kept/server', {
+    headers: { accept: 'application/json', 'cache-control': 'no-cache' },
+  });
+  // The font stub above has Chrome ask for everything with `no-cache`, which is
+  // a new render. Fetched from here, the request goes out as the app wrote it.
+  await page.route('**/_fragment/kept/**', async (route) =>
+    route.fulfill({ response: await route.fetch() }),
+  );
+  expect(await open(page, asked, 'Kept for a minute', 'server')).toEqual([
+    '/_fragment/kept/server',
+  ]);
+  await dataFrom(page, 'server');
+
+  await page.getByRole('link', { name: 'Start', exact: true }).click();
+  await expect(title(page)).toHaveText('Pick a navigation');
+  const before = asked.length;
+  await main(page).getByRole('link', { name: 'Kept for a minute, server' }).click();
+  await dataFrom(page, 'server');
+  await expectLive(page);
+  await expect(entries(page).first()).toContainText('The browser still had this page');
+  await expect.poll(() => waits(page)).toEqual(['waited for nothing']);
+  expect(asked.slice(before).filter(forTheClick)).toEqual([]);
+
+  // A page load, and with it a browser that has nothing.
+  expect(await open(page, asked, 'Kept for a minute', 'server')).toEqual([
+    '/_fragment/kept/server',
+  ]);
+  await dataFrom(page, 'server');
+  await expectLive(page);
+  await expect(entries(page).first()).toContainText('kept from an earlier one');
+});
+
+test('Kept for a minute, browser: the data is asked for each time', async ({ page, asked }) => {
+  await open(page, asked, 'Kept for a minute', 'browser');
+  await dataFrom(page, 'browser');
+  await page.getByRole('link', { name: 'Start', exact: true }).click();
+  await main(page).getByRole('link', { name: 'Kept for a minute, browser' }).click();
+  await expect(main(page).getByText('The data is on its way.')).toBeAttached();
+  await dataFrom(page, 'browser');
+  expect(asked.filter((path) => path === '/api/data')).toHaveLength(2);
+});
+
+test('Nested pages: coming back from the start page is a new page', async ({ page, asked }) => {
+  await open(page, asked, 'Nested pages', 'server');
+  await page.getByRole('link', { name: 'Start', exact: true }).click();
+  await main(page).getByRole('link', { name: 'Nested pages, server' }).click();
+  await expect(entries(page)).toHaveCount(3);
+  await expect(entries(page).first()).not.toContainText('inner page alone');
+});
+
 test('every page also loads by its address', async ({ page }) => {
   for (const path of [
-    'plain',
-    'lazy',
-    'data',
-    'lazy-data',
-    'parts',
-    'nested',
-    'skeleton',
-    'ahead',
+    'plain/server',
+    'lazy/server',
+    'data/server',
+    'lazy-data/server',
+    'parts/server',
+    'nested/server',
+    'item/server/2',
+    'skeleton/server',
+    'ahead/server',
+    'kept/server',
   ]) {
-    await page.goto(`/${path}/server`);
+    await page.goto(`/${path}`);
     await expect(entries(page)).toHaveCount(1);
     await expect(title(page)).toHaveCount(1);
     // Lazy code hydrates once it is here.

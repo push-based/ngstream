@@ -1,11 +1,18 @@
 import { Service } from '@angular/core';
 import type { Data, PreloadingStrategy, Route, Routes } from '@angular/router';
 import { type Observable, of } from 'rxjs';
-import { renderOn, routeSkeleton, speculate } from '@push-based/ngstream-platform-router';
+import {
+  pagePerUrl,
+  renderOn,
+  routeCache,
+  routeSkeleton,
+  speculate,
+} from '@push-based/ngstream-platform-router';
 import { BOTH, type By, CASES } from './cases';
 import { slowly } from './delays';
 import { DataPage } from './pages/data';
 import { Home } from './pages/home';
+import { ItemPage } from './pages/item';
 import { InnerPage, NestedPage } from './pages/nested';
 import { PlainPage } from './pages/plain';
 
@@ -43,6 +50,12 @@ const SKELETON_AHEAD = {
   server: { ...routeSkeleton(), ...speculate({ skeleton: 'visible', content: 'never' }) },
 };
 
+/** Without this, the router keeps the page between items, and the browser renders the next one. */
+const A_PAGE_EACH = { browser: {}, server: pagePerUrl() };
+
+/** How long a render is good for, in seconds: on the server, and in the browser that has it. */
+const KEPT = { browser: {}, server: routeCache({ maxAge: 60 }) };
+
 export const routes: Routes = [
   { path: '', title: `Pick a navigation${DEMO}`, component: Home, data: renderOn('browser') },
   // Every case twice: all that differs is `renderOn`.
@@ -68,6 +81,8 @@ export const routes: Routes = [
       ),
       ...about('parts', by),
     },
+    { path: `item/${by}/:id`, component: ItemPage, ...about('item', by, A_PAGE_EACH[by]) },
+    { path: `kept/${by}`, component: DataPage, ...about('kept', by, KEPT[by]) },
     {
       path: `skeleton/${by}`,
       loadComponent: slowly(`/skeleton/${by}`, () =>

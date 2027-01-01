@@ -17,6 +17,7 @@ import {
   fragmentUrl,
 } from '@push-based/ngstream-platform-router';
 import { DATA_URL } from './api';
+import { CASES } from './cases';
 import { CODE } from './delays';
 
 /** Something a page needed: when it was asked for and when it was here, on the page's clock. */
@@ -187,6 +188,8 @@ export class NavigationLog {
     const appRef = inject(ApplicationRef);
     const platformRouter = inject(PLATFORM_ROUTER);
     let clicked = 0;
+    /** The page that was up before the click, the start page too. */
+    let from = '';
     inject(Router)
       .events.pipe(takeUntilDestroyed())
       .subscribe((event) => {
@@ -195,10 +198,14 @@ export class NavigationLog {
           this.starts.update((starts) => [...starts, clicked]);
           return;
         }
+        if (!(event instanceof NavigationEnd)) {
+          return;
+        }
+        const before = from;
+        from = event.urlAfterRedirects;
         const report = platformRouter.last();
         // The first navigation is the page load, which the log starts with.
         if (
-          !(event instanceof NavigationEnd) ||
           report === null ||
           report.reason === 'first navigation' ||
           // Back to the start page, to pick the next one.
@@ -209,7 +216,7 @@ export class NavigationLog {
         const n = this.entries().length + 1;
         this.entries.update((entries) => {
           const by = report.source === 'fragment' ? 'server' : 'browser';
-          const inner = sameOuterPage(entries.at(-1)?.url ?? '', report.url);
+          const inner = sameOuterPage(before, report.url);
           return [
             ...entries,
             {
@@ -268,7 +275,7 @@ function whatIs({ entryType, name }: PerformanceEntry): Pick<Span, 'what' | 'url
     : null;
 }
 
-/** Whether a click led from one inner page to another one of the same page: `/nested/server/…`. */
+/** Whether only the end of the URL changed: `/nested/server/…`, `/item/server/…`. */
 function sameOuterPage(from: string, to: string): boolean {
   const outer = (url: string): string => url.slice(0, url.lastIndexOf('/'));
   return to.split('/').length > 3 && outer(from) === outer(to);
@@ -277,16 +284,29 @@ function sameOuterPage(from: string, to: string): boolean {
 function textFor(
   by: 'server' | 'browser',
   inner: boolean,
-  { speculated, streamed }: NavigationReport,
+  { kept, speculated, streamed, url }: NavigationReport,
 ): string {
+  const shown = CASES.find(({ path }) => url.startsWith(`/${path}/`));
   if (speculated === 'skeleton') {
     return 'The page was here before the click, without its data. The server was asked for that.';
   }
   if (streamed) {
     return 'The server sent this page before its data was there, and then the data.';
   }
+  if (speculated !== undefined && !shown?.ahead) {
+    return 'The browser still had this page, from an earlier click. The server was not asked.';
+  }
   if (speculated !== undefined) {
     return 'The server was asked for this page before the click, while its link was in view.';
+  }
+  if (kept !== undefined) {
+    // By the server, or by the browser's own cache of its answer.
+    return 'Nothing was rendered for this click: the page was kept from an earlier one.';
+  }
+  if (inner && shown?.path === 'item') {
+    return by === 'server'
+      ? 'The server rendered this item’s page, and it took the place of the last one.'
+      : 'The router kept the page, and the browser loaded this item’s data.';
   }
   if (inner) {
     return `The ${by} rendered the inner page alone. The page around it stayed.`;

@@ -6,7 +6,7 @@ export const BOTH: readonly By[] = ['browser', 'server'];
 export interface Case {
   /** Its URL is `/<path>/<by>`. */
   path: string;
-  /** For the nested case: which of its inner pages a link leads to. */
+  /** What the URL ends with, for a case with more than one page: the one a link leads to. */
   inner?: string;
   /** Whether it, or a part of it, is loaded before the click. */
   ahead?: boolean;
@@ -74,6 +74,17 @@ export const CASES: readonly Case[] = [
     },
   },
   {
+    path: 'item',
+    inner: '1',
+    name: 'Next item',
+    about: 'One page for every item. A click changes only the number in its URL.',
+    waits: {
+      browser: 'Open another item: the router keeps the page, and the browser loads the data.',
+      server:
+        'Open another item: the route says that each one is a page of its own, so the server renders it.',
+    },
+  },
+  {
     path: 'skeleton',
     ahead: true,
     name: 'Skeleton loaded ahead',
@@ -93,6 +104,16 @@ export const CASES: readonly Case[] = [
     waits: {
       browser: 'Its code was loaded ahead, by Angular. The click still waits for the data.',
       server: 'Everything was loaded ahead, while the link was in view. The page just switches.',
+    },
+  },
+  {
+    path: 'kept',
+    name: 'Kept for a minute',
+    about: 'Its code is loaded already. Its data is the same for everyone, so a render is kept.',
+    waits: {
+      browser: 'Waits for the data, each time you open it.',
+      server:
+        'Waits for the HTML the first time. It is then kept for a minute, and no click waits.',
     },
   },
 ];
