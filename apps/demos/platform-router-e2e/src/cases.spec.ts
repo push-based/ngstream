@@ -8,6 +8,10 @@ const test = base.extend<{ asked: Asked }>({
   page: async ({ page }, use) => {
     const problems: string[] = [];
     page.on('console', (message) => {
+      // Chrome says so of every answer that is an error, and this one is meant to be.
+      if (message.location().url.includes('/_fragment/fails/')) {
+        return;
+      }
       if (message.type() === 'error' || message.type() === 'warning') {
         problems.push(`${message.type()}: ${message.text()}`);
       }
@@ -72,21 +76,25 @@ async function expectLive(page: Page): Promise<void> {
 const dataFrom = (page: Page, by: By) =>
   expect(main(page).getByText(`loaded by the ${by}`)).toBeVisible();
 
-test('starts with ten cases, each to open either way', async ({ page }) => {
+test('starts with fourteen cases, each to open either way', async ({ page }) => {
   await page.goto('/');
   await expect(main(page).getByRole('heading', { level: 3 })).toHaveText([
     'Plain page',
     'Lazy code',
     'Data',
     'Lazy code and data',
+    'Waits for its data',
     'Sent in parts',
     'Nested pages',
     'Next item',
     'Skeleton loaded ahead',
     'Loaded ahead',
+    'Loaded ahead on hover',
     'Kept for a minute',
+    'Server until loaded',
+    'The server fails',
   ]);
-  await expect(main(page).getByRole('link')).toHaveCount(20);
+  await expect(main(page).getByRole('link')).toHaveCount(28);
   await expect(entries(page)).toContainText('The page load.');
 });
 
@@ -153,6 +161,34 @@ test('Lazy code and data: one after the other, or together', async ({ page, aske
   expect(await dataAfter()).toBeLessThan(inTheBrowser);
   expect(asked.filter((path) => path === '/api/data')).toHaveLength(1);
 });
+
+for (const by of ['browser', 'server'] as const) {
+  test(`Waits for its data, ${by}: the last page stays until the data is here`, async ({
+    page,
+    asked,
+  }) => {
+    await page.goto('/');
+    await main(page)
+      .getByRole('link', { name: `Waits for its data, ${by}` })
+      .click();
+    // Half of the 600 ms the data takes.
+    await page.waitForTimeout(300);
+    await expect(title(page)).toHaveText('Pick a navigation', { timeout: 1 });
+    await expect(title(page)).toHaveText('Waits for its data');
+    // No skeleton: the data is there with the page.
+    await expect(main(page).getByText(`loaded by the ${by}`)).toBeVisible({ timeout: 100 });
+    await expectLive(page);
+
+    await expect
+      .poll(() => waits(page))
+      .toEqual([expect.stringMatching(by === 'server' ? /^HTML \d+ ms$/ : /^Data \d+ ms$/)]);
+    const [, shown] = /page shown after (\d+) ms/.exec(await entries(page).first().innerText())!;
+    expect(Number(shown)).toBeGreaterThanOrEqual(590);
+    expect(asked.filter(forTheClick)).toEqual([
+      by === 'server' ? '/_fragment/waits/server' : '/api/data',
+    ]);
+  });
+}
 
 test('Sent in parts: the page is there before its data, from one request', async ({
   page,
@@ -316,6 +352,98 @@ test('Loaded ahead, browser: the code is, the data is not', async ({ page, asked
   expect(asked.filter((path) => path === '/api/data')).toHaveLength(1);
 });
 
+test('Loaded ahead on hover, server: asked for when the link is pointed at', async ({
+  page,
+  asked,
+}) => {
+  const fragment = '/_fragment/hover/server';
+  await page.goto('/');
+  const link = main(page).getByRole('link', { name: 'Loaded ahead on hover, server' });
+  await link.scrollIntoViewIfNeeded();
+  // The link above it is asked for in view, so this one would have been by now.
+  await expect.poll(() => asked).toContain(AHEAD);
+  await page.waitForTimeout(500);
+  expect(asked).not.toContain(fragment);
+
+  await link.hover();
+  await expect.poll(() => asked).toContain(fragment);
+  // Its code and its HTML are here when both have had their time.
+  await page.waitForTimeout(1500);
+  const before = asked.length;
+  await link.click();
+  await expect(title(page)).toHaveText('Loaded ahead on hover');
+  await dataFrom(page, 'server');
+  await expectLive(page);
+  await expect.poll(() => waits(page)).toEqual(['waited for nothing']);
+  await expect(entries(page).first()).toContainText('when you pointed at its link');
+  expect(asked.slice(before)).toEqual([]);
+});
+
+test('Loaded ahead on hover, browser: nothing is, the code and the data wait for the click', async ({
+  page,
+  asked,
+}) => {
+  await page.goto('/');
+  await main(page).getByRole('link', { name: 'Loaded ahead on hover, browser' }).hover();
+  await page.waitForTimeout(1000);
+  await main(page).getByRole('link', { name: 'Loaded ahead on hover, browser' }).click();
+  await dataFrom(page, 'browser');
+  await expect
+    .poll(async () => (await waits(page)).map((line) => line.slice(0, 4)))
+    .toEqual(['Code', 'Data']);
+  expect(asked.filter(forTheClick)).toEqual(['/api/data']);
+});
+
+test('Server until loaded: the server the first time, the browser after that', async ({
+  page,
+  asked,
+}) => {
+  expect(await open(page, asked, 'Server until loaded', 'server')).toEqual([
+    '/_fragment/until-loaded/server',
+  ]);
+  await dataFrom(page, 'server');
+  await expectLive(page);
+  await expect(entries(page).first()).toContainText('did not have this page’s code yet');
+
+  await page.getByRole('link', { name: 'Start', exact: true }).click();
+  await expect(title(page)).toHaveText('Pick a navigation');
+  const before = asked.length;
+  await main(page).getByRole('link', { name: 'Server until loaded, server' }).click();
+  await dataFrom(page, 'browser');
+  await expectLive(page);
+  await expect(entries(page).first()).toContainText('has this page’s code by now');
+  await expect.poll(() => waits(page)).toEqual([expect.stringMatching(/^Data \d+ ms$/)]);
+  expect(asked.slice(before).filter(forTheClick)).toEqual(['/api/data']);
+});
+
+test('Server until loaded, browser: the server is never asked for the page', async ({
+  page,
+  asked,
+}) => {
+  await open(page, asked, 'Server until loaded', 'browser');
+  await dataFrom(page, 'browser');
+  expect(asked.filter(forTheClick)).toEqual(['/api/data']);
+});
+
+test('The server fails: the browser renders the page', async ({ page, asked, request }) => {
+  expect((await request.get('/_fragment/fails/server')).status()).toBe(500);
+
+  await open(page, asked, 'The server fails', 'server');
+  await dataFrom(page, 'browser');
+  await expectLive(page);
+  expect(asked.filter(forTheClick)).toEqual(['/_fragment/fails/server', '/api/data']);
+  await expect(entries(page).first()).toContainText('had none to send');
+  await expect
+    .poll(async () => (await waits(page)).map((line) => line.slice(0, 4)))
+    .toEqual(['HTML', 'Data']);
+});
+
+test('The server fails, browser: it is not asked, so nothing does', async ({ page, asked }) => {
+  await open(page, asked, 'The server fails', 'browser');
+  await dataFrom(page, 'browser');
+  expect(asked.filter(forTheClick)).toEqual(['/api/data']);
+});
+
 test('Next item, browser: the router keeps the page', async ({ page, asked }) => {
   await open(page, asked, 'Next item', 'browser');
   await expect(main(page).getByText('Item 1, part 1')).toBeVisible();
@@ -434,12 +562,16 @@ test('every page also loads by its address', async ({ page }) => {
     'lazy/server',
     'data/server',
     'lazy-data/server',
+    'waits/server',
     'parts/server',
     'nested/server',
     'item/server/2',
     'skeleton/server',
     'ahead/server',
+    'hover/server',
     'kept/server',
+    'until-loaded/server',
+    'fails/server',
   ]) {
     await page.goto(`/${path}`);
     await expect(entries(page)).toHaveCount(1);

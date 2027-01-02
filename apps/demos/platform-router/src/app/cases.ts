@@ -54,6 +54,15 @@ export const CASES: readonly Case[] = [
     },
   },
   {
+    path: 'waits',
+    name: 'Waits for its data',
+    about: 'Its code is loaded already. Its route loads the data before the page is shown.',
+    waits: {
+      browser: 'Stays on the last page until the data is here.',
+      server: 'Stays on the last page until the HTML is here, which has the data in it.',
+    },
+  },
+  {
     path: 'parts',
     name: 'Sent in parts',
     about: 'Lazy code and data again. The server sends the page before its data is there.',
@@ -107,6 +116,17 @@ export const CASES: readonly Case[] = [
     },
   },
   {
+    path: 'hover',
+    ahead: true,
+    name: 'Loaded ahead on hover',
+    about: 'Lazy code and data again, loaded when you point at the link. On a phone: when in view.',
+    waits: {
+      browser:
+        'Angular’s router has nothing for a hover. Waits for the code, and then for the data.',
+      server: 'Was asked for when you pointed at the link. A quick click waits for the rest.',
+    },
+  },
+  {
     path: 'kept',
     name: 'Kept for a minute',
     about: 'Its code is loaded already. Its data is the same for everyone, so a render is kept.',
@@ -114,6 +134,25 @@ export const CASES: readonly Case[] = [
       browser: 'Waits for the data, each time you open it.',
       server:
         'Waits for the HTML the first time. It is then kept for a minute, and no click waits.',
+    },
+  },
+  {
+    path: 'until-loaded',
+    name: 'Server until loaded',
+    about: 'Lazy code and data again. The server renders it until the browser has its code.',
+    waits: {
+      browser: 'Waits for the code the first time, and for the data each time.',
+      server:
+        'The first time: the code and the HTML, at the same time. After that the browser renders it, and waits for the data.',
+    },
+  },
+  {
+    path: 'fails',
+    name: 'The server fails',
+    about: 'Its code is loaded already, and it needs data. The server answers with an error.',
+    waits: {
+      browser: 'The server is not asked for the page. Waits for the data.',
+      server: 'Waits for the error. The browser then renders the page, and waits for the data.',
     },
   },
 ];
