@@ -284,7 +284,7 @@ function sameOuterPage(from: string, to: string): boolean {
 function textFor(
   by: 'server' | 'browser',
   inner: boolean,
-  { kept, speculated, streamed, url }: NavigationReport,
+  { kept, reason, speculated, streamed, url }: NavigationReport,
 ): string {
   const shown = CASES.find(({ path }) => url.startsWith(`/${path}/`));
   if (speculated === 'skeleton') {
@@ -296,12 +296,23 @@ function textFor(
   if (speculated !== undefined && !shown?.ahead) {
     return 'The browser still had this page, from an earlier click. The server was not asked.';
   }
+  if (speculated !== undefined && shown?.path === 'hover') {
+    return 'The server was asked for this page before the click, when you pointed at its link, or on a phone when it was in view.';
+  }
   if (speculated !== undefined) {
     return 'The server was asked for this page before the click, while its link was in view.';
   }
   if (kept !== undefined) {
     // By the server, or by the browser's own cache of its answer.
     return 'Nothing was rendered for this click: the page was kept from an earlier one.';
+  }
+  if (reason === 'no fragment') {
+    return 'The server was asked for this page and had none to send, so the browser rendered it.';
+  }
+  if (shown?.path === 'until-loaded' && url.endsWith('/server')) {
+    return by === 'server'
+      ? 'The browser did not have this page’s code yet, so the server rendered it.'
+      : 'The browser has this page’s code by now, so it rendered the page. The server was not asked.';
   }
   if (inner && shown?.path === 'item') {
     return by === 'server'

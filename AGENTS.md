@@ -105,14 +105,15 @@ together; the short version:
   `apps/demos/platform-router-full` uses every feature of it with an in-process
   fake API: it is private, not deployed, and there for its end-to-end tests and
   the docs' code. The demo people visit is `apps/demos/platform-router`
-  (`pnpm dev:platform-router`, deployed by CI like the other demos): ten
-  cases (plain, lazy code, data, both, both sent in parts, nested pages, the
-  next item with `pagePerUrl()`, the skeleton loaded ahead, all of it loaded
-  ahead, kept with `routeCache()`), each opened with a browser and with a server
+  (`pnpm dev:platform-router`, deployed by CI like the other demos): fourteen
+  cases (plain, lazy code, data, both, a route that waits for its data, sent in
+  parts, nested pages, the next item with `pagePerUrl()`, the skeleton loaded
+  ahead, all of it loaded ahead in view and on hover, kept with `routeCache()`,
+  `serverUntilLoaded`, the server failing), each opened with a browser and with a server
   navigation, and a log of what each click waited for. Its Worker has three
   handlers: only `/parts` and `/skeleton` are sent in parts, the others are
   whole (`stream: false`) to be compared with them, and only `/kept` has a
-  store. Its delays are
+  store. It answers `/_fragment/fails/` with a 500 itself. Its delays are
   made up (`src/app/delays.ts`) and its texts say what is waited for:
   `cases.spec.ts` holds both to it. Where this file says "the demo" about this
   feature, it means the full app.

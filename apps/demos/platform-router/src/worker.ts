@@ -53,6 +53,10 @@ export default {
         headers: { 'cache-control': 'no-store' },
       });
     }
+    if (pathname.startsWith(fragmentUrl('/fails/'))) {
+      // What the handler answers with when a render fails.
+      return new Response('Made to fail, for the demo.', { status: 500 });
+    }
     return fragmentsFor(pathname)(request, ctx) ?? pages.fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;
